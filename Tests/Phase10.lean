@@ -27,6 +27,7 @@ import Proofs.UxSignResampling
 import Proofs.StoppedCoupling
 import Proofs.UxGameStoppedCoupling
 import Proofs.UxReleaseSeparation
+import Proofs.UnreleasedPredecessor
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -521,6 +522,7 @@ run_elab
       ``Security.Work.not_keygen_grind,
       ``Security.Work.publicGrind_not_keygen,
       ``Security.Work.keygen_divergence_not_publicGrind,
+      ``Security.prior_step_not_released_by_suffix,
       ``Security.Work.keygen_divergences_isKeygen,
       ``Security.Work.sfSignPrefix_not_keygen,
       ``Security.Work.fxValue_read_addressWorld,

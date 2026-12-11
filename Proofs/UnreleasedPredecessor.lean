@@ -71,6 +71,33 @@ theorem predecessor_not_released_by_suffix {seed p ds vs input y}
   have digit := Option.some.inj (di.symm.trans get')
   omega
 
+/-- Every step strictly before the disclosed digit is absent from the
+    public verification suffix of that same WOTS+C signature. This covers
+    hidden predecessors earlier than the immediately preceding step. -/
+theorem prior_step_not_released_by_suffix
+    {seed p ds vs c j d x}
+    (size : (ds : List Nat).length = 32)
+    (bounded : ∀ v ∈ ds, v ≤ 15)
+    (digit : ds[c]? = some d)
+    (early : j < d) (small : j < 15) :
+    stepInput seed (.sf p) c j x ∉ chainInputs seed (.sf p) 0 ds vs := by
+  intro replay
+  obtain ⟨i',d',j',get',lower,high,x',equal⟩ :=
+    suffix_site bounded replay
+  have cSmall : c < 32 := by
+    have := (List.getElem?_eq_some_iff.mp digit).1
+    omega
+  have iSmall : i' < 32 := by
+    have := (List.getElem?_eq_some_iff.mp get').1
+    omega
+  simp only [Nat.zero_add] at equal
+  obtain ⟨sameChain,sameStep⟩ := stateful_coordinates equal
+    cSmall iSmall small high
+  have sameDigit : d = d' := by
+    rw [sameChain] at digit
+    exact Option.some.inj (digit.symm.trans get')
+  omega
+
 /-- If a different stateful opening reveals a predecessor, it must start
     strictly earlier in that chain than the opening whose disclosed value is
     the predecessor's target. The two signatures may have different chain
