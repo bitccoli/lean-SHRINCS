@@ -19,7 +19,7 @@ private theorem complement_sum (ds : List Nat) (h : ∀ d ∈ ds, d ≤ 15) :
     simp [remaining, Nat.mul_add] at *
     omega
 
-private theorem digit_facts {word : Node} {ds : List Nat} (h : wotsDigits word = some ds) :
+theorem digit_facts {word : Node} {ds : List Nat} (h : wotsDigits word = some ds) :
     ds.length = 32 ∧ ds.sum = 240 ∧ ∀ d ∈ ds, d ≤ 15 := by
   unfold wotsDigits at h
   dsimp only at h

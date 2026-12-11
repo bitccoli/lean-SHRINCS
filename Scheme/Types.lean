@@ -28,16 +28,21 @@ inductive Error where
   | contextTooLong
   | messageTooLong
   | invalidFxmssStructure
+  | statefulUnavailable
   | wotsCGrindExhausted
   deriving BEq, Repr
 
 def sized (n : Nat) (b : Bytes) : Except Error (SizedBytes n) :=
   if h : b.length = n then .ok ⟨b, h⟩ else .error (.wrongLength n b.length)
 
+def beBytes : Nat → Nat → Bytes
+  | 0, _ => []
+  | n + 1, value => beBytes n (value / 256) ++ [value.toUInt8]
+
 /-- Encode only values representable in the requested number of big-endian bytes. -/
 def toBytes (width value : Nat) : Except Error Bytes :=
   if value < 256^width then
-    .ok ((List.range width).reverse.map fun i => (value >>> (8 * i)).toUInt8)
+    .ok (beBytes width value)
   else .error (.integerOverflow width value)
 
 def fromBytes (b : Bytes) : Nat :=

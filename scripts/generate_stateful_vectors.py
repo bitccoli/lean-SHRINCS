@@ -34,6 +34,15 @@ def generate(bip):
         for field, data in [("Message", msg), ("Context", ctx), ("Key", pk), ("Sig", sig)]:
             lines.append(f"def {name}{field} : Bytes := {lean_bytes(data)}\n")
 
+        lines.append(f"def {name}Secret : Bytes := {lean_bytes(sk)}\n")
+        # The deepest UX leaves share a height and differ in index. The last
+        # BX leaf also exercises the transition into exhaustion.
+        last = depth if shape == 0 else (1 << depth) - 1
+        last_sig = bip.shrincs_sign(msg, ctx, sk, last, None)
+        if not bip.shrincs_verify(msg, last_sig, ctx, pk):
+            raise ValueError(f"reference rejected last {name} slot")
+        lines.append(f"def {name}LastSig : Bytes := {lean_bytes(last_sig)}\n")
+
         # Encode each single-byte edit once, with the expected verdict from the reference.
         width = (min(255 - sig[0], 64) + 7) // 8
         edits = [("sig", pos) for pos in (0, 1, 16, 17, 17 + width, 19 + width, len(sig) - 1)]

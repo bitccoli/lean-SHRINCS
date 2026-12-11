@@ -1,1 +1,1 @@
-import Scheme.StatefulVerify
+import Model.Wallet

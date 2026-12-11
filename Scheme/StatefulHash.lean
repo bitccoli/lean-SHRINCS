@@ -14,7 +14,7 @@ def countedSha256 : Hash (StateM Nat) := fun b => do
 
 def paddedSeed (seed : Node) : Bytes := seed.val ++ List.replicate 48 0
 
-private def truncate16 (d : Digest) : Node :=
+def truncate16 (d : Digest) : Node :=
   ⟨d.val.take 16, by simp [List.length_take, d.property]⟩
 
 variable {m : Type → Type} [Monad m]
