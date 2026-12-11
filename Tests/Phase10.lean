@@ -450,7 +450,9 @@ run_elab
       ``sampled_game_keygen_address_selector,
       ``sampled_game_keygen_edges_not_explicitly_known,
       ``Security.Work.patchDraws_length,
-      ``Security.Work.ux_nonroot_draws_public] do
+      ``Security.Work.generated_secret_fields,
+      ``Security.Work.ux_nonroot_draws_public,
+      ``Security.Work.ux_nonroot_draws_key] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
