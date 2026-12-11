@@ -10,6 +10,7 @@ import Proofs.OriginSignSelected
 import Proofs.OriginAdaptiveSegments
 import Proofs.OriginSelectedDAG
 import Proofs.ForsIndexSeparation
+import Proofs.OriginByteSources
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -392,7 +393,14 @@ run_elab
       ``selectDigest_fors_index_bucket,
       ``selectDigest_fors_index_small,
       ``selected_fors_prf_addresses_nodup,
-      ``selected_fors_prf_inputs_nodup] do
+      ``selected_fors_prf_inputs_nodup,
+      ``OriginExpr.byteSources_positions,
+      ``OriginExpr.active_iff_byte_source,
+      ``OriginExpr.byte_source_position_lt,
+      ``OriginExpr.reply_of_byte_source,
+      ``OriginExpr.byte_reply_precedes,
+      ``OriginExpr.take16_reply_byte_offset,
+      ``SelectedRows.head_byte_source] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
