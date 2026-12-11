@@ -95,7 +95,7 @@ private theorem tips_read (seed k c ds xs) : (tips seed k c ds xs).read evalHash
   | nil => rfl
   | cons d ds ih => cases xs <;> simp only [tips,WotsC.endpoints,shrincs_audit,walk_read,ih]
 
-private theorem tips_inputs (seed k c ds xs) : inputs evalHash (tips seed k c ds xs) = chainInputs seed k c ds xs := by
+theorem tips_inputs (seed k c ds xs) : inputs evalHash (tips seed k c ds xs) = chainInputs seed k c ds xs := by
   induction ds generalizing c xs with
   | nil => rfl
   | cons d ds ih => cases xs <;> simp [tips,chainInputs,walk_inputs,ih]
