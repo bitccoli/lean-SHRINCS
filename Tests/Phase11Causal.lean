@@ -3,6 +3,7 @@ import Lean.Util.CollectAxioms
 import Proofs.SelectedDivergence
 import Proofs.OriginShape
 import Proofs.UxPatchedCausal
+import Proofs.BxPatchedCausal
 
 namespace Shrincs.Tests.Phase11Causal
 
@@ -16,7 +17,9 @@ run_elab
       ``Security.ROM.FirstHidden.pinned_keygen_sample_selected,
       ``Security.ROM.FirstHidden.pinned_keygen_sample_divergence_source,
       ``Security.ROM.FirstHidden.ux_keygen_patched_output_agree,
-      ``Security.ROM.FirstHidden.ux_keygen_patched_divergence_source] do
+      ``Security.ROM.FirstHidden.ux_keygen_patched_divergence_source,
+      ``Security.ROM.FirstHidden.bx_keygen_patched_output_agree,
+      ``Security.ROM.FirstHidden.bx_keygen_patched_divergence_source] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
