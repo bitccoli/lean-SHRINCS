@@ -1,5 +1,4 @@
-import Scheme.Types
-import ThirdParty.LeanSVM.Sha256
+import Scheme.Address
 
 namespace Shrincs
 
@@ -12,24 +11,6 @@ def sha256 : Hash Id := fun b => ⟨LeanSVM.Sha256.hash b, LeanSVM.Sha256.hash_l
 def countedSha256 : Hash (StateM Nat) := fun b => do
   modify (· + (b.length + 9 + 63) / 64)
   return sha256 b
-
-inductive StatefulRole where
-  | chain (chainIndex step : UInt32)
-  | wotsPk
-  | tree
-  | grind
-  deriving Repr
-
-def Position.bytes (p : Position) : Bytes := p.height :: LeanSVM.Sha256.u64ToBeBytes p.index
-
-def addressBytes (p : Position) (role : StatefulRole) : Bytes :=
-  let (tag, w2, w3) : UInt8 × UInt32 × UInt32 := match role with
-    | .chain chainIndex step => (16, chainIndex, step)
-    | .wotsPk => (17, 0, 0)
-    | .tree   => (18, 0, 0)
-    | .grind  => (22, 0, 0)
-  p.bytes ++ [tag] ++ List.replicate 4 0 ++
-    LeanSVM.Sha256.u32ToBeBytes w2 ++ LeanSVM.Sha256.u32ToBeBytes w3
 
 def paddedSeed (seed : Node) : Bytes := seed.val ++ List.replicate 48 0
 

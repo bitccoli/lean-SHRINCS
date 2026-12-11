@@ -1,17 +1,22 @@
 # Lean 4 formalization plan for BIP SHRINCS
 
-The next milestone is an executable stateful verifier that agrees with the draft BIP’s Python implementation and a proof that each valid WOTS+C encoding takes exactly 240 verifier chain steps. The longer-term objective is a security theorem for both signing paths under one public key. Phase 1 is implemented. Phases 2–6 are planned.
+Phases 1 and 2 are implemented. The Lean byte API verifies stateful SHRINCS signatures with SHA-256, and Lean proves that its WOTS+C endpoint traversal makes exactly 240 chain calls on a valid encoding. Phase 3 covers signing correctness and wallet leaf freshness. The longer-term objective is a security theorem for both signing paths under one public key.
 
 **Conformance target.** Pin the BIP draft and its normative Python algorithms at `7bfbd44`. The draft lists comprehensive test vectors as future work. Generate reproducible fixtures from the pinned Python code and record their provenance. The original paper provides design background. [BIP PR #2407](https://github.com/bitcoin/bips/pull/2407) · [Pinned draft][bip] · [Normative Python][python] · [SHRINCS paper](https://eprint.iacr.org/2025/2203)
 
-## Build and reproduce Phase 1
+## Build and reproduce the verifier
 
-Run `lake build` in this directory with the pinned Lean 4.36.0 toolchain. The default target checks the SHA-256 known answers and the Phase 1 fixtures. These cover the verifier’s stateful hash wrappers, the exact grinding input, accepted and rejected WOTS+C digit maps, context framing, a one-level FXMSS Merkle opening, and cold SHA-256 compression counts. Phase 2 adds complete WOTS+C public-key recovery and the stateful wire verifier. [Hash wrappers](Scheme/StatefulHash.lean) · [Lean checks](Tests/Phase1.lean)
+Run `lake build` in this directory with the pinned Lean 4.36.0 toolchain. The default target checks the SHA-256 known answers and the Phase 1 fixtures. These cover the verifier’s stateful hash wrappers, the exact grinding input, accepted and rejected WOTS+C digit maps, context framing, a one-level FXMSS Merkle opening, and cold SHA-256 compression counts. [Hash wrappers](Scheme/StatefulHash.lean) · [Lean checks](Tests/Phase1.lean)
+
+Call `Shrincs.verifyStateful message signature context publicKey` for the stateful wire API. Indicator 255 is reserved for the planned stateless verifier. The default build checks signatures produced by the pinned Python signer for UXMSS and BXMSS, byte edits, parsing at depths 1, 8, 9, 63, 64, 65 and 255, and a synthetic 255-level path. [Verifier](Scheme/StatefulVerify.lean) · [Differential checks](Tests/Phase2.lean)
+
+`Shrincs.WotsC.endpoint_calls_eq_240` counts one invocation per chain step in the traversal used by public-key recovery. The decoder accepts 32 base-16 digits summing to 240, so the remaining steps sum to `32 × 15 − 240 = 240`. This count covers the WOTS+C chains alone. The build also checks chain composition, the equal-sum antichain lemma, address injectivity and cross-path address disjointness. [WOTS+C proofs](Proofs/WotsC.lean) · [Address proofs](Proofs/Address.lean)
 
 To reproduce the fixtures, supply local Git checkouts containing the pinned commits. The generator reads their committed blobs by object ID and replays all 37 original libshrincs inputs against the BIP Python. On those inputs, 23 results agree with the old fixture and 14 differ. It also creates and verifies a small FXMSS signature in Python, then exports the leaf, sibling and root for Lean. [Generator](scripts/generate_vectors.py) · [Generated fixtures](Tests/Vectors.lean)
 
 ```sh
 python3 scripts/generate_vectors.py --bips /path/to/bips --libshrincs /path/to/libshrincs --check
+python3 scripts/generate_stateful_vectors.py --bips /path/to/bips --check
 ```
 
 Omit `--check` to regenerate the fixture file. The default Lake build uses the checked-in fixtures and has no Python or sibling-repository dependency.

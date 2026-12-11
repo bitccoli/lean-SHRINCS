@@ -1,1 +1,1 @@
-import Scheme.StatefulHash
+import Scheme.StatefulVerify

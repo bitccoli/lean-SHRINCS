@@ -4,11 +4,11 @@ defaultTargets = ["Shrincs", "Checks"]
 
 [[lean_lib]]
 name = "Shrincs"
-roots = ["Shrincs", "Scheme", "ThirdParty"]
-globs = ["Shrincs", "Scheme.+", "ThirdParty.+"]
+roots = ["Shrincs", "Scheme", "Proofs", "ThirdParty"]
+globs = ["Shrincs", "Scheme.+", "Proofs.+", "ThirdParty.+"]
 
 [[lean_lib]]
 name = "Checks"
-roots = ["Tests.Phase1"]
+roots = ["Tests.Phase1", "Tests.Phase2"]
 globs = ["Tests.+"]
 leanOptions = { warningAsError = true }
