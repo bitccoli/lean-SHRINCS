@@ -9,6 +9,7 @@ import Proofs.OriginStatelessSigner
 import Proofs.OriginSignSelected
 import Proofs.OriginAdaptiveSegments
 import Proofs.OriginSelectedDAG
+import Proofs.ForsIndexSeparation
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -384,7 +385,11 @@ run_elab
       ``sampled_game_selected_sign_segments,
       ``sampled_game_all_selected,
       ``selected_edges_acyclic,
-      ``selected_edges_within] do
+      ``selected_edges_within,
+      ``indexed_fors_blocks_nodup,
+      ``fors_digits_small,
+      ``selectDigest_fors_indices_nodup,
+      ``selectDigest_fors_index_bucket] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
