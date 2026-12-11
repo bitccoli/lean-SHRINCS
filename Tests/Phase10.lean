@@ -7,6 +7,7 @@ import Proofs.OriginXmssLayer
 import Proofs.OriginXmssLayers
 import Proofs.OriginStatelessSigner
 import Proofs.OriginSignSelected
+import Proofs.OriginAdaptiveSegments
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -369,7 +370,13 @@ run_elab
       ``sign_origin_sound,
       ``sign_origin_erases,
       ``pinned_stateless_sign_selected,
-      ``pinned_sign_dispatch_selected] do
+      ``pinned_sign_dispatch_selected,
+      ``sign_dispatch_selected_at,
+      ``all_selected_sign_segments_sound,
+      ``selected_sign_segments_project,
+      ``selected_adaptive_segments_embedded,
+      ``sampled_selected_adaptive_segments,
+      ``sampled_game_selected_sign_segments] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

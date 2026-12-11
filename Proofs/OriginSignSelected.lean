@@ -3,6 +3,22 @@ import Proofs.OriginSignDispatch
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
 
+theorem sign_dispatch_selected_at (r : Phase)
+    (k : StatefulSecretKey) (past : Trace) (msg ctx : Bytes)
+    (counter : Option UInt64) (rand : Option Node)
+    (H : Bytes → Digest) :
+    let program := signOriginQuery r k past msg ctx counter rand
+    SelectedRows k past (program.selectedAudit k past H).2 ∧
+      ((program.selectedAudit k past H).1,
+        (program.selectedAudit k past H).2.map Prod.snd) =
+          (Oracle.sign (query r) msg ctx k counter rand).audit H := by
+  let program := signOriginQuery r k past msg ctx counter rand
+  refine ⟨program.selectedAudit_sound k past H
+    (sign_origin_sound r k past msg ctx counter rand),?_⟩
+  rw [program.selectedAudit_erases k past H]
+  exact congrArg (fun q : Query (Except Error Bytes) => q.audit H)
+    (sign_origin_erases r k past msg ctx counter rand)
+
 /-- The stateless signer annotations coincide with the actual pinned trace. -/
 theorem pinned_stateless_sign_selected (r : Phase)
     (k : StatefulSecretKey) (framed : Bytes) (rand : Option Node)
