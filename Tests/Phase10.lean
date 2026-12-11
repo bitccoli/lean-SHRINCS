@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginNodeWalk
+import Proofs.OriginFullLeaf
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -184,7 +184,42 @@ run_elab
       ``sf_secret_node_valid,``sf_walk_node_sound,
       ``sf_walk_node_erases,``sf_walk_node_valid,
       ``sf_chain_node_sound,``sf_chain_node_erases,
-      ``sf_chain_node_valid] do
+      ``sf_chain_node_valid,
+      ``OriginQuery.allDoneAt_mono,``OriginQuery.allDoneAt_and,
+      ``OriginQuery.bindAt_allDoneAt,
+      ``OriginQuery.bindAt_sound_reachable,
+      ``OriginQuery.allDoneAt_terminal,
+      ``OriginQuery.allDoneAt_extends,
+      ``OriginQuery.allDoneAt_true,
+      ``OriginQuery.erase_bindAt_map,
+      ``OriginQuery.erase_bindAt_map_reachable,
+      ``OriginQuery.eraseState_trace,
+      ``OriginQuery.eraseState_read_bindAt,
+      ``sf_secret_node_allDone,``sf_walk_node_allDone,
+      ``sf_chain_node_allDone,
+      ``sl_secret_node_sound,``sl_secret_node_erases,
+      ``sl_secret_node_valid,``sl_secret_node_allDone,
+      ``sl_walk_node_sound,``sl_walk_node_erases,
+      ``sl_walk_node_valid,``sl_walk_node_allDone,
+      ``sl_chain_node_sound,``sl_chain_node_erases,
+      ``sl_chain_node_valid,``sl_chain_node_allDone,
+      ``OriginExpr.concatNodes_well,``OriginExpr.concatNodes_eval,
+      ``OriginExpr.concatNodes_active,
+      ``sf_leaf_from_origins_sound,``sl_leaf_from_origins_sound,
+      ``sf_leaf_from_origins_query_sound,
+      ``sf_leaf_from_origins_query_erases,
+      ``sf_leaf_from_origins_query_valid,
+      ``sl_leaf_from_origins_query_sound,
+      ``sl_leaf_from_origins_query_erases,
+      ``sl_leaf_from_origins_query_valid,
+      ``sf_node_chains_sound,``sf_node_chains_erases,
+      ``sf_node_chains_valid,``sf_node_chains_allDone,
+      ``sl_node_chains_sound,``sl_node_chains_erases,
+      ``sl_node_chains_valid,``sl_node_chains_allDone,
+      ``sf_leaf_origin_sound,``sf_leaf_origin_erases_to_chains,
+      ``sf_leaf_origin_erases,``sf_leaf_origin_allDone,
+      ``sl_leaf_origin_sound,``sl_leaf_origin_erases_to_chains,
+      ``sl_leaf_origin_erases,``sl_leaf_origin_allDone] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

@@ -31,6 +31,14 @@ theorem sf_secret_node_valid (r : Phase) (k : StatefulSecretKey)
       H ((sfSecretOrigin k p chain).eval k past)⟩])
   exact OriginNode.fromReply_valid ..
 
+theorem sf_secret_node_allDone (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (p : Position) (chain : Nat) :
+    (sfSecretNodeQuery r k past p chain).AllDoneAt k past
+      (fun node tr => node.Valid k tr) := by
+  intro d
+  exact OriginNode.fromReply_valid k past r
+    ((sfSecretOrigin k p chain).eval k past) d
+
 /-- The source expression for each step is built from the preceding tagged
     node; its new result is tagged with this step's reply index. -/
 def sfWalkNodeQuery (r : Phase) (k : StatefulSecretKey)
@@ -115,6 +123,21 @@ theorem sf_walk_node_valid (r : Phase) (k : StatefulSecretKey)
         (OriginNode.fromReply past (H input))
         (OriginNode.fromReply_valid k past r input (H input))
 
+theorem sf_walk_node_allDone (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (p : Position) (chain start n : Nat)
+    (node : OriginNode) (valid : node.Valid k past) :
+    (sfWalkNodeQuery r k past p chain start node n).AllDoneAt k past
+      (fun result tr => result.Valid k tr) := by
+  induction n generalizing past start node with
+  | zero => exact valid
+  | succ n ih =>
+      intro d
+      let expr := sfStepFromOriginExpr p chain start node
+      let input := expr.eval k past
+      exact ih (past ++ [⟨r,input,d⟩]) (start+1)
+        (OriginNode.fromReply past d)
+        (OriginNode.fromReply_valid k past r input d)
+
 /-- A tagged stateful chain returns a node and a constructor-selected
     expression for its final value, including when the walk has zero steps. -/
 def sfChainNodeQuery (r : Phase) (k : StatefulSecretKey)
@@ -173,5 +196,22 @@ theorem sf_chain_node_valid (r : Phase) (k : StatefulSecretKey)
   exact sf_walk_node_valid r k (past ++ [⟨r,input,H input⟩])
     p chain 0 steps (OriginNode.fromReply past (H input))
     (OriginNode.fromReply_valid k past r input (H input)) H
+
+theorem sf_chain_node_allDone (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (p : Position) (chain steps : Nat) :
+    (sfChainNodeQuery r k past p chain steps).AllDoneAt k past
+      (fun result tr => result.Valid k tr) := by
+  apply OriginQuery.bindAt_allDoneAt k past
+    (sfSecretNodeQuery r k past p chain)
+    (fun node tr => sfWalkNodeQuery r k tr p chain 0 node steps)
+  apply OriginQuery.allDoneAt_mono k past
+    (sfSecretNodeQuery r k past p chain)
+    (fun node tr => node.Valid k tr)
+    (fun node tr =>
+      (sfWalkNodeQuery r k tr p chain 0 node steps).AllDoneAt k tr
+        (fun result tr' => result.Valid k tr'))
+    (sf_secret_node_allDone r k past p chain)
+  intro node tr valid
+  exact sf_walk_node_allDone r k tr p chain 0 steps node valid
 
 end Shrincs.Security.ROM.FirstHidden

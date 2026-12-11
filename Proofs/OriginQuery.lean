@@ -52,6 +52,102 @@ def OriginQuery.bindAt (k : StatefulSecretKey) (past : Trace)
       .ask phase expr fun d =>
         (cont d).bindAt k (past ++ [⟨phase,expr.eval k past,d⟩]) next
 
+/-- A property of every possible terminal value and prefix, including all
+    adaptive oracle replies. This is stronger than checking one hash tape. -/
+def OriginQuery.AllDoneAt (k : StatefulSecretKey) (past : Trace)
+    (P : α → Trace → Prop) : OriginQuery α → Prop
+  | .done value => P value past
+  | .ask phase expr next =>
+      ∀ d, (next d).AllDoneAt k
+        (past ++ [⟨phase,expr.eval k past,d⟩]) P
+
+theorem OriginQuery.allDoneAt_mono (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (P Q : α → Trace → Prop)
+    (old : program.AllDoneAt k past P)
+    (implies : ∀ value tr, P value tr → Q value tr) :
+    program.AllDoneAt k past Q := by
+  induction program generalizing past with
+  | done value => exact implies value past old
+  | ask phase expr next ih =>
+      intro d
+      exact ih d _ (old d)
+
+theorem OriginQuery.allDoneAt_and (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (P Q : α → Trace → Prop)
+    (left : program.AllDoneAt k past P)
+    (right : program.AllDoneAt k past Q) :
+    program.AllDoneAt k past (fun value tr => P value tr ∧ Q value tr) := by
+  induction program generalizing past with
+  | done value => exact ⟨left,right⟩
+  | ask phase expr next ih =>
+      intro d
+      exact ih d _ (left d) (right d)
+
+theorem OriginQuery.bindAt_allDoneAt (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (next : α → Trace → OriginQuery β) (P : β → Trace → Prop)
+    (front : program.AllDoneAt k past
+      (fun value tr => (next value tr).AllDoneAt k tr P)) :
+    (program.bindAt k past next).AllDoneAt k past P := by
+  induction program generalizing past with
+  | done value => exact front
+  | ask phase expr cont ih =>
+      intro d
+      exact ih d _ (front d)
+
+theorem OriginQuery.bindAt_sound_reachable (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (next : α → Trace → OriginQuery β)
+    (front : program.SourceSound k past)
+    (back : program.AllDoneAt k past
+      (fun value tr => (next value tr).SourceSound k tr)) :
+    (program.bindAt k past next).SourceSound k past := by
+  induction program generalizing past with
+  | done value => exact back
+  | ask phase expr cont ih =>
+      rcases front with ⟨well,active,tail⟩
+      exact ⟨well,active,fun d => ih d _ (tail d) (back d)⟩
+
+theorem OriginQuery.allDoneAt_terminal (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (P : α → Trace → Prop)
+    (all : program.AllDoneAt k past P)
+    (H : Bytes → Digest) :
+    let result := (program.eraseState k past).read H
+    P result.1 result.2 := by
+  induction program generalizing past with
+  | done value => exact all
+  | ask phase expr next ih =>
+      exact ih (H (expr.eval k past)) _ (all _)
+
+theorem OriginQuery.allDoneAt_extends (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α) :
+    program.AllDoneAt k past (fun _ tr => ∃ suffix, tr = past ++ suffix) := by
+  induction program generalizing past with
+  | done value => exact ⟨[],by simp⟩
+  | ask phase expr next ih =>
+      intro d
+      let row : Entry := ⟨phase,expr.eval k past,d⟩
+      apply OriginQuery.allDoneAt_mono k (past ++ [row]) (next d)
+        (fun _ tr => ∃ suffix, tr = (past ++ [row]) ++ suffix)
+        (fun _ tr => ∃ suffix, tr = past ++ suffix)
+        (ih d (past ++ [row]))
+      intro value tr h
+      obtain ⟨suffix,eq⟩ := h
+      exact ⟨[row] ++ suffix,by
+        rw [eq,List.append_assoc]⟩
+
+theorem OriginQuery.allDoneAt_true (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α) :
+    program.AllDoneAt k past (fun _ _ => True) := by
+  induction program generalizing past with
+  | done value => trivial
+  | ask phase expr next ih =>
+      intro d
+      exact ih d _
+
 theorem OriginQuery.bindAt_sound {k : StatefulSecretKey} {past : Trace}
     {program : OriginQuery α} {next : α → Trace → OriginQuery β}
     (front : program.SourceSound k past)
@@ -104,6 +200,58 @@ theorem OriginQuery.erase_bindAt (k : StatefulSecretKey)
       exact congrArg (Query.ask phase (expr.eval k past))
         (funext fun d => ih d _)
 
+/-- Projection of a trace-aware continuation may erase to a fixed ordinary
+    program even when its unprojected provenance annotations depend on the
+    terminal trace. -/
+theorem OriginQuery.erase_bindAt_map (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (next : α → Trace → OriginQuery β) (project : β → γ)
+    (ordinary : α → Query γ)
+    (back : ∀ value tr,
+      ((next value tr).erase k tr >>= fun result => pure (project result)) =
+        ordinary value) :
+    ((program.bindAt k past next).erase k past >>=
+      fun result => pure (project result)) =
+      program.erase k past >>= ordinary := by
+  induction program generalizing past with
+  | done value => exact back value past
+  | ask phase expr cont ih =>
+      change Query.ask phase (expr.eval k past)
+          (fun d => ((cont d).bindAt k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) next).erase k
+              (past ++ [⟨phase,expr.eval k past,d⟩]) >>=
+                fun result => pure (project result)) =
+        Query.ask phase (expr.eval k past)
+          (fun d => (cont d).erase k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) >>= ordinary)
+      exact congrArg (Query.ask phase (expr.eval k past))
+        (funext fun d => ih d _)
+
+theorem OriginQuery.erase_bindAt_map_reachable (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (next : α → Trace → OriginQuery β) (project : β → γ)
+    (ordinary : α → Query γ)
+    (back : program.AllDoneAt k past
+      (fun value tr =>
+        ((next value tr).erase k tr >>= fun result => pure (project result)) =
+          ordinary value)) :
+    ((program.bindAt k past next).erase k past >>=
+      fun result => pure (project result)) =
+      program.erase k past >>= ordinary := by
+  induction program generalizing past with
+  | done value => exact back
+  | ask phase expr cont ih =>
+      change Query.ask phase (expr.eval k past)
+          (fun d => ((cont d).bindAt k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) next).erase k
+              (past ++ [⟨phase,expr.eval k past,d⟩]) >>=
+                fun result => pure (project result)) =
+        Query.ask phase (expr.eval k past)
+          (fun d => (cont d).erase k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) >>= ordinary)
+      exact congrArg (Query.ask phase (expr.eval k past))
+        (funext fun d => ih d _ (back d))
+
 theorem OriginQuery.eraseState_fst (k : StatefulSecretKey)
     (past : Trace) (program : OriginQuery α) :
     (program.eraseState k past) >>= (fun result => .done result.1) =
@@ -139,6 +287,23 @@ theorem OriginQuery.eraseState_audit (k : StatefulSecretKey)
       simp only [OriginQuery.eraseState,OriginQuery.erase,Query.audit]
       rw [value,trace]
       simp [row,List.append_assoc]
+
+theorem OriginQuery.eraseState_trace (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α) (H : Bytes → Digest) :
+    ((program.eraseState k past).read H).2 =
+      past ++ ((program.erase k past).audit H).2 := by
+  simpa only [Shared.audit_read] using
+    congrArg (fun result : (α × Trace) × Trace => result.1.2)
+      (program.eraseState_audit k past H)
+
+theorem OriginQuery.eraseState_read_bindAt (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (next : α → Trace → OriginQuery β) (H : Bytes → Digest) :
+    ((program.bindAt k past next).eraseState k past).read H =
+      let first := (program.eraseState k past).read H
+      ((next first.1 first.2).eraseState k first.2).read H := by
+  rw [OriginQuery.eraseState_bindAt]
+  rw [Shared.read_bind]
 
 theorem OriginQuery.sound_active {k : StatefulSecretKey} {past : Trace}
     {program : OriginQuery α} (sound : program.SourceSound k past)
