@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginChains
+import Proofs.OriginNodeWalk
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -164,7 +164,27 @@ run_elab
       ``sf_chain_origin_sound,``sf_chain_origin_erases,
       ``sl_chain_origin_sound,``sl_chain_origin_erases,
       ``sf_chains_origin_sound,``sf_chains_origin_erases,
-      ``sl_chains_origin_sound,``sl_chains_origin_erases] do
+      ``sl_chains_origin_sound,``sl_chains_origin_erases,
+      ``OriginExpr.wellFormed_append,
+      ``OriginExpr.sourceFootprint_append,
+      ``OriginNode.valid_append,``OriginNode.fromReply_valid,
+      ``sf_step_from_origin_sound,
+      ``sf_step_from_origin_query_sound,
+      ``sf_step_from_origin_query_erases,
+      ``sl_step_from_origin_sound,
+      ``sl_step_from_origin_query_sound,
+      ``sl_step_from_origin_query_erases,
+      ``sf_parent_from_origin_sound,
+      ``sf_parent_from_origin_query_sound,
+      ``sf_parent_from_origin_query_erases,
+      ``sl_parent_from_origin_sound,
+      ``sl_parent_from_origin_query_sound,
+      ``sl_parent_from_origin_query_erases,
+      ``sf_secret_node_sound,``sf_secret_node_erases,
+      ``sf_secret_node_valid,``sf_walk_node_sound,
+      ``sf_walk_node_erases,``sf_walk_node_valid,
+      ``sf_chain_node_sound,``sf_chain_node_erases,
+      ``sf_chain_node_valid] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
