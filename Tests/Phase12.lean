@@ -9,6 +9,7 @@ import Proofs.BookStatelessSite
 import Statements.ReleasedProfile
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
+import Proofs.FreshOrigin
 
 namespace Shrincs.Tests.Phase12
 
@@ -79,6 +80,8 @@ run_elab
       ``Security.ROM.FirstHidden.released_operand_zero_seed,
       ``Security.ROM.FirstHidden.releasedResidual_only_zero,
       ``Security.ROM.FirstHidden.releasedResidual_bound,
+      ``Security.ROM.FirstHidden.fresh_prequery_honest_input,
+      ``Security.ROM.FirstHidden.fresh_prequery_not_keygen,
       ``Security.ROM.FirstHidden.bitcoin_profile_released_closed,
       ``Security.ROM.FirstHidden.selected_fors_buckets,
       ``Security.ROM.FirstHidden.honest_fors_word_fixed,

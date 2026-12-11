@@ -1,0 +1,141 @@
+import Proofs.ResidualSplit
+import Proofs.TargetOrigins
+import Proofs.KeygenPhase
+
+namespace Shrincs.Security.ROM.FirstHidden
+open Shared Replay
+set_option exponentiation.threshold 512
+set_option maxHeartbeats 1000000
+attribute [local irreducible] game keyFromTape
+
+/-- Without a charged prefix collision, the target of a fresh public operand
+    query must have been produced by an honest invocation of that same raw
+    input. This includes targets created by later adaptive signatures. -/
+theorem fresh_prequery_honest_input
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (fresh : FreshPrequery pk t x tr last)
+    (noConflict : ¬ TraceConflict truncate16 tr) :
+    letI : HashSemantics := world last
+    ∃ a, HonestInput (keyProgram l e) t a ∧
+      ∃ before entry after, tr = before ++ entry::after ∧
+        ordinary entry.phase = true ∧ entry.input = a ∧
+        a ∉ before.map Entry.input := by
+  letI : HashSemantics := world last
+  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,
+    split,outputMatch,role,input,freshBefore⟩ := fresh
+  have audited := sampled_audit run
+  have result : (game l b A e r).read evalHash =
+      (pk,some (t,x,true)) := by
+    rw [← audit_read]
+    exact congrArg Prod.fst audited
+  obtain ⟨v,mem,source,targetEq⟩ := target_origin result y target
+  have traceEq : ((game l b A e r).audit evalHash).2 = tr :=
+    congrArg Prod.snd audited
+  have memTrace : v ∈ tr.map Entry.input := by
+    rw [← traceEq]
+    exact mem
+  obtain ⟨row,rowMem,rowInput⟩ := List.mem_map.mp memTrace
+  have rowOutput : truncate16 row.output = y := by
+    have consistent := audit_consistent evalHash (game l b A e r) row
+      (by rw [traceEq]; exact rowMem)
+    change truncate16 (evalHash v) = y at targetEq
+    rw [← rowInput] at targetEq
+    exact consistent ▸ targetEq
+  have entryMem : entry ∈ tr := by
+    rw [split]
+    simp
+  have same : row.input = entry.input := by
+    apply Classical.byContradiction
+    intro ne
+    exact noConflict ⟨row,rowMem,entry,entryMem,ne,rowOutput.trans outputMatch.symm⟩
+  refine ⟨a,?_,before,entry,after,split,role,input,freshBefore⟩
+  have va : v = a := rowInput.symm.trans (same.trans input)
+  simpa [va] using source
+
+/-- A private prefix lies before the first public row in a trace. -/
+private theorem private_prefix_before
+    {pref suffix before after : Trace} {entry : Entry}
+    (split : pref ++ suffix = before ++ entry::after)
+    (priv : ∀ row ∈ pref, ordinary row.phase = false)
+    (pub : ordinary entry.phase = true) :
+    ∀ row ∈ pref, row ∈ before := by
+  induction pref generalizing before with
+  | nil => simp
+  | cons head tail ih =>
+    cases before with
+    | nil =>
+      have headEq : head = entry := by
+        have eq : head :: (tail ++ suffix) = entry :: after := by simpa using split
+        exact (List.cons.inj eq).1
+      have bad := priv head List.mem_cons_self
+      rw [headEq,pub] at bad
+      contradiction
+    | cons prior rest =>
+      have headEq : head = prior := List.cons.inj split |>.1
+      have tailEq : tail ++ suffix = rest ++ entry::after := List.cons.inj split |>.2
+      intro row member
+      rcases List.mem_cons.mp member with rfl | later
+      · exact List.mem_cons.mpr (Or.inl headEq)
+      · exact List.mem_cons_of_mem _ (ih tailEq (fun v hv => priv v (List.mem_cons_of_mem _ hv)) row later)
+
+/-- The key-generation calls are a prefix of the actual audited game. -/
+private theorem game_keygen_audit_prefix
+    [HashSemantics]
+    (l : Layout) (b : Budget) (A : Adversary n)
+    (e : Fin (2^384)) (r : Fin n) :
+    ∃ suffix,
+      ((game l b A e r).audit evalHash).2 =
+        ((keyProgram l e).audit evalHash).2 ++ suffix := by
+  unfold game keyProgram
+  rw [audit_bind]
+  exact ⟨_,rfl⟩
+
+private theorem keyProgram_private
+    [HashSemantics]
+    (l : Layout) (e : Fin (2^384)) :
+    ∀ row ∈ ((keyProgram l e).audit evalHash).2,
+      ordinary row.phase = false := by
+  intro row member
+  unfold keyProgram at member
+  have phase := Shared.phase_generate_key .keygen
+    (⟨beBytes 16 (e.val/2^256),beBytes_length ..⟩ : Node)
+    (⟨beBytes 16 (e.val/2^128),beBytes_length ..⟩ : Node)
+    (⟨beBytes 16 e.val,beBytes_length ..⟩ : Node)
+    l evalHash row member
+  rw [phase]
+  rfl
+
+/-- A fresh public operand query cannot name a key-generation input. -/
+theorem fresh_prequery_not_keygen
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (fresh : FreshPrequery pk t x tr last) :
+    letI : HashSemantics := world last
+    ∃ a before entry after,
+      tr = before ++ entry::after ∧ ordinary entry.phase = true ∧
+      entry.input = a ∧ a ∉ before.map Entry.input ∧
+      a ∉ inputs evalHash (keyProgram l e) := by
+  letI : HashSemantics := world last
+  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,
+    split,outputMatch,role,input,freshBefore⟩ := fresh
+  have audited := sampled_audit run
+  have traceEq : ((game l b A e r).audit evalHash).2 = tr :=
+    congrArg Prod.snd audited
+  obtain ⟨suffix,whole⟩ := game_keygen_audit_prefix l b A e r
+  refine ⟨a,before,entry,after,split,role,input,freshBefore,?_⟩
+  intro belongs
+  obtain ⟨row,rowMem,rowInput⟩ := List.mem_map.mp belongs
+  have beforeMem := private_prefix_before
+    (whole.symm.trans traceEq |>.trans split) (keyProgram_private l e) role row rowMem
+  exact freshBefore (List.mem_map.mpr ⟨row,beforeMem,rowInput⟩)
+
+end Shrincs.Security.ROM.FirstHidden
