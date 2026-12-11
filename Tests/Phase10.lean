@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginSignerPrefix
+import Proofs.OriginStatefulSigner
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -248,7 +248,17 @@ run_elab
       ``sf_grind_origin_query_sound,
       ``sf_grind_origin_query_erases,
       ``sf_grind_search_origin_sound,
-      ``sf_grind_search_origin_erases] do
+      ``sf_grind_search_origin_erases,
+      ``sf_sign_tail_origin_sound,
+      ``sf_sign_tail_origin_erases,
+      ``sf_sign_after_msg_origin_sound,
+      ``sf_sign_after_msg_origin_erases,
+      ``sf_sign_after_randomizer_origin_sound,
+      ``sf_sign_after_randomizer_origin_erases,
+      ``sf_sign_origin_sound,
+      ``sf_sign_origin_erases_to_components,
+      ``sf_sign_oracle_decompose,
+      ``sf_sign_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
