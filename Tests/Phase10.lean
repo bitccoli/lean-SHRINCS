@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginForsBatch
+import Proofs.OriginForsBatchRecover
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -300,7 +300,30 @@ run_elab
       ``allValidOriginNodes_append,
       ``fors_open_batch_origin_sound,
       ``fors_open_batch_origin_allDone,
-      ``fors_open_batch_origin_erases] do
+      ``fors_open_batch_origin_erases,
+      ``fors_climb_parent_origin_sound,
+      ``fors_climb_parent_origin_allDone,
+      ``fors_climb_parent_origin_erases,
+      ``fors_climb_origin_allDone,
+      ``fors_climb_origin_sound,
+      ``fors_climb_origin_erases,
+      ``allValidOriginNodes_take,
+      ``allValidOriginNodes_drop,
+      ``fors_forest_origin_allDone,
+      ``fors_forest_origin_sound,
+      ``fors_forest_origin_erases,
+      ``fors_forest_origin_nonempty,
+      ``fors_roots_from_origins_sound,
+      ``fors_roots_from_origins_query_sound,
+      ``fors_roots_from_origins_query_allDone,
+      ``fors_roots_from_origins_query_erases,
+      ``fors_recover_origin_sound,
+      ``fors_recover_origin_allDone,
+      ``fors_recover_origin_erases,
+      ``fors_open_batch_flatten_nonempty,
+      ``fors_batch_recover_origin_sound,
+      ``fors_batch_recover_origin_allDone,
+      ``fors_batch_recover_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
