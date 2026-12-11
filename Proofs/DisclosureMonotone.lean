@@ -18,6 +18,41 @@ theorem released_append_left (pk : StatefulPublicKey)
   simp only [List.length_append]
   omega
 
+/-- No response can release an input before the signing interface begins. -/
+theorem released_before_response_start (pk : StatefulPublicKey)
+    (events : Schedule) (start : Nat) (past : Trace) (input : Bytes)
+    (after : ∀ event ∈ events, start ≤ event.1)
+    (early : past.length < start) :
+    released pk events past input = false := by
+  cases known : released pk events past input with
+  | false => rfl
+  | true =>
+      exfalso
+      obtain ⟨event,member,clock,_,_,_⟩ :=
+        (released_iff pk events past input).mp known
+      have lower := after event member
+      omega
+
+/-- If the completed prefix contains only private calls, neither a direct
+    hash request nor a signing response has made the input visible yet. -/
+theorem invisible_before_response_start (pk : StatefulPublicKey)
+    (events : Schedule) (start : Nat) (past : Trace) (input : Bytes)
+    (after : ∀ event ∈ events, start ≤ event.1)
+    (early : past.length < start)
+    (onlyPrivate : ∀ entry ∈ past, ordinary entry.phase = false) :
+    visible (released pk events) past input = false := by
+  have noRelease := released_before_response_start pk events start past
+    input after early
+  have noDirect :
+      (past.any fun entry => ordinary entry.phase && entry.input == input) =
+        false := by
+    apply Bool.eq_false_iff.mpr
+    intro yes
+    obtain ⟨entry,member,condition⟩ := List.any_eq_true.mp yes
+    have role := onlyPrivate entry member
+    simp [role] at condition
+  simp [visible,noRelease,noDirect]
+
 /-- Public knowledge from either a signing response or a direct hash query
     persists when later calls are prepended to the reversed trace. -/
 theorem visible_append_left (pk : StatefulPublicKey)

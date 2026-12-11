@@ -265,4 +265,22 @@ theorem ByteEdge.knownByInput_iff (pk : StatefulPublicKey)
         (pk := pk) (events := events) (tr := tr)
         (i := edge.consumer) (input := row.input)).symm
 
+theorem ByteEdge.no_known_input_before_keygen
+    (pk : StatefulPublicKey) (events : Schedule)
+    (keygenEnd : Nat) (tr : Trace) (edge : ByteEdge)
+    (after : ∀ event ∈ events, keygenEnd ≤ event.1)
+    (early : edge.consumer < keygenEnd)
+    (onlyPrivate : ∀ entry ∈ tr.take edge.consumer,
+      ordinary entry.phase = false) :
+    edge.knownByInput pk events tr = false := by
+  cases found : tr[edge.producer]? with
+  | none => simp [ByteEdge.knownByInput,found]
+  | some producer =>
+      have hidden := invisible_before_response_start pk events keygenEnd
+        (tr.take edge.consumer).reverse producer.input after
+        (by simp; omega)
+        (fun entry member =>
+          onlyPrivate entry (List.mem_reverse.mp member))
+      simp [ByteEdge.knownByInput,found,hidden]
+
 end Shrincs.Security.ROM.FirstHidden

@@ -14,6 +14,7 @@ import Proofs.OriginByteSources
 import Proofs.DisclosureMonotone
 import Proofs.OriginDisclosureEdges
 import Proofs.PublishedPrefixes
+import Proofs.KeygenDisclosure
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -428,7 +429,16 @@ run_elab
       ``public_sl_root,
       ``published_prefix_mono,
       ``ByteEdge.knownByPublication_iff,
-      ``ByteEdge.explicitlyKnown_iff] do
+      ``ByteEdge.no_publication_before_keygen,
+      ``ByteEdge.bitcoin_no_publication_before_keygen,
+      ``ByteEdge.explicitlyKnown_iff,
+      ``ByteEdge.not_explicitly_known_before_keygen,
+      ``released_before_response_start,
+      ``invisible_before_response_start,
+      ``Shared.phase_generate_key,
+      ``Shared.sampled_generate_key_phase,
+      ``Shared.sampled_generate_key_private,
+      ``sampled_keygen_edges_not_explicitly_known] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

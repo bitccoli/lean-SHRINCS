@@ -179,6 +179,42 @@ theorem ByteEdge.knownByPublication_iff
       simp [ByteEdge.knownByPublication,found,
         Bool.and_eq_true,decide_eq_true_eq]
 
+theorem ByteEdge.no_publication_before_keygen
+    (pk : StatefulPublicKey) (events : Schedule)
+    (keygenEnd : Nat) (tr : Trace) (edge : ByteEdge)
+    (after : ∀ event ∈ events, keygenEnd ≤ event.1)
+    (early : edge.consumer < keygenEnd) :
+    edge.knownByPublication pk events keygenEnd tr = false := by
+  cases found : tr[edge.producer]? with
+  | none => simp [ByteEdge.knownByPublication,found]
+  | some producer =>
+      have absent := published_prefix_before_keygen pk events keygenEnd
+        edge.consumer (truncate16 producer.output) after early
+      simp [ByteEdge.knownByPublication,found,absent]
+
+section ActualPublication
+variable [HashSemantics]
+
+theorem ByteEdge.bitcoin_no_publication_before_keygen
+    (l : Layout) (b : Budget) (A : Adversary n)
+    (e : Fin (2^384)) (r : Fin n)
+    (tr : Trace) (edge : ByteEdge)
+    (early :
+      edge.consumer <
+        ((Oracle.generateKey (query .keygen)
+          (keyFromTape l e).skSeed (keyFromTape l e).skPrf
+          (keyFromTape l e).publicKey.seed l).audit evalHash).2.length) :
+    edge.knownByPublication (keyFromTape l e).publicKey
+      (bitcoinSchedule l b A e r)
+      ((Oracle.generateKey (query .keygen)
+        (keyFromTape l e).skSeed (keyFromTape l e).skPrf
+        (keyFromTape l e).publicKey.seed l).audit evalHash).2.length
+      tr = false := by
+  exact edge.no_publication_before_keygen _ _ _ tr
+    (bitcoin_schedule_after_keygen l b A e r) early
+
+end ActualPublication
+
 variable [HashSemantics]
 
 /-- The two explicit ways a reply byte is publicly reproducible at a
@@ -204,5 +240,22 @@ theorem ByteEdge.explicitlyKnown_iff
   simp only [ByteEdge.explicitlyKnown,Bool.or_eq_true,
     edge.knownByInput_iff pk events tr,
     edge.knownByPublication_iff pk events keygenEnd tr]
+
+/-- During a private key-generation prefix, no reply byte is explicitly
+    public through an earlier query, response, root, or signature. This is a
+    chronology result; it does not bound prediction from the eventual roots. -/
+theorem ByteEdge.not_explicitly_known_before_keygen
+    (pk : StatefulPublicKey) (events : Schedule)
+    (keygenEnd : Nat) (tr : Trace) (edge : ByteEdge)
+    (after : ∀ event ∈ events, keygenEnd ≤ event.1)
+    (early : edge.consumer < keygenEnd)
+    (onlyPrivate : ∀ entry ∈ tr.take edge.consumer,
+      ordinary entry.phase = false) :
+    edge.explicitlyKnown pk events keygenEnd tr = false := by
+  have noInput := edge.no_known_input_before_keygen pk events
+    keygenEnd tr after early onlyPrivate
+  have noPrefix := edge.no_publication_before_keygen pk events
+    keygenEnd tr after early
+  simp [ByteEdge.explicitlyKnown,noInput,noPrefix]
 
 end Shrincs.Security.ROM.FirstHidden
