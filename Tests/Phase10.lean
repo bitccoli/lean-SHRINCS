@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginForsTree
+import Proofs.OriginForsBatch
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -286,7 +286,21 @@ run_elab
       ``fors_leaf_origin_erases,
       ``fors_tree_origin_allDone,
       ``fors_tree_origin_sound,
-      ``fors_tree_origin_erases] do
+      ``fors_tree_origin_erases,
+      ``fors_path_origin_sound,
+      ``fors_path_origin_allDone,
+      ``fors_path_origin_erases,
+      ``fors_open_at_height_origin_sound,
+      ``fors_open_at_height_origin_allDone,
+      ``fors_open_at_height_origin_erases,
+      ``fors_open_origin_sound,
+      ``fors_open_origin_allDone,
+      ``fors_open_origin_erases,
+      ``allValidOriginPaths_flatten,
+      ``allValidOriginNodes_append,
+      ``fors_open_batch_origin_sound,
+      ``fors_open_batch_origin_allDone,
+      ``fors_open_batch_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
