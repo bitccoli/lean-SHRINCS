@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.GameAllSource
+import Proofs.OraclePatching
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -91,7 +91,9 @@ run_elab
       ``OriginExpr.eval_of_reply_agreement,
       ``OriginExpr.eval_ignores_unreferenced,
       ``OriginExpr.reply_agreement_of_prefix,``OriginExpr.eval_append,
-      ``sampled_game_sign_segments] do
+      ``sampled_game_sign_segments,
+      ``audit_eq_of_answers_on_trace,``audit_eq_of_unqueried_patch,
+      ``read_eq_of_unqueried_patch,``sampled_game_unqueried_patch] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
