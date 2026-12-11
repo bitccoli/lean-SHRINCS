@@ -1,5 +1,6 @@
 import Proofs.SignCache
 import Proofs.SampledReduction
+import Proofs.KeygenAddresses
 
 namespace Shrincs.Security.Work
 open Shared Replay
@@ -68,5 +69,30 @@ theorem replay_from_keygen {keygen : Query β} {p : Query α}
     rfl
   rw [value]
   exact preserve _ _ (by simpa [rowInput] using cached)
+
+/-- An audited keygen address names one row. A later signing input known to
+    occur in keygen and carrying that address reads the row's stored digest,
+    without needing equality of raw inputs across two oracle worlds. -/
+theorem replay_value_at_keygen_address {keygen : Query β}
+    {ds : List Digest} {key : β} {trace : Trace} {afterKey : Table}
+    (keyRun : keygen.sample ⟨[],ds⟩ = some (key,trace,afterKey))
+    (distinct : (trace.map (inputAddress ∘ Entry.input)).Nodup)
+    {input : Bytes}
+    (replayed : input ∈ inputs (ROM.world afterKey).digest keygen)
+    {row : Entry} (rowIn : row ∈ trace)
+    (address : inputAddress input = inputAddress row.input) :
+    (ROM.world afterKey).digest input = row.output := by
+  have audited := ROM.sampled_audit keyRun
+  have covered : input ∈ trace.map Entry.input := by
+    simpa [inputs,audited] using replayed
+  obtain ⟨actual,actualIn,actualInput⟩ := List.mem_map.mp covered
+  have selected : actual = row := address_selects_unique_row
+    distinct actualIn rowIn (by simpa [actualInput] using address)
+  subst actual
+  have cached := keygen_row_cached keyRun rowIn
+  rw [← actualInput]
+  change (afterKey.answers.lookup row.input).getD _ = row.output
+  rw [cached]
+  rfl
 
 end Shrincs.Security.Work

@@ -501,6 +501,7 @@ run_elab
       ``Security.Work.sample_cached_after,
       ``Security.Work.keygen_row_cached,
       ``Security.Work.replay_from_keygen,
+      ``Security.Work.replay_value_at_keygen_address,
       ``ux_game_keygen_cache_relation] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
