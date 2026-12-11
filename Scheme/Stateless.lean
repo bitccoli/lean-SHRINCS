@@ -105,14 +105,17 @@ structure Selection where
   tree : Nat
   leaf : Nat
 
-def select (pk : StatefulPublicKey) (r : Node) (framed : Bytes) : Selection :=
-  let prefixBytes := r.val ++ pk.seed.val
-  let inner := sha256 (prefixBytes ++ pk.slRoot.val ++ framed)
-  let d := (sha256 (prefixBytes ++ inner.val ++ [0, 0, 0, 0])).val
+def selectDigest (digest : Digest) : Selection :=
+  let d := digest.val
   -- The first 130 of 136 bits in the FORS slice select the ten leaves.
   let localIndices := digits (fromBytes (d.take 17) >>> 6) 13 10
   ⟨localIndices.mapIdx (fun j i => j * 8192 + i),
     fromBytes ((d.drop 17).take 5) % 2^36, fromBytes ((d.drop 22).take 2) % 512⟩
+
+def select (pk : StatefulPublicKey) (r : Node) (framed : Bytes) : Selection :=
+  let prefixBytes := r.val ++ pk.seed.val
+  let inner := sha256 (prefixBytes ++ pk.slRoot.val ++ framed)
+  selectDigest (sha256 (prefixBytes ++ inner.val ++ [0, 0, 0, 0]))
 
 def Selection.bottom (sel : Selection) : Site := ⟨⟨0, sel.tree.toUInt64⟩, sel.leaf⟩
 def Selection.sites (sel : Selection) := (List.range Params.layers).map (layerSite sel.tree sel.leaf)
@@ -142,7 +145,7 @@ def sign (k : StatefulSecretKey) (framed : Bytes) (rand : Option Node) : Signatu
   let fpk := forsRecover pk.seed sel.bottom sel.indices openings
   let layers := signLayers pk.seed k.skSeed fpk sel.sites
   ⟨r, ⟨openings, by simp [openings, List.length_flatMap, forsOpen, Params.forsHeight,
-      List.map_const', sel, select]⟩,
+      List.map_const', sel, select, selectDigest]⟩,
     ⟨layers, by simp [layers, Selection.sites, Params.layers]⟩⟩
 
 def verify (pk : StatefulPublicKey) (framed : Bytes) (s : Signature) : Bool :=

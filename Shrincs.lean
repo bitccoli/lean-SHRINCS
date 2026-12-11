@@ -1,2 +1,2 @@
 import Model.Wallet
-import Scheme.Hybrid
+import Scheme.VerifyCost

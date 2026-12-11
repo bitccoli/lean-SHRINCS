@@ -1,6 +1,6 @@
 # Lean 4 formalization plan for BIP SHRINCS
 
-Phases 1–4 are implemented. Lean proves that both signing paths verify under the keypair returned by key generation and that the signature codec round-trips in both directions. The stateful proofs also establish the 240 WOTS+C verification steps and distinct physical leaf reservations in the wallet model. Phase 5 covers verification costs and structural security lemmas.
+Phases 1–5 are implemented. Lean proves that both signing paths verify under the keypair returned by key generation and that the signature codec round-trips in both directions. The stateful proofs also establish the 240 WOTS+C verification steps and distinct physical leaf reservations in the wallet model. The counted verifier recovers both SHA-256 ranges published in the pinned BIP. Lean also extracts concrete hash collision or preimage witnesses from conflicting openings. Phase 6 covers probabilistic security bounds.
 
 **Conformance target.** Pin the BIP draft and its normative Python algorithms at `7bfbd44`. The draft lists comprehensive test vectors as future work. Generate reproducible fixtures from the pinned Python code and record their provenance. The original paper provides design background. [BIP PR #2407](https://github.com/bitcoin/bips/pull/2407) · [Pinned draft][bip] · [Normative Python][python] · [SHRINCS paper](https://eprint.iacr.org/2025/2203)
 
@@ -45,6 +45,33 @@ python3 scripts/check_stateless.py --bips /path/to/bips --interop
 
 Use `--regenerate` to update the Phase 4 fixture from the pinned Python.
 
+## Verification costs
+
+`Shrincs.Cost.verify mode message signature context publicKey` returns the ordinary verification verdict and the number of SHA-256 compressions charged. `verify_cost` classifies every byte input, including rejected ones. `erase_cost` proves the verdict equals `Shrincs.verify`. The cold count uses the block count passed to the vendored SHA-256 compression loop. Cached accounting starts with the midstate for the key’s 64-byte padded public seed already available. Computing that midstate once costs one compression. `resume_seed` proves that continuing the concrete SHA-256 loop from it gives the same digest. The interpreter computes reference digests in both modes. [Wire cost theorems](Statements/VerificationCost.lean) · [Counter](Scheme/VerifyCost.lean) · [Midstate proof](Proofs/SeedMidstate.lean)
+
+For the BIP’s 32-byte message and empty context, the bounds for full verification are:
+
+| Path | Cached seed | Cold SHA-256 |
+|---|---:|---:|
+| Stateful FXMSS | 255–509 | 498–1,006 |
+| Stateless SLH-DSA | 467–2,792 | 883–5,533 |
+
+For a caller message of `m` bytes and context of `c` bytes, write `L = 18 + c + m` for the framed length and `B(x) = ⌊(x + 72)/64⌋` for SHA-256 padding. On the stateful path the two message hashes cost `M = B(57 + L) + 2`. A completed opening at depth `d` costs `M + 250 + d` cached or `M + 492 + 2d` cold. A rejected grinding word costs `M + 1` cached or `M + 2` cold. Structural rejections on either path cost zero. A root mismatch pays for the full opening. [Stateful derivation](Proofs/StatefulCost.lean)
+
+On the stateless path the message hashes cost `M = B(48 + L) + 2`. FORS uses 10 leaf hashes, 130 parent hashes and one root-list compression costing three cached blocks. Each of the five XMSS layers adds nine parent hashes, ten cached blocks to compress 35 WOTS-TW tips, and the chain steps for its recovered message. If `S` is the sum of those steps, the exact totals are `M + 238 + S` cached and `M + 429 + 2S` cold. The checksum bounds each layer to 45–510 steps. All-zero and all-one layer messages attain the individual endpoints. The overall interval bounds the five actual recovered messages. [Stateless derivation](Proofs/StatelessCost.lean) · [Endpoint checks](Tests/Phase5.lean)
+
+Run the comparison with the pinned Python and the four constants in the pinned BIP table. The test counts each call made by the reference verifier. It exercises depth 1 and depth 255, a stateless signature, truncation, a final-root mismatch and a rejected grinding counter. [Reference check](scripts/check_costs.py) · [BIP verification table][performance]
+
+```sh
+python3 scripts/check_costs.py --bips /path/to/bips
+```
+
+## Binding at the hash inputs
+
+At a fixed position, two different leaves with equal-depth paths to the same root yield two distinct serialized child-pair inputs with the same 16-byte parent hash at one address. The proofs cover FXMSS, XMSS and FORS, allow the sibling paths to differ, and include the padded seed and actual ADRS bytes in the witness. The public statements also recover the verified openings from wire bytes and prove that successful message framing uniquely determines the context, opposite root and caller message. [Merkle proof](Proofs/MerkleBinding.lean) · [Wire statements](Statements/Binding.lean)
+
+For two accepted WOTS+C openings at the same seed, position and leaf, `wots_binding` distinguishes the following cases. Equal digit vectors from distinct digest/counter inputs give a collision in the BIP’s truncated grinding hash. Different vectors have a coordinate where the second opening starts earlier. If the tips differ, their compression collides. If the tips agree, the earlier walk either merges through a chain-hash collision or supplies a one-step preimage of the first opening’s value at that coordinate. `same_input_binding` covers changed chain values at the same digest and counter. These are deterministic witness theorems. Probability and oracle-access bounds belong to Phase 6. [WOTS+C proof](Proofs/WotsBinding.lean)
+
 ## Scheme and proof targets
 
 | Component | What the Lean specification must capture |
@@ -63,6 +90,19 @@ Sources for the encodings, dispatch rules and failure cases are the [key format]
 **Revision difference.** The Rocq specification follows Python revision `86cfca6`. Its `H_grind` hashes four zero bytes between the 32-byte digest and the 16-bit counter. The BIP pinned here uses eight. In the upstream height-zero, index-zero, counter-zero test, the Rocq project’s expected digest is `f23352bd9f70779e1564de4498cdd4f8`. The pinned BIP produces `8108e493e6ef084859646bfa7e6b1167` on the same input. Both successful WOTS+C recovery examples in the upstream fixture return `None` when replayed verbatim against the pinned BIP. [Rocq hash input][rocq-spec] · [BIP hash input][bip-grind] · [Upstream known-answer cases][rocq-kat]
 
 Use the Rocq contracts and game definitions as references when stating the corresponding Lean lemmas. Preserve the provenance of old vectors, regenerate expected outputs from the BIP pin and check which intermediate bytes agree. Applying a Rocq security result to the Lean scheme would require relating the concrete hash inputs and the two security games.
+
+### How the six Rocq reductions relate to the Lean witnesses
+
+The pinned Rocq game commits to one digest before key generation. A successful forgery must use a different digest. Its public-seed games register bounded targets at distinct tweaks before seed revelation. In the SMUD, SMTCR and SMPRE games the separate evaluation oracle permits calls outside the target address class. The following restrictions matter when turning a Lean witness into a game adversary. [Rocq games][rocq-games] · [Instantiated bound][rocq-theorem]
+
+| Reduction | Assumption and oracle budget | Connection to the BIP |
+|---|---|---|
+| PRF for chain starts | Up to 32 distinct inputs under one hidden secret seed, compared with independent random outputs. The key stays secret. | The input identifies the public seed and chain-specific PRF address, including the FXMSS layout. |
+| SMUD for chain hybrids | Up to 32 distinct chain tweaks per hybrid experiment. Each challenge returns the hash of a hidden random input or an independent random output. | The addressed `F` call has a 16-byte payload. This hybrid supplies the target distribution used by the chain games. |
+| STCRP for grinding | One target, first valid result in a search of up to 65,536 counters. The check requires a different base digest. There is no evaluation oracle. | The Lean witness uses the exact eight-zero-byte BIP frame. A counter change alone can give a collision witness in Lean. The Rocq game also requires the digest change. |
+| SMTCR for tip compression | One chosen target tip vector before revelation. Win with a different vector at its recorded address. | `tipsInput` contains the padded seed, WOTS+C public-key ADRS and 512 bytes of chain tips. |
+| SMTCR for chain merging | Up to `32 + 32 × 16 = 544` chosen targets at distinct chain tweaks. Win with a second input at a recorded tweak. | A merge gives distinct 16-byte values at the same chain and step. |
+| SMPRE for chain inversion | Up to 32 distinct target tweaks. Each returns the hash of a hidden random input. The check accepts any preimage at that tweak. | The descending-coordinate witness hashes to a particular value in the first opening, one step before its disclosed digit. |
 
 ## What to reuse from leanSPHINCS
 
@@ -114,13 +154,13 @@ The upstream 143-bit SUF-CMA result depends on a Keccak random-permutation game,
 
 **Completed.** Lean and the pinned Python each accepted the other’s signatures under the same 48-byte key on both paths. The sign/verify theorem uses the combined wire API, and the codec proofs use the parsers called by that verifier.
 
-### Phase 5 — Prove verification costs and structural security lemmas
+### Phase 5 — Prove verification costs and structural security lemmas (complete)
 
 13. Run the verifier with a SHA-256 compression counter. Prove erasing counts preserves the result. State bounds for accepted and rejected inputs with message length, context length, leaf depth and cached seed-midstate treatment explicit. Reconcile the 32-byte-message, empty-context specialization with the draft’s published ranges of 255–509 stateful and 467–2,792 stateless compressions. [BIP performance table][performance]
 14. Prove Merkle binding at a fixed leaf position by extracting a pair of distinct node inputs with equal hash output when different leaf values reach the same root. For WOTS+C, compare the six libshrincs reductions with the pinned BIP’s hash inputs. Handle distinct valid encodings and equal encodings of distinct inputs as separate cases. State each reduction’s hash assumption and oracle restrictions.
 15. Connect the typed reductions to the byte-level ADRS and message framing used in both branches. Add default-build checks for the public theorem types and their axiom dependencies.
 
-**Completion check.** Reviewers can trace each cost or binding theorem in `Statements/` to the executable verifier and inspect its hypotheses. Any discrepancy with the published cost convention is documented with a reproducible count.
+**Completed.** The cached bounds agree with all four constants in the pinned BIP. The default build checks the proofs and their axiom dependencies, and the independent Python comparison exercises cold and cached counts on both paths.
 
 ### Phase 6 — Establish probabilistic security bounds
 

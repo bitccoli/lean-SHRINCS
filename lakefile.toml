@@ -4,15 +4,19 @@ defaultTargets = ["Shrincs", "Checks"]
 
 [[lean_lib]]
 name = "Shrincs"
-roots = ["Shrincs", "Scheme", "Model", "Proofs", "ThirdParty"]
-globs = ["Shrincs", "Scheme.+", "Model.+", "Proofs.+", "ThirdParty.+"]
+roots = ["Shrincs", "Scheme", "Model", "Proofs", "Statements", "ThirdParty"]
+globs = ["Shrincs", "Scheme.+", "Model.+", "Proofs.+", "Statements.+", "ThirdParty.+"]
 
 [[lean_lib]]
 name = "Checks"
-roots = ["Tests.Phase1", "Tests.Phase2", "Tests.Phase3", "Tests.Phase4"]
+roots = ["Tests.Phase1", "Tests.Phase2", "Tests.Phase3", "Tests.Phase4", "Tests.Phase5"]
 globs = ["Tests.+"]
 leanOptions = { warningAsError = true }
 
 [[lean_exe]]
 name = "phase4Interop"
 root = "Tests.Interop"
+
+[[lean_exe]]
+name = "phase5Costs"
+root = "Tests.CostInterop"
