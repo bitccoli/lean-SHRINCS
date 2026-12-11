@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.XmssLayerBlock
+import Proofs.SignDispatchSource
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -74,7 +74,11 @@ run_elab
       ``sl_wots_pk_from_nodes_sourced_produces,
       ``xmss_sourced_produces,``chain_read_length,
       ``endpoints_read_nonempty,``all_produced_concat,
-      ``xmss_layer_block_sourced] do
+      ``xmss_layer_block_sourced,
+      ``sign_layers_at_height_sourced,``signLayersAtHeight_pinned,
+      ``pinned_sign_layers_sourced,``stateless_tail_sourced,
+      ``sl_sign_sourced,``sampled_sl_sign_sourced,
+      ``sign_dispatch_sourced,``sampled_sign_dispatch_sourced] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
