@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginWalk
+import Proofs.OriginChains
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -155,13 +155,16 @@ run_elab
       ``sf_parent_origin_sound,``sf_parent_origin_erases,
       ``sl_parent_origin_sound,``sl_parent_origin_erases,
       ``OriginQuery.bindAt_sound,``OriginQuery.eraseState_bindAt,
+      ``OriginQuery.erase_bindAt,
       ``OriginQuery.eraseState_fst,``OriginQuery.eraseState_audit,
       ``sf_first_step_origin_sound,``sf_first_step_origin_erases,
       ``sl_first_step_origin_sound,``sl_first_step_origin_erases,
       ``sf_walk_origin_sound,``sf_walk_origin_erases,
       ``sl_walk_origin_sound,``sl_walk_origin_erases,
       ``sf_chain_origin_sound,``sf_chain_origin_erases,
-      ``sl_chain_origin_sound,``sl_chain_origin_erases] do
+      ``sl_chain_origin_sound,``sl_chain_origin_erases,
+      ``sf_chains_origin_sound,``sf_chains_origin_erases,
+      ``sl_chains_origin_sound,``sl_chains_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

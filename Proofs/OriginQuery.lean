@@ -83,6 +83,27 @@ theorem OriginQuery.eraseState_bindAt (k : StatefulSecretKey)
       exact congrArg (Query.ask phase (expr.eval k past))
         (funext fun d => ih d _)
 
+/-- If each continuation erases to the same ordinary program for every
+    terminal prefix, trace-aware composition erases to ordinary monadic bind. -/
+theorem OriginQuery.erase_bindAt (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (next : α → Trace → OriginQuery β) (ordinary : α → Query β)
+    (back : ∀ value tr, (next value tr).erase k tr = ordinary value) :
+    (program.bindAt k past next).erase k past =
+      program.erase k past >>= ordinary := by
+  induction program generalizing past with
+  | done value => exact back value past
+  | ask phase expr cont ih =>
+      change Query.ask phase (expr.eval k past)
+          (fun d => ((cont d).bindAt k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) next).erase k
+              (past ++ [⟨phase,expr.eval k past,d⟩])) =
+        Query.ask phase (expr.eval k past)
+          (fun d => (cont d).erase k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) >>= ordinary)
+      exact congrArg (Query.ask phase (expr.eval k past))
+        (funext fun d => ih d _)
+
 theorem OriginQuery.eraseState_fst (k : StatefulSecretKey)
     (past : Trace) (program : OriginQuery α) :
     (program.eraseState k past) >>= (fun result => .done result.1) =
