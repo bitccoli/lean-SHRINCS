@@ -110,6 +110,31 @@ private theorem keyProgram_private
   rw [phase]
   rfl
 
+/-- The first public use of a raw input cannot be a key-generation call. -/
+private theorem first_public_not_keygen
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    {a : Bytes} {before after : Trace} {entry : Entry}
+    (split : tr = before ++ entry::after)
+    (role : ordinary entry.phase = true)
+    (freshBefore : a ∉ before.map Entry.input) :
+    letI : HashSemantics := world last
+    a ∉ inputs evalHash (keyProgram l e) := by
+  letI : HashSemantics := world last
+  have audited := sampled_audit run
+  have traceEq : ((game l b A e r).audit evalHash).2 = tr :=
+    congrArg Prod.snd audited
+  obtain ⟨suffix,whole⟩ := game_keygen_audit_prefix l b A e r
+  intro belongs
+  obtain ⟨row,rowMem,rowInput⟩ := List.mem_map.mp belongs
+  have beforeMem := private_prefix_before
+    (whole.symm.trans traceEq |>.trans split) (keyProgram_private l e) role row rowMem
+  exact freshBefore (List.mem_map.mpr ⟨row,beforeMem,rowInput⟩)
+
 /-- A fresh public operand query cannot name a key-generation input. -/
 theorem fresh_prequery_not_keygen
     {l : Layout} {b : Budget} {A : Adversary n}
@@ -127,15 +152,34 @@ theorem fresh_prequery_not_keygen
   letI : HashSemantics := world last
   obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,
     split,outputMatch,role,input,freshBefore⟩ := fresh
-  have audited := sampled_audit run
-  have traceEq : ((game l b A e r).audit evalHash).2 = tr :=
-    congrArg Prod.snd audited
-  obtain ⟨suffix,whole⟩ := game_keygen_audit_prefix l b A e r
-  refine ⟨a,before,entry,after,split,role,input,freshBefore,?_⟩
-  intro belongs
-  obtain ⟨row,rowMem,rowInput⟩ := List.mem_map.mp belongs
-  have beforeMem := private_prefix_before
-    (whole.symm.trans traceEq |>.trans split) (keyProgram_private l e) role row rowMem
-  exact freshBefore (List.mem_map.mpr ⟨row,beforeMem,rowInput⟩)
+  exact ⟨a,before,entry,after,split,role,input,freshBefore,
+    first_public_not_keygen run split role freshBefore⟩
+
+/-- In a no-collision fresh residual, the target's honest source is either a
+    signing call or an inspection of an issued signature. Key generation is
+    excluded by the actual execution order. -/
+theorem fresh_prequery_postkey_origin
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (fresh : FreshPrequery pk t x tr last)
+    (noConflict : ¬ TraceConflict truncate16 tr) :
+    letI : HashSemantics := world last
+    ∃ a, (∃ z ∈ t.issued, ∃ q rand,
+      let k := (keyProgram l e).read evalHash
+      let p := Oracle.sign (query .signing) z.message z.context k q rand
+      p.read evalHash = .ok z.signature ∧ a ∈ inputs evalHash p) ∨
+      a ∈ inputs evalHash
+        (inspectAll ((keyProgram l e).read evalHash).publicKey t.issued) := by
+  letI : HashSemantics := world last
+  obtain ⟨a,source,before,entry,after,split,role,input,freshBefore⟩ :=
+    fresh_prequery_honest_input run fresh noConflict
+  have notKeygen := first_public_not_keygen run split role freshBefore
+  rcases source with keygen | postkey
+  · exact False.elim (notKeygen keygen)
+  · exact ⟨a,postkey⟩
 
 end Shrincs.Security.ROM.FirstHidden

@@ -82,6 +82,7 @@ run_elab
       ``Security.ROM.FirstHidden.releasedResidual_bound,
       ``Security.ROM.FirstHidden.fresh_prequery_honest_input,
       ``Security.ROM.FirstHidden.fresh_prequery_not_keygen,
+      ``Security.ROM.FirstHidden.fresh_prequery_postkey_origin,
       ``Security.ROM.FirstHidden.bitcoin_profile_released_closed,
       ``Security.ROM.FirstHidden.selected_fors_buckets,
       ``Security.ROM.FirstHidden.honest_fors_word_fixed,
