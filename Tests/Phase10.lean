@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginStatefulSelected
+import Proofs.OriginStatelessPrefix
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -259,7 +259,17 @@ run_elab
       ``sf_sign_origin_erases_to_components,
       ``sf_sign_oracle_decompose,
       ``sf_sign_origin_erases,
-      ``pinned_stateful_sign_selected] do
+      ``pinned_stateful_sign_selected,
+      ``sl_hmac_node_origin_sound,
+      ``sl_hmac_node_origin_allDone,
+      ``sl_hmac_node_origin_erases,
+      ``sl_select_first_sound,
+      ``sl_select_second_sound,
+      ``sl_selection_origin_sound,
+      ``sl_selection_origin_erases,
+      ``sl_sign_selection_origin_sound,
+      ``sl_sign_selection_origin_erases,
+      ``pinned_stateless_selection_selected] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
