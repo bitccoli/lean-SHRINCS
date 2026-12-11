@@ -16,6 +16,7 @@ import Proofs.OriginDisclosureEdges
 import Proofs.PublishedPrefixes
 import Proofs.KeygenDisclosure
 import Proofs.KeygenScheduleLink
+import Proofs.UxMultiDrawPrivacy
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -441,7 +442,9 @@ run_elab
       ``Shared.sampled_generate_key_private,
       ``sampled_keygen_edges_not_explicitly_known,
       ``sampled_game_keygen_clock,
-      ``sampled_game_keygen_edges_not_explicitly_known] do
+      ``sampled_game_keygen_edges_not_explicitly_known,
+      ``Security.Work.patchDraws_length,
+      ``Security.Work.ux_nonroot_draws_public] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
