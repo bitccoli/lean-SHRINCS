@@ -18,6 +18,19 @@ theorem patchDraws_length (draws : List Digest)
       simp only [patchDraws,List.foldl_cons]
       rw [← patchDraws,ih,List.length_set]
 
+theorem patchDraws_drop (draws : List Digest)
+    (patches : List (Nat × Digest)) (cap : Nat)
+    (within : ∀ patch ∈ patches, patch.1 < cap) :
+    (patchDraws draws patches).drop cap = draws.drop cap := by
+  induction patches generalizing draws with
+  | nil => rfl
+  | cons patch rest ih =>
+      have first : patch.1 < cap := within patch List.mem_cons_self
+      have later : ∀ item ∈ rest, item.1 < cap :=
+        fun item member => within item (List.mem_cons_of_mem _ member)
+      simp only [patchDraws,List.foldl_cons]
+      rw [← patchDraws,ih _ later,List.drop_set_of_lt first]
+
 /-- The secret fields returned by the oracle key generator are exactly its
     arguments, independently of all digest replies. -/
 theorem generated_secret_fields (sk prf seed : Node) (layout : Layout)
@@ -32,6 +45,27 @@ theorem generated_secret_fields (sk prf seed : Node) (layout : Layout)
   exact ⟨congrArg StatefulSecretKey.skSeed value |>.symm,
     congrArg StatefulSecretKey.skPrf value |>.symm,
     congrArg StatefulSecretKey.layout value |>.symm⟩
+
+/-- The complete depth-eight UXMSS key generator consumes exactly its
+    declared prefix of a padded tape, regardless of the digest values. -/
+theorem ux_keygen_unused_tape (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .ux) (depth : layout.depth = 8)
+    {ds : List Digest} (length : uxKeygenDraws ≤ ds.length)
+    {key : StatefulSecretKey} {tr : Trace} {last : Table}
+    (run : (Oracle.generateKey (query .keygen) sk prf seed layout).sample
+      ⟨[],ds⟩ = some (key,tr,last)) :
+    last.fresh = ds.drop uxKeygenDraws := by
+  obtain ⟨other,otherTrace,otherTable,otherRun,suffix⟩ :=
+    audit_fresh_tape_suffix
+      (Oracle.generateKey (query .keygen) sk prf seed layout)
+      uxKeygenDraws
+      (fun H => ⟨ux_keygen_audit_length H sk prf seed layout shape depth,
+        ux_keygen_unique H sk prf seed layout shape depth⟩)
+      ds length
+  have same : last = otherTable :=
+    congrArg (fun result : StatefulSecretKey × Trace × Table => result.2.2)
+      (Option.some.inj (run.symm.trans otherRun))
+  exact (congrArg Table.fresh same).trans suffix
 
 /-- Changing any finite number of nonroot digest draws preserves the public
     key of the complete depth-eight UXMSS key generator. This includes

@@ -158,5 +158,24 @@ theorem audit_fresh_tape (p : Query α) (len : Nat)
     have l : (tr.map Entry.output).length = len := by simp [sz]
     exact (List.take_left' l).symm
 
+/-- A private program with distinct inputs consumes exactly its declared
+    number of fresh labels. Its final unused tape is the original suffix. -/
+theorem audit_fresh_tape_suffix (p : Query α) (len : Nat)
+    (clean : ∀ H : Bytes → Digest, let tr := (p.audit H).2
+      tr.length = len ∧ (tr.map Entry.input).Nodup)
+    (ds : List Digest) (length : len ≤ ds.length) :
+    ∃ out tr last, p.sample ⟨[],ds⟩ = some (out,tr,last) ∧
+      last.fresh = ds.drop len := by
+  obtain ⟨out,tr,rest,run,size,unique⟩ :=
+    audit_fresh_exists p [] len (fun H _ => by simpa using clean H) ds length
+  have sampled := serial_fresh (t := ⟨[],ds⟩) run unique (by simp)
+  have remaining : rest = ds.drop len := by
+    have labels := serial_labels run
+    have width : (tr.map Entry.output).length = len := by simp [size]
+    rw [← labels]
+    simp [width]
+  exact ⟨out,tr,⟨(tr.map fun e => (e.input,e.output)).reverse,rest⟩,
+    by simpa using sampled,remaining⟩
+
 
 end Shrincs.Security.Shared

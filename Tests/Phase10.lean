@@ -20,6 +20,7 @@ import Proofs.UxMultiDrawPrivacy
 import Proofs.UxGameResampling
 import Proofs.FullNodeSources
 import Proofs.FullNodeInjection
+import Proofs.TableAwayCoupling
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -483,7 +484,13 @@ run_elab
       ``sf_parent_left_injective,
       ``sf_parent_right_injective,
       ``sl_parent_left_injective,
-      ``sl_parent_right_injective] do
+      ``sl_parent_right_injective,
+      ``Shared.audit_fresh_tape_suffix,
+      ``Security.Work.patchDraws_drop,
+      ``Security.Work.ux_keygen_unused_tape,
+      ``TableAway.ofDivergences,
+      ``TableAway.answer,``sample_away,
+      ``ux_game_keygen_cache_relation] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
