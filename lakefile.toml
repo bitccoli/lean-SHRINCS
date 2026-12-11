@@ -1,0 +1,14 @@
+name = "lean-shrincs"
+version = "0.1.0"
+defaultTargets = ["Shrincs", "Checks"]
+
+[[lean_lib]]
+name = "Shrincs"
+roots = ["Shrincs", "Scheme", "ThirdParty"]
+globs = ["Shrincs", "Scheme.+", "ThirdParty.+"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["Tests.Phase1"]
+globs = ["Tests.+"]
+leanOptions = { warningAsError = true }

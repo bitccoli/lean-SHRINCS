@@ -1,0 +1,124 @@
+# Lean 4 formalization plan for BIP SHRINCS
+
+The next milestone is an executable stateful verifier that agrees with the draft BIP’s Python implementation and a proof that each valid WOTS+C encoding takes exactly 240 verifier chain steps. The longer-term objective is a security theorem for both signing paths under one public key. Phase 1 is implemented. Phases 2–6 are planned.
+
+**Conformance target.** Pin the BIP draft and its normative Python algorithms at `7bfbd44`. The draft lists comprehensive test vectors as future work. Generate reproducible fixtures from the pinned Python code and record their provenance. The original paper provides design background. [BIP PR #2407](https://github.com/bitcoin/bips/pull/2407) · [Pinned draft][bip] · [Normative Python][python] · [SHRINCS paper](https://eprint.iacr.org/2025/2203)
+
+## Build and reproduce Phase 1
+
+Run `lake build` in this directory with the pinned Lean 4.36.0 toolchain. The default target checks the SHA-256 known answers and the Phase 1 fixtures. These cover the verifier’s stateful hash wrappers, the exact grinding input, accepted and rejected WOTS+C digit maps, context framing, a one-level FXMSS Merkle opening, and cold SHA-256 compression counts. Phase 2 adds complete WOTS+C public-key recovery and the stateful wire verifier. [Hash wrappers](Scheme/StatefulHash.lean) · [Lean checks](Tests/Phase1.lean)
+
+To reproduce the fixtures, supply local Git checkouts containing the pinned commits. The generator reads their committed blobs by object ID and replays all 37 original libshrincs inputs against the BIP Python. On those inputs, 23 results agree with the old fixture and 14 differ. It also creates and verifies a small FXMSS signature in Python, then exports the leaf, sibling and root for Lean. [Generator](scripts/generate_vectors.py) · [Generated fixtures](Tests/Vectors.lean)
+
+```sh
+python3 scripts/generate_vectors.py --bips /path/to/bips --libshrincs /path/to/libshrincs --check
+```
+
+Omit `--check` to regenerate the fixture file. The default Lake build uses the checked-in fixtures and has no Python or sibling-repository dependency.
+
+## Scheme and proof targets
+
+| Component | What the Lean specification must capture |
+|---|---|
+| Public key and cross-path binding | The 48-byte key is `pk_seed ‖ sl_root ‖ sf_root`, three 16-byte fields. Stateful verification hashes a framed message containing `sl_root` and compares the reconstructed root with `sf_root`. Stateless verification passes `sf_root ‖ message` and the context to SLH-DSA and checks against `sl_root`. |
+| Stateful path | FXMSS uses WOTS+C. UXMSS and BXMSS are the two specified signer shapes. Both use the same verifier, which receives a leaf height and index. For leaf depth `d = 255 − height`, the signature occupies `1 + 16 + ⌈min(d, 64)/8⌉ + 2 + 512 + 16d` bytes, from 548 to 4,619. |
+| Stateless path | Indicator 255 selects a 5,777-byte signature. The body uses FORS, a five-layer XMSS hypertree and WOTS-TW checksum chains. A caller can choose this path even with valid state. Missing or exhausted state also selects it. |
+| Correctness and failure | For valid inputs and keys from key generation, prove that every successful signing result verifies. Stateful WOTS+C searches up to 65,536 counters and can return a grinding error. Bounding that event requires a probability model. Stateless WOTS-TW uses a deterministic checksum. |
+
+Sources for the encodings, dispatch rules and failure cases are the [key format][keys], [verifier][verify], [FXMSS definition][fxmss] and [signing fallibility section][fallibility].
+
+## Existing SHRINCS proofs in Rocq
+
+`libshrincs` at `e33b4a6` is the closest prior work for the stateful WOTS+C leaf. Its Rocq theorem connects successful signing to public-key recovery, VST contracts for the three public C leaf operations, and an SSProve known-message one-time security bound. The adversary fixes its digest before key generation and wins on a different digest. Six reductions bound its advantage in terms of hash games. A separate theorem covers the C SHA-256 implementation. The full FXMSS tree, stateless path, wallet transitions and mixed-path SUF-CMA game are additional targets for this Lean project. [Public theorems][rocq-theorem] · [Game definitions][rocq-games]
+
+**Revision difference.** The Rocq specification follows Python revision `86cfca6`. Its `H_grind` hashes four zero bytes between the 32-byte digest and the 16-bit counter. The BIP pinned here uses eight. In the upstream height-zero, index-zero, counter-zero test, the Rocq project’s expected digest is `f23352bd9f70779e1564de4498cdd4f8`. The pinned BIP produces `8108e493e6ef084859646bfa7e6b1167` on the same input. Both successful WOTS+C recovery examples in the upstream fixture return `None` when replayed verbatim against the pinned BIP. [Rocq hash input][rocq-spec] · [BIP hash input][bip-grind] · [Upstream known-answer cases][rocq-kat]
+
+Use the Rocq contracts and game definitions as references when stating the corresponding Lean lemmas. Preserve the provenance of old vectors, regenerate expected outputs from the BIP pin and check which intermediate bytes agree. Applying a Rocq security result to the Lean scheme would require relating the concrete hash inputs and the two security games.
+
+## What to reuse from leanSPHINCS
+
+The upstream revision inspected was `28e21de`. These are candidates for selective ports. In particular, several short proofs live in modules that import Ethereum-specific parameters or cryptographic models.
+
+| Candidate | Reuse in SHRINCS |
+|---|---|
+| `encoding_antichain`, `verification_chain_steps` | Extract the equal-sum argument over finite digit vectors. Instantiate it at 32 chains, radix 16, sum 240. Distinct valid encodings force a smaller coordinate. Distinct digest/counter inputs yielding the same encoding require a separate argument. [Code.lean][code] |
+| `chainWalk_add`, `eval_treeFold_path`, `eval_forsRecover` | Reuse chain composition and the induction that reconstructs a parent from an authenticated child. Supply SHRINCS’s addresses, sibling order and tree coordinates. The balanced-tree lemmas are especially relevant to the stateless path. [Recovery.lean][recovery] |
+| `bytesBE_injective`, `fieldBytes_injective` | Reuse fixed-width big-endian field proofs for the 22-byte ADRS. Introduce SHRINCS’s payload types, reserved bytes and role tags. Prove injectivity over valid typed addresses and disjointness of the two paths’ address images. [Bytes.lean][bytes] · [BIP ADRS][adrs] |
+| Hash-parameterized verifier and cost interpreter | Write the verifier once. Interpret its hash operations with concrete SHA-256 for execution and with values plus compression counts for cost proofs. Tie the counts to the same byte framing, padding and truncation as the executable spec. [Twin.lean][twin] · [Counted.lean][counted] |
+| Reviewable statements and build checks | Keep algorithms in `Scheme/`, security assumptions and games in `Model/`, headline theorem types in `Statements/`, derivations in `Proofs/`, and conformance fixtures in `Tests/`. Check theorem types and axiom dependencies in the default build. [Upstream review and build guide][formal] |
+
+The concrete interpreter uses the byte-list SHA-256 module from LeanSVM revision `d27a8bfacfc44fbea9cdfab2d3d5dbf17523763a`. The source is included verbatim with its Apache-2.0 license, digest-length proof and three known-answer proofs, including a two-block padding case. [Vendored SHA-256](ThirdParty/LeanSVM/Sha256.lean) · [License](ThirdParty/LeanSVM/LICENSE)
+
+The upstream 143-bit SUF-CMA result depends on a Keccak random-permutation game, signing limits, and a budget that charges direct oracle queries and final verification. SHRINCS needs a SHA-256 model, a stateful signing oracle and new bounds. The transferable practice is to expose those choices in the theorem statement. [Upstream security theorems][security]
+
+## Phase-by-phase implementation plan
+
+### Phase 1 — Establish an executable baseline
+
+1. Initialize the Lake project, pin Lean and record the BIP, libshrincs and leanSPHINCS revisions. Define the public byte types, parameter constants, structured errors and bounded integer conversions.
+2. Define a hash interface that supports concrete and counted execution. Wire in SHA-256 and implement the BIP wrappers needed by stateful verification, including seed padding, framed inputs and 16-byte truncation where specified.
+3. Write a fixture generator against the pinned Python. Replay the libshrincs WOTS+C cases and include the eight-zero-byte grinding input as a regression test. Add ADRS bytes, WOTS+C digit maps and an FXMSS opening. Keep inputs, expected outputs, source revision and generation command together.
+
+**Completion check.** A clean build runs the SHA-256 known answers, and Lean reproduces the checked-in Python component outputs byte for byte.
+
+### Phase 2 — Deliver the stateful verifier
+
+4. Implement typed stateful and stateless ADRS serializers. Port the fixed-width injectivity argument and prove that the type byte separates the two paths.
+5. Implement WOTS+C digit validation, chain iteration and public-key recovery. Port chain composition and the antichain lemma. Prove that a valid encoding leaves exactly `32 × 15 − 240 = 240` chain steps, counting each application of the chain function once.
+6. Parse stateful signatures and implement the shape-independent FXMSS fold. Use the indicator to determine the index width and authentication path length. Reject out-of-range indexes and trailing bytes. Bind the context and stateless root exactly as the BIP verifier does.
+
+**Completion check.** The verifier agrees with Python on valid openings from both shapes and on malformed inputs. Include depths 1, 8, 9, 63, 64, 65 and 255 in parser tests. Use synthetic paths for deep cases so testing the wire format never requires generating an enormous balanced tree. The 240-step theorem builds.
+
+### Phase 3 — Prove stateful signing correctness and leaf freshness
+
+7. Implement leaf selection, node generation and authentication paths for UXMSS and BXMSS. Prove that distinct usable counters for a fixed key select distinct `(height, index)` pairs. Cover the two deepest UXMSS leaves and BXMSS depth 64, where the last counter fits in 64 bits and the leaf count requires 65.
+8. Implement stateful signing with the smallest valid 16-bit grinding counter and explicit exhaustion. Prove that whenever signing succeeds, WOTS+C recovers the generated leaf and the FXMSS fold reconstructs the stateful root.
+9. Model the wallet separately from the pure signer, which accepts a caller-supplied counter. Model serialized, durable reservation before signing, the final reservation that records exhaustion, and recovery with unavailable state. Prove freshness across allowed crash/restart transitions under explicit rollback-resistance assumptions. [BIP state-management guide][state]
+
+**Completion check.** Both shapes satisfy successful-signature correctness. A failed or interrupted signing attempt after reservation may consume a leaf, and no allowed wallet trace can issue that leaf twice.
+
+### Phase 4 — Complete the stateless path and public API
+
+10. Implement WOTS-TW digit and checksum encoding, FORS opening and recovery, and hypertree signing and verification. Reuse the balanced Merkle recovery argument with the BIP’s forest-wide indexes and layer addresses.
+11. Implement key generation, key import validation and top-level dispatch. Prove the exact cross-path framing equations for both branches and successful sign/verify correctness for the public byte API, including deterministic and randomized stateless signing.
+12. Prove both codec directions over well-formed signature values: decoding an encoding recovers its value, and re-encoding any successfully decoded byte string recovers the original bytes. Exercise both branches with deterministic Python fixtures, wrong-length keys, invalid context lengths, truncation and trailing bytes.
+
+**Completion check.** Lean can verify Python signatures and Python can verify Lean signatures under the same 48-byte key on both paths. The codec and correctness statements refer to the verifier that consumes wire bytes.
+
+### Phase 5 — Prove verification costs and structural security lemmas
+
+13. Run the verifier with a SHA-256 compression counter. Prove erasing counts preserves the result. State bounds for accepted and rejected inputs with message length, context length, leaf depth and cached seed-midstate treatment explicit. Reconcile the 32-byte-message, empty-context specialization with the draft’s published ranges of 255–509 stateful and 467–2,792 stateless compressions. [BIP performance table][performance]
+14. Prove Merkle binding at a fixed leaf position by extracting a pair of distinct node inputs with equal hash output when different leaf values reach the same root. For WOTS+C, compare the six libshrincs reductions with the pinned BIP’s hash inputs. Handle distinct valid encodings and equal encodings of distinct inputs as separate cases. State each reduction’s hash assumption and oracle restrictions.
+15. Connect the typed reductions to the byte-level ADRS and message framing used in both branches. Add default-build checks for the public theorem types and their axiom dependencies.
+
+**Completion check.** Reviewers can trace each cost or binding theorem in `Statements/` to the executable verifier and inspect its hypotheses. Any discrepancy with the published cost convention is documented with a reproducible count.
+
+### Phase 6 — Establish probabilistic security bounds
+
+16. Specify the SHA-256 idealization and adversary access. Define a strong-unforgeability game over the shared public key that records signed context/message/signature triples, models fresh stateful reservations, and allows stateless queries. State exactly which queries and verification work count toward each budget.
+17. Bound stateful grinding failure for the bounded search under the chosen model. Keep that probability separate from the deterministic successful-signature theorem and from the forgery bound.
+18. Combine the component reductions into a mixed-path SUF-CMA bound. Derive stateful-only, stateless-only and mixed-use statements with explicit signing and hash-query budgets. Record the adversary model before interpreting any result as bits of security.
+
+**Completion check.** The headline theorems identify the executable scheme, model, budgets, assumptions and bounds. Lean checks their statements and proofs for the pinned parameters.
+
+[bip]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md
+[python]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX/impl/shrincs.py
+[keys]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md#shrincs-keys
+[verify]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md#shrincs_verify
+[fxmss]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md#fxmss
+[fallibility]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md#on-signing-fallibility
+[adrs]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md#adrs
+[performance]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md#performance
+[state]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX/docs/state.md
+[formal]: https://github.com/ethereum/lean-sphincs/blob/28e21de4740a7028094fc8ceb29faa6fbd8fcdd3/formal/README.md
+[code]: https://github.com/ethereum/lean-sphincs/blob/28e21de4740a7028094fc8ceb29faa6fbd8fcdd3/formal/Proof/Scheme/Code.lean
+[recovery]: https://github.com/ethereum/lean-sphincs/blob/28e21de4740a7028094fc8ceb29faa6fbd8fcdd3/formal/Proof/Scheme/Recovery.lean
+[bytes]: https://github.com/ethereum/lean-sphincs/blob/28e21de4740a7028094fc8ceb29faa6fbd8fcdd3/formal/Proof/Scheme/Bytes.lean
+[twin]: https://github.com/ethereum/lean-sphincs/blob/28e21de4740a7028094fc8ceb29faa6fbd8fcdd3/formal/Proof/Spec/Twin.lean
+[counted]: https://github.com/ethereum/lean-sphincs/blob/28e21de4740a7028094fc8ceb29faa6fbd8fcdd3/formal/Proof/Spec/Counted.lean
+[security]: https://github.com/ethereum/lean-sphincs/blob/28e21de4740a7028094fc8ceb29faa6fbd8fcdd3/formal/Statements/Security.lean
+[rocq-theorem]: https://github.com/SHRINCS/libshrincs/blob/e33b4a62a686330f68b043e1c75ff70deeb8db71/proof/theorem.v#L32-L87
+[rocq-games]: https://github.com/SHRINCS/libshrincs/blob/e33b4a62a686330f68b043e1c75ff70deeb8db71/proof/games.v
+[rocq-spec]: https://github.com/SHRINCS/libshrincs/blob/e33b4a62a686330f68b043e1c75ff70deeb8db71/proof/spec.v#L168-L171
+[rocq-kat]: https://github.com/SHRINCS/libshrincs/blob/e33b4a62a686330f68b043e1c75ff70deeb8db71/test/spec/vectors/wots_c.kat
+[bip-grind]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md#h_grind
