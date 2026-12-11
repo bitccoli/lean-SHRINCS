@@ -12,6 +12,7 @@ import Proofs.OriginSelectedDAG
 import Proofs.ForsIndexSeparation
 import Proofs.OriginByteSources
 import Proofs.DisclosureMonotone
+import Proofs.OriginDisclosureEdges
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -400,6 +401,7 @@ run_elab
       ``OriginExpr.byte_source_position_lt,
       ``OriginExpr.reply_of_byte_source,
       ``OriginExpr.byte_reply_precedes,
+      ``OriginExpr.reply_byte_exists,
       ``OriginExpr.take16_reply_byte_offset,
       ``SelectedRows.head_byte_source,
       ``released_append_left,
@@ -407,7 +409,13 @@ run_elab
       ``first_visible_persists,
       ``first_visible_none,
       ``first_visible_iff_current,
-      ``row_visible_iff_marker] do
+      ``row_visible_iff_marker,
+      ``selected_byte_edges_acyclic,
+      ``selected_byte_edges_digest_offset,
+      ``selected_byte_edges_consumer_valid,
+      ``selected_byte_edges_producer_valid,
+      ``selected_byte_edges_embedded,
+      ``ByteEdge.knownByInput_iff] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

@@ -159,6 +159,39 @@ theorem OriginExpr.byte_reply_precedes (k : StatefulSecretKey)
       expr.byteSources k tr) : row < before :=
   expr.reply_precedes well (expr.reply_of_byte_source k tr member)
 
+theorem OriginExpr.reply_byte_exists (k : StatefulSecretKey)
+    (tr : Trace) (expr : OriginExpr)
+    {position row offset}
+    (member : (position,ByteSource.reply row offset) ∈
+      expr.byteSources k tr) :
+    ∃ producer, tr[row]? = some producer ∧ offset < producer.output.val.length := by
+  induction expr generalizing position row offset with
+  | literal _ | publicSeed =>
+      simp [OriginExpr.byteSources] at member
+  | skSeed | skPrf =>
+      obtain ⟨i,_,eq⟩ := List.mem_map.mp member
+      cases eq
+  | reply i =>
+      obtain ⟨j,range,eq⟩ := List.mem_map.mp member
+      cases eq
+      cases h : tr[i]? with
+      | none => simp [h] at range
+      | some producer =>
+          exact ⟨producer,rfl,by
+            simpa [h] using List.mem_range.mp range⟩
+  | append left right ihLeft ihRight =>
+      rcases List.mem_append.mp member with h | h
+      · exact ihLeft h
+      · obtain ⟨pair,hp,eq⟩ := List.mem_map.mp h
+        cases pair with
+        | mk p source =>
+            cases eq
+            exact ihRight hp
+  | xor mask value ih =>
+      exact ih member
+  | take count value ih =>
+      exact ih (List.mem_filter.mp member).1
+
 /-- A chain node or Merkle operand made from a truncated reply depends only
     on the first sixteen bytes, not on the other half of the SHA-256 digest. -/
 theorem OriginExpr.take16_reply_byte_offset (k : StatefulSecretKey)
