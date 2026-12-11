@@ -3,6 +3,7 @@ import Lean.Util.CollectAxioms
 import Statements.ProfileResidual
 import Proofs.ResidualReleased
 import Proofs.ResidualDomainSeparation
+import Proofs.OpeningBlockSeparation
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 
@@ -32,6 +33,14 @@ run_elab
       ``Security.ROM.FirstHidden.released_operand_issued_replay_cases,
       ``Security.ROM.FirstHidden.released_operand_book_input,
       ``Security.ROM.FirstHidden.eligible_new_gate_book_suffix,
+      ``Security.ROM.FirstHidden.block_step_singleton,
+      ``Security.ROM.FirstHidden.valid_chains_block_ne_step,
+      ``Security.ROM.FirstHidden.opening_block_ne_step,
+      ``Security.ROM.FirstHidden.book_raw_step_is_suffix,
+      ``Security.ROM.FirstHidden.eligible_new_gate_not_book_raw,
+      ``Security.ROM.FirstHidden.step_input_same_key,
+      ``Security.ROM.FirstHidden.released_operand_only_predecessor,
+      ``Security.ROM.FirstHidden.released_operand_same_site_suffix,
       ``Security.ROM.FirstHidden.selected_fors_buckets,
       ``Security.ROM.FirstHidden.honest_fors_word_fixed,
       ``Security.ROM.FirstHidden.honest_fors_word_same_site,
