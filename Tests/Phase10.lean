@@ -29,6 +29,7 @@ import Proofs.UxGameStoppedCoupling
 import Proofs.UxReleaseSeparation
 import Proofs.UnreleasedPredecessor
 import Proofs.OriginStatelessForsPrefix
+import Statements.UxFirstHidden
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -522,6 +523,7 @@ run_elab
       ``Security.Work.not_keygen_grind,
       ``Security.Work.publicGrind_not_keygen,
       ``Security.Work.keygen_divergence_not_publicGrind,
+      ``Security.Work.keygen_divergence_before_digit_not_public_chain,
       ``Security.prior_step_not_released_by_suffix,
       ``Security.prior_step_address_not_released_by_suffix,
       ``Security.Work.keygen_divergences_isKeygen,
@@ -537,7 +539,9 @@ run_elab
       ``stopped_ordinary_prefix_comparable,
       ``interact_finish_prefix_comparable,
       ``ux_stateful_game_stopped_coupling,
-      ``ux_game_keygen_cache_relation] do
+      ``ux_game_keygen_cache_relation,
+      ``ux_keygen_fiber_budget,
+      ``ux_keygen_fiber_target] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

@@ -1,5 +1,6 @@
 import Statements.HiddenBudget
 import Statements.BitcoinProfiles
+import Proofs.KeygenAddresses
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Grinding
@@ -9,6 +10,19 @@ attribute [local irreducible] game DigestSpace.domain draws experiments
 
 abbrev uxQueryCap : Nat := 697659
 abbrev uxOperandCap : Nat := 2^19
+
+/-- Arithmetic for a future causal fiber argument over the 292,368 actual
+    UXMSS keygen draws and the two secret seed coordinates. This does not
+    assert the missing adaptive coupling: it checks the union bound's budget
+    once that coupling supplies at most one 128-bit fiber per query and slot. -/
+theorem ux_keygen_fiber_budget :
+    (Work.uxKeygenDraws + 2) * uxQueryCap ≤ 2^38 := by
+  decide
+
+theorem ux_keygen_fiber_target :
+    (Work.uxKeygenDraws + 2) * uxQueryCap * 2^90 ≤ 2^128 := by
+  rw [show (2 : Nat)^128 = 2^38 * 2^90 by rfl]
+  exact Nat.mul_le_mul_right _ ux_keygen_fiber_budget
 
 /-- Retain public opportunities up to and including the first match. Each
     opportunity is recorded before its query is answered. -/
