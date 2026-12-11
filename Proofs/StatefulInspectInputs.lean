@@ -215,4 +215,42 @@ theorem first_leaf_keygen_release_sites
     · exact Or.inr (Or.inl compressed)
   · exact Or.inr (Or.inr parent)
 
+/-- A keygen cache row at a chain step before the first leaf's disclosed digit
+    is absent from *all* public verification calls for that signature. -/
+theorem first_leaf_predigit_not_replayed
+    {sk prf seed : Node} {layout : Layout}
+    {ds₁ ds₂ : List Digest} {k₁ k₂ : StatefulSecretKey}
+    {tr₁ tr₂ : Shared.Trace} {t₁ t₂ : Shared.Table}
+    (run₁ : (Oracle.generateKey (Shared.query .keygen) sk prf seed layout).sample
+      ⟨[],ds₁⟩ = some (k₁,tr₁,t₁))
+    (run₂ : (Oracle.generateKey (Shared.query .keygen) sk prf seed layout).sample
+      ⟨[],ds₂⟩ = some (k₂,tr₂,t₂))
+    (pk : StatefulPublicKey) (x : Triple) (s : StatefulSignature)
+    (f : Bytes) (ds : List Nat) (sibling : Node)
+    (wire : decodeSignature x.signature = some (.stateful s))
+    (frame : boundMessage x.context pk.slRoot x.message = .ok f)
+    (digits : wotsDigits (grindHash evalHash pk.seed s.position
+      (messageHash evalHash s.randomizer pk.seed pk.sfRoot s.position f)
+      s.counter) = some ds)
+    (sized : (s.chains.length == ds.length) = true)
+    (nonzeroHeight : s.position.height ≠ 0)
+    (onePath : s.path = [sibling])
+    (size : ds.length = 32) (bounded : ∀ v ∈ ds, v ≤ 15)
+    {c j d : Nat} (digit : ds[c]? = some d) (early : j < d)
+    (small : j < 15)
+    {a : Bytes} (changed : a ∈ ROM.FirstHidden.cacheDivergences t₁ t₂)
+    (address : inputAddress a =
+      addressBytes s.position (.chain c.toUInt32 j.toUInt32)) :
+    a ∉ inputs evalHash (inspect pk x) := by
+  intro published
+  rcases first_leaf_keygen_release_sites run₁ run₂ pk x s f ds sibling
+    wire frame digits sized nonzeroHeight onePath changed published with
+    suffix | compressed | parent
+  · exact prior_step_address_not_released_by_suffix size bounded digit early
+      small address suffix
+  · have role := (statefulAddress_injective (address.symm.trans compressed)).2
+    cases role
+  · have role := (statefulAddress_injective (address.symm.trans parent)).2
+    cases role
+
 end Shrincs.Security.Work
