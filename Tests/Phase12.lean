@@ -2,6 +2,7 @@ import Lean.Elab.Command
 import Lean.Util.CollectAxioms
 import Statements.ProfileResidual
 import Proofs.ResidualReleased
+import Proofs.ResidualDomainSeparation
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 
@@ -25,6 +26,12 @@ run_elab
       ``Security.ROM.FirstHidden.released_keygen_input_replay,
       ``Security.ROM.FirstHidden.no_hit_release_issued,
       ``Security.ROM.FirstHidden.released_operand_issued_cases,
+      ``Security.ROM.FirstHidden.block_bytes_length,
+      ``Security.ROM.FirstHidden.eligible_not_publicGrind,
+      ``Security.ROM.FirstHidden.eligible_not_descriptor,
+      ``Security.ROM.FirstHidden.released_operand_issued_replay_cases,
+      ``Security.ROM.FirstHidden.released_operand_book_input,
+      ``Security.ROM.FirstHidden.eligible_new_gate_book_suffix,
       ``Security.ROM.FirstHidden.selected_fors_buckets,
       ``Security.ROM.FirstHidden.honest_fors_word_fixed,
       ``Security.ROM.FirstHidden.honest_fors_word_same_site,
