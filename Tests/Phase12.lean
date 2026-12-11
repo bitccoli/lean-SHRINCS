@@ -10,7 +10,9 @@ run_elab
   for name in [
       ``Security.ROM.FirstHidden.no_hit_residual_split,
       ``Security.ROM.FirstHidden.no_hit_residual_count,
+      ``Security.ROM.FirstHidden.sampled_game_schedule_signed_issued,
       ``Security.ROM.FirstHidden.released_keygen_input_replay,
+      ``Security.ROM.FirstHidden.no_hit_release_issued,
       ``Security.ROM.FirstHidden.residual_of_split,
       ``Security.ROM.FirstHidden.profile_stopped_bound_split,
       ``Security.ROM.FirstHidden.bitcoin_stopped_profile_split] do
