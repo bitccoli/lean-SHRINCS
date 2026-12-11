@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginExpr
+import Proofs.GameSource
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -28,7 +28,18 @@ run_elab
       ``first_visible_earliest,
       ``row_facts,``row_entry,``row_replay,``replay_has_prior,
       ``no_replay_of_unique,``actual_game_row,``keygen_graph_public_seed,
-      ``ux_keygen_graph_fresh] do
+      ``ux_keygen_graph_fresh,
+      ``traceSourced_append,``sourced_bind,``sourced_bind_produces,
+      ``hmac_sourced,``sf_secret_sourced,``sl_secret_sourced,
+      ``sf_walk_sourced,``sl_walk_sourced,
+      ``sf_full_chain_sourced,``sl_full_chain_sourced,
+      ``sourced_mapM_produces,``produced_nodes_origin,
+      ``sf_leaf_sourced_produces,``sl_leaf_sourced_produces,
+      ``sf_tree_sourced_produces,``sl_tree_sourced_produces,
+      ``keygen_components_sourced,``generateKey_shape,
+      ``keygenAtHeight_sourced,``keygenAtHeight_material,
+      ``pinned_keygen_sourced,``sampled_pinned_keygen_sourced,
+      ``sample_bind_trace,``game_keygen_prefix_sourced] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
