@@ -1,6 +1,6 @@
 # Lean SHRINCS coverage
 
-Reviewed 2026-12-11 against the current source and a successful `lake build`. The target is the pinned BIP Python reference at `7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de`.
+Reviewed 2026-12-12 against the current source and a successful `lake build`. The target is the pinned BIP Python reference at `7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de`.
 
 ## Proved in Lean
 
