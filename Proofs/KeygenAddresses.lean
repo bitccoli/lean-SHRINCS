@@ -243,6 +243,65 @@ theorem ux_tree_no_repeat (k : StatefulSecretKey) (shape : k.layout.shape = .ux)
   rw [← List.map_map] at tags
   exact (List.pairwise_map.mp tags).imp (fun ne eq => ne (congrArg inputAddress eq))
 
+/-- The complete depth-eight BXMSS tree has distinct leaf and parent sites. -/
+private theorem bxSites_positions :
+    ((sites .bx Fxmss.root 8).map
+      (fun s => (s.1.position.height.toNat,s.1.position.index.toNat))).Nodup := by
+  decide +kernel
+
+theorem bx_tree_unique (H : Bytes → Digest) (r : Phase) (k : StatefulSecretKey)
+    (shape : k.layout.shape = .bx) :
+    (addresses H (fxValue (query r) k Fxmss.root 8)).Nodup := by
+  rw [tree_addresses,shape]
+  let ss := sites .bx Fxmss.root 8
+  let coordinates := fun (s : Location × Bool) =>
+    (s.1.position.height.toNat,s.1.position.index.toNat)
+  have distinct : (ss.map coordinates).Nodup := bxSites_positions
+  have nodup : ss.Nodup :=
+    (List.pairwise_map.mp distinct).imp
+      (fun ne eq => ne (congrArg coordinates eq))
+  have inj : ∀ a ∈ ss, ∀ b ∈ ss, a ≠ b →
+      a.1.position ≠ b.1.position := by
+    intro a ha b hb ne eq
+    have small (s : Location × Bool) (h : s ∈ ss) :
+        s.1.depth ≤ 255 ∧ s.1.index < 2^64 := by
+      have verified :
+          (ss.all (fun s => s.1.depth ≤ 255 && s.1.index < 2^64)) = true := by
+        decide +kernel
+      exact by simpa using List.all_eq_true.mp verified s h
+    have encode (p : Location) (d : p.depth ≤ 255)
+        (i : p.index < 2^64) : p.position.location = p := by
+      obtain ⟨depth,index⟩ := p
+      dsimp only at d i
+      have smallHeight : 255-depth < 2^8 := by omega
+      simp only [Location.position,Position.location,
+        UInt8.toNat_ofNat',UInt64.toNat_ofNat']
+      rw [Nat.mod_eq_of_lt smallHeight,Nat.mod_eq_of_lt i]
+      congr 1
+      omega
+    have loc (s : Location × Bool) (h : s ∈ ss) :
+        s.1.position.location = s.1 :=
+      encode s.1 (small s h).1 (small s h).2
+    have same := congrArg Position.location eq
+    rw [loc a ha,loc b hb] at same
+    have leaf (s : Location × Bool) (hs : s ∈ ss) :
+        s.2 = (s.1.depth == 8) := by
+      have verified : ss.all (fun s => s.2 == (s.1.depth == 8)) = true := by
+        decide +kernel
+      exact beq_iff_eq.mp (List.all_eq_true.mp verified s hs)
+    exact ne (Prod.ext same (by rw [leaf a ha,leaf b hb,same]))
+  apply flat_nodup nodup
+  · intro a _
+    unfold siteAddresses
+    split
+    · exact wots_addresses_unique ..
+    · simp
+  · intro a ha b hb ne word ma mb
+    obtain ⟨x,hx⟩ := site_position k ma
+    obtain ⟨y,hy⟩ := site_position k mb
+    exact inj a ha b hb ne
+      ((statefulAddress_injective (hx.symm.trans hy)).1)
+
 
 private theorem sl_padded (seed : Node) (p : Position) (r : StatelessRole) (tail : Bytes) :
     inputAddress (paddedSeed seed ++ statelessAddressBytes p r ++ tail) = statelessAddressBytes p r := by
@@ -503,6 +562,40 @@ theorem ux_keygen_unique (H : Bytes → Digest) (sk prf seed : Node) (layout : L
   rw [← List.map_map] at distinct
   exact (List.pairwise_map.mp distinct).imp (fun ne eq => ne (congrArg inputAddress eq))
 
+/-- The pinned depth-eight BXMSS key generator has no repeated raw hash
+    input, including across the stateless and stateful trees. -/
+theorem bx_keygen_unique (H : Bytes → Digest) (sk prf seed : Node)
+    (layout : Layout) (shape : layout.shape = .bx)
+    (depth : layout.depth = 8) :
+    ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2.map
+      Entry.input |>.Nodup := by
+  let gen := Oracle.generateKey (query .keygen) sk prf seed layout
+  let p : Position := ⟨4,0⟩
+  let sl := Oracle.tree (slLeaf (query .keygen) seed sk p)
+    (slParent (query .keygen) seed p) 9 0
+  let k : StatefulSecretKey := ⟨sk,prf,layout,⟨seed,sl.read H,seed⟩⟩
+  have h : addresses H gen = addresses H sl ++
+      addresses H (fxValue (query .keygen) k Fxmss.root 8) := by
+    simp only [gen,Oracle.generateKey,addresses_bind,addresses_pure,
+      List.append_nil,depth]
+    rfl
+  have distinct : (addresses H gen).Nodup := by
+    rw [h,List.nodup_append]
+    refine ⟨top_tree_unique ..,bx_tree_unique H _ k shape,?_⟩
+    rw [top_tree_addresses,tree_addresses]
+    intro x hx y hy eq
+    obtain ⟨a,ha,hm⟩ := List.mem_flatMap.mp hx
+    obtain ⟨b,_,hn⟩ := List.mem_flatMap.mp hy
+    obtain ⟨rx,ax,_⟩ := top_site_origin p
+      (top_small a ha).1 (top_small a ha).2 hm
+    obtain ⟨ry,ay⟩ := site_position k hn
+    have same := ay.symm.trans (eq.symm.trans ax)
+    exact address_domains_disjoint _ _ _ _ same
+  change (List.map (inputAddress ∘ Entry.input) (gen.audit H).2).Nodup at distinct
+  rw [← List.map_map] at distinct
+  exact (List.pairwise_map.mp distinct).imp
+    (fun ne eq => ne (congrArg inputAddress eq))
+
 
 private theorem sum_lengths (xs : List α) (k : Nat) : (xs.map (fun _ => k)).sum = xs.length*k := by
   induction xs with
@@ -547,6 +640,57 @@ private theorem ux_size (k : StatefulSecretKey) (p : Location) (h : Nat) (idx : 
         simp [sites,Fxmss.child,idx,siteAddresses,sf_leaf_size]
       rw [right]
       omega
+
+private theorem bx_size (k : StatefulSecretKey) (p : Location) (h : Nat) :
+    ((sites .bx p h).flatMap (siteAddresses k)).length + 1 = 2^h * 514 := by
+  induction h generalizing p with
+  | zero => simp [sites,siteAddresses,sf_leaf_size]
+  | succ h ih =>
+    have left := ih (Fxmss.child p 0)
+    have right := ih (Fxmss.child p 1)
+    simp only [sites,show TreeShape.bx ≠ .ux by decide,
+      false_and,ite_false,List.flatMap_append,List.length_append,
+      List.flatMap_cons,List.flatMap_nil,siteAddresses,
+      Bool.false_eq_true,ite_false,List.length_singleton,
+      List.length_nil,Nat.pow_succ] at left right ⊢
+    omega
+
+abbrev bxKeygenDraws : Nat := 419326
+
+theorem bx_keygen_audit_length (H : Bytes → Digest)
+    (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .bx) (depth : layout.depth = 8) :
+    ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2.length =
+      bxKeygenDraws := by
+  let gen := Oracle.generateKey (query .keygen) sk prf seed layout
+  let p : Position := ⟨4,0⟩
+  let sl := Oracle.tree (slLeaf (query .keygen) seed sk p)
+    (slParent (query .keygen) seed p) 9 0
+  let k : StatefulSecretKey := ⟨sk,prf,layout,⟨seed,sl.read H,seed⟩⟩
+  have h : addresses H gen = addresses H sl ++
+      addresses H (fxValue (query .keygen) k Fxmss.root 8) := by
+    simp only [gen,Oracle.generateKey,addresses_bind,addresses_pure,
+      List.append_nil,depth]
+    rfl
+  change (gen.audit H).2.length = _
+  rw [← show (addresses H gen).length = (gen.audit H).2.length by simp [addresses],
+    h,List.length_append]
+  rw [top_tree_addresses,tree_addresses,shape]
+  have a := top_size p 9 0
+  have b := bx_size k Fxmss.root 8
+  change _ = 419326
+  omega
+
+theorem bx_keygen_tape (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .bx) (depth : layout.depth = 8)
+    (ds : List Digest) (length : bxKeygenDraws ≤ ds.length) :
+    ∃ k tr rest last,
+      (Oracle.generateKey (query .keygen) sk prf seed layout).sample ⟨[],ds⟩ =
+        some (k,tr,last) ∧ tr.length = bxKeygenDraws ∧
+        last.fresh = rest ∧ tr.map Entry.output = ds.take bxKeygenDraws :=
+  audit_fresh_tape _ _ (fun H =>
+    ⟨bx_keygen_audit_length H sk prf seed layout shape depth,
+     bx_keygen_unique H sk prf seed layout shape depth⟩) ds length
 
 abbrev uxKeygenDraws : Nat := 292368
 
