@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.AllGameSignSegments
+import Proofs.GameAllSource
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -87,7 +87,11 @@ run_elab
       ``segment_take,``segment_get,``sourced_segment_at,
       ``row_source_of_local,``segment_row_source_candidate,
       ``all_game_sign_segments_sourced,``all_game_sign_segments_embedded,
-      ``sampled_all_game_sign_segments] do
+      ``sampled_all_game_sign_segments,
+      ``OriginExpr.eval_of_reply_agreement,
+      ``OriginExpr.eval_ignores_unreferenced,
+      ``OriginExpr.reply_agreement_of_prefix,``OriginExpr.eval_append,
+      ``sampled_game_sign_segments] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
