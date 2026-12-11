@@ -109,7 +109,7 @@ private theorem descending (seed p start ds es vs ws) (lv : vs.length = ds.lengt
             · exact Or.inl col
             · exact Or.inr ⟨i+1,j,t,x,d,vh, by simpa [Nat.add_assoc, Nat.add_comm 1] using pre⟩
 
-private theorem tips_inj {xs ys : List Node} (eq : xs.flatMap Subtype.val = ys.flatMap Subtype.val) :
+theorem tips_inj {xs ys : List Node} (eq : xs.flatMap Subtype.val = ys.flatMap Subtype.val) :
     xs = ys := by
   induction xs generalizing ys with
   | nil =>
@@ -126,7 +126,7 @@ private theorem tips_inj {xs ys : List Node} (eq : xs.flatMap Subtype.val = ys.f
 def tipsInput (seed : Node) (p : Position) (vs : List Node) :=
   paddedSeed seed ++ addressBytes p .wotsPk ++ vs.flatMap Subtype.val
 
-private theorem opened {seed p m c vs leaf} (ok : recover sha256 seed p m c vs = some leaf) :
+theorem recovered_tips {seed p m c vs leaf} (ok : recover sha256 seed p m c vs = some leaf) :
     ∃ ds, digitsAt seed p m c = some ds ∧ vs.length = ds.length ∧
       Hash16 (tipsInput seed p (endpoints (chain seed p) 0 ds vs)) = leaf := by
   unfold recover at ok
@@ -157,8 +157,8 @@ theorem wots_binding (seed p m m' c c' vs ws leaf)
     (∃ xs ys, Collision (tipsInput seed p xs) (tipsInput seed p ys)) ∨
     ChainCollision seed p ∨ ∃ ds, digitsAt seed p m c = some ds ∧ Preimage seed p 0 ds vs := by
   classical
-  obtain ⟨ds,hd,lv,ha⟩ := opened a
-  obtain ⟨es,he,lw,hb⟩ := opened b
+  obtain ⟨ds,hd,lv,ha⟩ := recovered_tips a
+  obtain ⟨es,he,lw,hb⟩ := recovered_tips b
   by_cases digitEq : ds = es
   · exact Or.inl (grind_binding _ _ _ _ _ _ _ hd (digitEq ▸ he) distinct)
   let left := endpoints (chain seed p) 0 ds vs
@@ -200,8 +200,8 @@ theorem same_input_binding (seed p m c vs ws leaf) (diff : vs ≠ ws)
     (a : WotsC.recover sha256 seed p m c vs = some leaf)
     (b : WotsC.recover sha256 seed p m c ws = some leaf) :
     (∃ xs ys, Collision (tipsInput seed p xs) (tipsInput seed p ys)) ∨ ChainCollision seed p := by
-  obtain ⟨ds,hd,lv,ha⟩ := opened a
-  obtain ⟨es,he,lw,hb⟩ := opened b
+  obtain ⟨ds,hd,lv,ha⟩ := recovered_tips a
+  obtain ⟨es,he,lw,hb⟩ := recovered_tips b
   have h := Option.some.inj (hd.symm.trans he)
   subst es
   by_cases eq : WotsC.endpoints (chain seed p) 0 ds vs = WotsC.endpoints (chain seed p) 0 ds ws

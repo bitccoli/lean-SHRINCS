@@ -1,6 +1,6 @@
 # Lean 4 formalization plan for BIP SHRINCS
 
-Phases 1–5 are implemented. Lean proves that both signing paths verify under the keypair returned by key generation and that the signature codec round-trips in both directions. The stateful proofs also establish the 240 WOTS+C verification steps and distinct physical leaf reservations in the wallet model. The counted verifier recovers both SHA-256 ranges published in the pinned BIP. Lean also extracts concrete hash collision or preimage witnesses from conflicting openings. Phase 6 covers probabilistic security bounds.
+Phases 1–6 are implemented. Lean proves that both signing paths verify under the keypair returned by key generation and that the signature codec round-trips in both directions. The stateful proofs also establish the 240 WOTS+C verification steps and distinct physical leaf reservations in the wallet model. The counted verifier recovers both SHA-256 ranges published in the pinned BIP. Lean also extracts concrete hash collision or preimage witnesses from conflicting openings. The mixed-path SUF-CMA theorem bounds forgery by five explicit hash-game advantages. In a separate fresh-output experiment, Lean proves the BIP’s WOTS+C grinding-failure estimate.
 
 **Conformance target.** Pin the BIP draft and its normative Python algorithms at `7bfbd44`. The draft lists comprehensive test vectors as future work. Generate reproducible fixtures from the pinned Python code and record their provenance. The original paper provides design background. [BIP PR #2407](https://github.com/bitcoin/bips/pull/2407) · [Pinned draft][bip] · [Normative Python][python] · [SHRINCS paper](https://eprint.iacr.org/2025/2203)
 
@@ -70,7 +70,48 @@ python3 scripts/check_costs.py --bips /path/to/bips
 
 At a fixed position, two different leaves with equal-depth paths to the same root yield two distinct serialized child-pair inputs with the same 16-byte parent hash at one address. The proofs cover FXMSS, XMSS and FORS, allow the sibling paths to differ, and include the padded seed and actual ADRS bytes in the witness. The public statements also recover the verified openings from wire bytes and prove that successful message framing uniquely determines the context, opposite root and caller message. [Merkle proof](Proofs/MerkleBinding.lean) · [Wire statements](Statements/Binding.lean)
 
-For two accepted WOTS+C openings at the same seed, position and leaf, `wots_binding` distinguishes the following cases. Equal digit vectors from distinct digest/counter inputs give a collision in the BIP’s truncated grinding hash. Different vectors have a coordinate where the second opening starts earlier. If the tips differ, their compression collides. If the tips agree, the earlier walk either merges through a chain-hash collision or supplies a one-step preimage of the first opening’s value at that coordinate. `same_input_binding` covers changed chain values at the same digest and counter. These are deterministic witness theorems. Probability and oracle-access bounds belong to Phase 6. [WOTS+C proof](Proofs/WotsBinding.lean)
+For two accepted WOTS+C openings at the same seed, position and leaf, `wots_binding` distinguishes the following cases. Equal digit vectors from distinct digest/counter inputs give a collision in the BIP’s truncated grinding hash. Different vectors have a coordinate where the second opening starts earlier. If the tips differ, their compression collides. If the tips agree, the earlier walk either merges through a chain-hash collision or supplies a one-step preimage of the first opening’s value at that coordinate. `same_input_binding` covers changed chain values at the same digest and counter. Phase 6 uses the wire encodings and both verification paths to define a probabilistic game. [WOTS+C proof](Proofs/WotsBinding.lean)
+
+## Mixed-path strong unforgeability
+
+### Game and query budgets
+
+The challenger samples 384 uniform key bits for the pinned key generator and uses one public key for the entire experiment. A classical adaptive adversary receives the public key, chooses contexts, messages and optional signing randomness, and sees signatures or errors. A win requires the combined byte verifier to accept a context, message and signature triple absent from the successful replies. A new signature on an already signed message qualifies. Event probabilities use the same uniform key tape and an independent, nonempty finite set of private adversary tapes. [Game](Model/SufCma.lean) · [Wire checks](Tests/Phase6.lean)
+
+| Budget | What the game charges |
+|---|---|
+| `qSF` | Each stateful signing attempt. The oracle reserves a leaf before signing. Errors burn the leaf and consume one attempt. |
+| `qSL` | Each explicit stateless attempt and each fallback after stateful reservations run out. |
+| `qH` | SHA-256 compressions for direct hash queries, including padding, plus the cold Phase 5 cost of final verification. Over-budget runs lose. |
+
+Key generation and signing are challenger work. The reduction reconstructs hash calls from public replies. Its transcript contains at most 256 calls per stateful opening and 191 per stateless opening, counting one WOTS tip vector as one call at this level. `qH` charges the underlying chain and compression work in final verification. Lean meters the explicit hash-oracle interface. Applying a concrete estimate to an implementation also requires charging any SHA computation performed inside an adversary callback. [Transcript budget](Proofs/GameBudget.lean) · [SHA accounting](Statements/VerificationCost.lean)
+
+### WOTS+C grinding failure
+
+Exactly 5,181,241,160,064,611,531,897,369,560,287,267,312 of the $2^{128}$ words have 32 base-16 digits summing to 240. Call that count $A$. For a fixed seed, leaf and digest, the 65,536 counters produce distinct BIP hash inputs. If their truncated outputs are fresh, independent and uniform, the probability of exhausting the search is $(1-A/2^{128})^{65536} < 2^{-1450}$. Lean checks the digit packing, the coefficient count, the all-rejected interpretation of the actual counter loop and the final integer inequality. This is a per-search idealization. Prior knowledge of counter outputs or adaptive selection of the digest requires its own analysis. [Grinding proof](Proofs/GrindingFailure.lean) · [Pinned BIP][fallibility]
+
+### Forgery bound and hash assumptions
+
+For budget $b=(q_{SF},q_{SL},q_H)$, let each $ε_i(b)$ bound the probability of its event in the same adaptive signing experiment. All events inspect a candidate opening before checking its final root. A logged call comes from verifying a previously issued signature. Each comparison uses the actual padded seed, 22-byte address and fixed-width node serialization. [Hash games](Model/HashGames.lean) · [Hash inputs](Model/HashTranscript.lean)
+
+| Event | Hash assumption that needs an advantage estimate |
+|---|---|
+| Target | A fresh addressed hash input hits either public root or a node used as an input to a logged call. |
+| Collision | Distinct candidate and logged SHA inputs give the same truncated 16-byte output. |
+| Chains | Two different word and chain-value vectors at the same WOTS key reconstruct the same ordered tips. This is an endpoint-binding assumption for the BIP’s WOTS+C and WOTS-TW addressed chains. |
+| Stateful digest | A new context, message or stateful header yields a previously logged grinding word at the same position through `H_msg_sf` and `H_grind`. The header includes the position, randomizer and counter. |
+| Forest coverage | A new context, message or stateless randomizer makes `H_msg_sl` select ten FORS leaf addresses all present in the log. Earlier signatures may contribute different addresses. |
+
+`mixed_reduction` proves that every winning tape lies in the union of these five events. For an already signed context, message and header, equal roots and aligned calls force the same wire signature. For a new descriptor, following the hash calls back from the public root yields a target hit, a conflicting call, or a covered digest. `mixed_forgery_bound` therefore gives $P[\mathrm{forge}] \leq ε_{target}+ε_{collision}+ε_{chains}+ε_{sf}+ε_{fors}$. No independence between the events or the two paths is required. [Extraction proof](Proofs/Forgery.lean) · [Probability theorem](Proofs/ForgeryBound.lean)
+
+A second theorem allows bounds for **one fixed candidate call** or **one fixed candidate/logged pair**. With those per-index advantages $δ$ and the same whole-digest advantages, `indexed_forgery_bound` gives
+
+$$
+P[\mathrm{forge}] \leq 256δ_{target} +
+65536(q_{SF}+q_{SL})(δ_{collision}+δ_{chains}) + ε_{sf}+ε_{fors}.
+$$
+
+Every advantage is parameterized by the three budgets and includes the leakage from real shared-seed signing. Setting either signing quota to zero gives the single-signing-path game while still permitting a forgery on either verification path. Numerical forgery security for SHA-256 requires external estimates for these hash games. Grinding exhaustion already appears as an oracle error in the real game and contributes no extra summand. [Indexed theorem](Proofs/IndexedHashGames.lean) · [Public imports](Statements/Security.lean)
 
 ## Scheme and proof targets
 
@@ -85,7 +126,7 @@ Sources for the encodings, dispatch rules and failure cases are the [key format]
 
 ## Existing SHRINCS proofs in Rocq
 
-`libshrincs` at `e33b4a6` is the closest prior work for the stateful WOTS+C leaf. Its Rocq theorem connects successful signing to public-key recovery, VST contracts for the three public C leaf operations, and an SSProve known-message one-time security bound. The adversary fixes its digest before key generation and wins on a different digest. Six reductions bound its advantage in terms of hash games. A separate theorem covers the C SHA-256 implementation. The full FXMSS tree, stateless path, wallet transitions and mixed-path SUF-CMA game are additional targets for this Lean project. [Public theorems][rocq-theorem] · [Game definitions][rocq-games]
+`libshrincs` at `e33b4a6` is the closest prior work for the stateful WOTS+C leaf. Its Rocq theorem connects successful signing to public-key recovery, VST contracts for the three public C leaf operations, and an SSProve known-message one-time security bound. The adversary fixes its digest before key generation and wins on a different digest. Six reductions bound its advantage in terms of hash games. A separate theorem covers the C SHA-256 implementation. The full FXMSS tree, stateless path, wallet transitions and mixed-path SUF-CMA game are covered by the Lean development. [Public theorems][rocq-theorem] · [Game definitions][rocq-games]
 
 **Revision difference.** The Rocq specification follows Python revision `86cfca6`. Its `H_grind` hashes four zero bytes between the 32-byte digest and the 16-bit counter. The BIP pinned here uses eight. In the upstream height-zero, index-zero, counter-zero test, the Rocq project’s expected digest is `f23352bd9f70779e1564de4498cdd4f8`. The pinned BIP produces `8108e493e6ef084859646bfa7e6b1167` on the same input. Both successful WOTS+C recovery examples in the upstream fixture return `None` when replayed verbatim against the pinned BIP. [Rocq hash input][rocq-spec] · [BIP hash input][bip-grind] · [Upstream known-answer cases][rocq-kat]
 
@@ -162,13 +203,13 @@ The upstream 143-bit SUF-CMA result depends on a Keccak random-permutation game,
 
 **Completed.** The cached bounds agree with all four constants in the pinned BIP. The default build checks the proofs and their axiom dependencies, and the independent Python comparison exercises cold and cached counts on both paths.
 
-### Phase 6 — Establish probabilistic security bounds
+### Phase 6 — Establish probabilistic security bounds (complete)
 
 16. Specify the SHA-256 idealization and adversary access. Define a strong-unforgeability game over the shared public key that records signed context/message/signature triples, models fresh stateful reservations, and allows stateless queries. State exactly which queries and verification work count toward each budget.
 17. Bound stateful grinding failure for the bounded search under the chosen model. Keep that probability separate from the deterministic successful-signature theorem and from the forgery bound.
 18. Combine the component reductions into a mixed-path SUF-CMA bound. Derive stateful-only, stateless-only and mixed-use statements with explicit signing and hash-query budgets. Record the adversary model before interpreting any result as bits of security.
 
-**Completion check.** The headline theorems identify the executable scheme, model, budgets, assumptions and bounds. Lean checks their statements and proofs for the pinned parameters.
+**Completed.** The default build checks the mixed and single-signing-path bounds, the fixed-index reduction, the grinding estimate and the headline theorems’ axiom dependencies. The hash advantages in the forgery bound remain explicit parameters.
 
 [bip]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md
 [python]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX/impl/shrincs.py
