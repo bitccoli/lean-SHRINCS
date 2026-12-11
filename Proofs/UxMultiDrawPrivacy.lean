@@ -31,6 +31,19 @@ theorem patchDraws_drop (draws : List Digest)
       simp only [patchDraws,List.foldl_cons]
       rw [← patchDraws,ih _ later,List.drop_set_of_lt first]
 
+theorem patchDraws_getElem?_unchanged (draws : List Digest)
+    (patches : List (Nat × Digest)) (index : Nat)
+    (away : ∀ patch ∈ patches, patch.1 ≠ index) :
+    (patchDraws draws patches)[index]? = draws[index]? := by
+  induction patches generalizing draws with
+  | nil => rfl
+  | cons patch rest ih =>
+      have first : patch.1 ≠ index := away patch List.mem_cons_self
+      have later : ∀ item ∈ rest, item.1 ≠ index :=
+        fun item member => away item (List.mem_cons_of_mem _ member)
+      simp only [patchDraws,List.foldl_cons]
+      rw [← patchDraws,ih _ later,List.getElem?_set_ne first]
+
 /-- The secret fields returned by the oracle key generator are exactly its
     arguments, independently of all digest replies. -/
 theorem generated_secret_fields (sk prf seed : Node) (layout : Layout)
@@ -66,6 +79,20 @@ theorem ux_keygen_unused_tape (sk prf seed : Node) (layout : Layout)
     congrArg (fun result : StatefulSecretKey × Trace × Table => result.2.2)
       (Option.some.inj (run.symm.trans otherRun))
   exact (congrArg Table.fresh same).trans suffix
+
+theorem ux_keygen_output_trace (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .ux) (depth : layout.depth = 8)
+    {ds : List Digest} (length : uxKeygenDraws ≤ ds.length)
+    {key : StatefulSecretKey} {tr : Trace} {last : Table}
+    (run : (Oracle.generateKey (query .keygen) sk prf seed layout).sample
+      ⟨[],ds⟩ = some (key,tr,last)) :
+    tr.map Entry.output = ds.take uxKeygenDraws := by
+  obtain ⟨other,otherTrace,rest,otherTable,otherRun,_,_,outputs⟩ :=
+    ux_keygen_tape sk prf seed layout shape depth ds length
+  have same : tr = otherTrace :=
+    congrArg (fun result : StatefulSecretKey × Trace × Table => result.2.1)
+      (Option.some.inj (run.symm.trans otherRun))
+  exact (congrArg (List.map Entry.output) same).trans outputs
 
 /-- Changing any finite number of nonroot digest draws preserves the public
     key of the complete depth-eight UXMSS key generator. This includes
@@ -134,5 +161,61 @@ theorem ux_nonroot_draws_key (sk prf seed : Node) (layout : Layout)
         cases publicSame
         rfl
   exact ⟨newTrace,newTable,by rwa [keySame] at newRun⟩
+
+/-- A resampled UXMSS keygen has the same address at each draw index and
+    returns the tape value at that index. This is the alignment needed for a
+    signing-replay relation that permits raw cache keys to differ. -/
+theorem ux_nonroot_draws_aligned (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .ux) (depth : layout.depth = 8)
+    {ds : List Digest} (length : uxKeygenDraws ≤ ds.length)
+    {key : StatefulSecretKey} {tr : Trace} {last : Table}
+    (run : (Oracle.generateKey (query .keygen) sk prf seed layout).sample
+      ⟨[],ds⟩ = some (key,tr,last))
+    (patches : List (Nat × Digest))
+    (nonroot : ∀ patch ∈ patches,
+      patch.1 ≠ 287742 ∧ patch.1 ≠ 292367) :
+    ∃ newTrace newTable,
+      (Oracle.generateKey (query .keygen) sk prf seed layout).sample
+        ⟨[],patchDraws ds patches⟩ = some (key,newTrace,newTable) ∧
+      tr.map (inputAddress ∘ Entry.input) =
+        newTrace.map (inputAddress ∘ Entry.input) ∧
+      tr.map Entry.output = ds.take uxKeygenDraws ∧
+      newTrace.map Entry.output =
+        (patchDraws ds patches).take uxKeygenDraws := by
+  obtain ⟨newTrace,newTable,newRun⟩ :=
+    ux_nonroot_draws_key sk prf seed layout shape depth length run patches nonroot
+  have newLength : uxKeygenDraws ≤ (patchDraws ds patches).length := by
+    simpa only [patchDraws_length] using length
+  refine ⟨newTrace,newTable,newRun,?_,
+    ux_keygen_output_trace sk prf seed layout shape depth length run,
+    ux_keygen_output_trace sk prf seed layout shape depth newLength newRun⟩
+  exact sampled_keygen_addresses_fixed sk prf seed layout run newRun
+
+/-- Every unpatched keygen draw remains the same digest at the same row
+    index, even when raw inputs to later rows changed. -/
+theorem ux_nonroot_draws_unchanged_outputs (sk prf seed : Node)
+    (layout : Layout) (shape : layout.shape = .ux)
+    (depth : layout.depth = 8)
+    {ds : List Digest} (length : uxKeygenDraws ≤ ds.length)
+    {key : StatefulSecretKey} {tr : Trace} {last : Table}
+    (run : (Oracle.generateKey (query .keygen) sk prf seed layout).sample
+      ⟨[],ds⟩ = some (key,tr,last))
+    (patches : List (Nat × Digest))
+    (nonroot : ∀ patch ∈ patches,
+      patch.1 ≠ 287742 ∧ patch.1 ≠ 292367)
+    (index : Nat) (small : index < uxKeygenDraws)
+    (away : ∀ patch ∈ patches, patch.1 ≠ index) :
+    ∃ newTrace newTable,
+      (Oracle.generateKey (query .keygen) sk prf seed layout).sample
+        ⟨[],patchDraws ds patches⟩ = some (key,newTrace,newTable) ∧
+      (tr.map Entry.output)[index]? =
+        (newTrace.map Entry.output)[index]? := by
+  obtain ⟨newTrace,newTable,newRun,_,oldOutput,newOutput⟩ :=
+    ux_nonroot_draws_aligned sk prf seed layout shape depth
+      length run patches nonroot
+  refine ⟨newTrace,newTable,newRun,?_⟩
+  rw [oldOutput,newOutput,List.getElem?_take,List.getElem?_take]
+  simp only [small,ite_true]
+  exact (patchDraws_getElem?_unchanged ds patches index away).symm
 
 end Shrincs.Security.Work
