@@ -1,6 +1,7 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
 import Proofs.UxSlotRelease
+import Proofs.SampledOneSign
 
 namespace Shrincs.Tests.Phase11Release
 
@@ -18,6 +19,8 @@ run_elab
       ``Security.ROM.FirstHidden.one_sign_schedule_unique,
       ``Security.ROM.FirstHidden.bitcoinSchedule_unique,
       ``Security.ROM.FirstHidden.bitcoinSchedule_only,
+      ``Security.ROM.FirstHidden.sampled_game_one_schedule_unique,
+      ``Security.ROM.FirstHidden.sampled_game_one_schedule_only,
       ``Security.Work.first_leaf_predigit_unreleased_bitcoin] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
