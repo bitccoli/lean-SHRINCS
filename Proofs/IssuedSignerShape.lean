@@ -173,4 +173,26 @@ theorem issued_sf_position_selected
     rw [decoded] at position
     cases position
 
+theorem issued_stateless_exact
+    (k : StatefulSecretKey) (z : Triple)
+    (origin : IssuedFromSigner k z)
+    (s : Stateless.Signature)
+    (decoded : decodeSignature z.signature = some (.stateless s)) :
+    ∃ framed randomness,
+      boundMessage z.context k.publicKey.sfRoot z.message = .ok framed ∧
+      s = Stateless.sign k framed randomness := by
+  rcases issued_signer_shape k z origin with
+    ⟨q,signed⟩ | ⟨randomness,framed,frame,wire⟩
+  · obtain ⟨_,sig,_,_,stateful,_⟩ :=
+      signStateful_parsed_position k z.message z.context z.signature q signed
+    rw [stateful] at decoded
+    cases decoded
+  · have parsed := decode_encode
+      (.stateless (Stateless.sign k framed randomness)) trivial
+    change decodeSignature (Stateless.sign k framed randomness).bytes =
+      some (.stateless (Stateless.sign k framed randomness)) at parsed
+    rw [wire,parsed] at decoded
+    have equal := Signature.stateless.inj (Option.some.inj decoded.symm)
+    exact ⟨framed,randomness,frame,equal⟩
+
 end Shrincs.Security

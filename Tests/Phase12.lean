@@ -6,6 +6,7 @@ import Proofs.ResidualDomainSeparation
 import Proofs.OpeningBlockSeparation
 import Proofs.BookStatefulSite
 import Proofs.BookStatelessSite
+import Statements.ReleasedProfile
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 
@@ -64,6 +65,21 @@ run_elab
       ``Security.hypertree_chains_site,
       ``Security.honest_layer_root_value,
       ``Security.honest_hypertree_chains,
+      ``Security.sampled_game_public_key,
+      ``Security.opening_sl_call_decoded,
+      ``Security.issued_stateless_exact,
+      ``Security.sampled_book_stateless_call_honest,
+      ``Security.honest_slTree_chains,
+      ``Security.layerSite_same_predecessor,
+      ``Security.selected_fors_word_same_bottom,
+      ``Security.selected_honest_words_same_site,
+      ``Security.honest_slTree_same_site,
+      ``Security.sampled_book_stateless_site_deterministic,
+      ``Security.ROM.FirstHidden.sampled_book_site_deterministic,
+      ``Security.ROM.FirstHidden.released_operand_zero_seed,
+      ``Security.ROM.FirstHidden.releasedResidual_only_zero,
+      ``Security.ROM.FirstHidden.releasedResidual_bound,
+      ``Security.ROM.FirstHidden.bitcoin_profile_released_closed,
       ``Security.ROM.FirstHidden.selected_fors_buckets,
       ``Security.ROM.FirstHidden.honest_fors_word_fixed,
       ``Security.ROM.FirstHidden.honest_fors_word_same_site,

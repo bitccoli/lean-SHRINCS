@@ -6,7 +6,7 @@ namespace Shrincs.Security
 variable [HashSemantics]
 set_option exponentiation.threshold 512
 
-private theorem sfPath_chains_only (seed : Node) (p : Position)
+theorem sfPath_chains_only (seed : Node) (p : Position)
     (base : Tree Node) (auth : List Node)
     (k : WotsKey) (w : Node) (vs : List Node) :
     Call.chains k w vs ∈ ((sfPath p base auth).eval seed).calls ↔

@@ -40,7 +40,7 @@ private theorem sf_value (seed p base xs) :
       Bool.false_eq_true, ↓reduceIte, Op.call, Call.output,Call.block,Block.hash,Block.bytes,List.map_cons,List.map_nil,
       Tree.eval,List.reverse_cons,List.reverse_nil,List.nil_append,List.cons_append,List.flatMap_cons,List.flatMap_nil,List.append_nil] <;> rfl
 
-private theorem forest_value (seed s is vs) :
+theorem forest_value (seed s is vs) :
     (forestTrees s is vs).map (fun t => (t.eval seed).value) = forsRoots seed s is vs := by
   induction is generalizing vs with
   | nil => rfl

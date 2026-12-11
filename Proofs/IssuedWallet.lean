@@ -3,6 +3,7 @@ import Proofs.Wallet
 
 namespace Shrincs.Security
 set_option exponentiation.threshold 512
+set_option maxHeartbeats 1000000
 
 /-- A stateful response's counter lies below the next durable counter. A
     sealed wallet can issue no further stateful reservation. -/
@@ -293,6 +294,25 @@ theorem sampled_game_issued_wallet_inv
         Option.some.injEq] at readEq
       rcases readEq with ⟨rfl,rfl,rfl,_⟩
       exact play_issued_wallet_inv l b A e r played
+
+attribute [local irreducible] keyFromTape
+theorem sampled_game_public_key
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple} {ok : Bool}
+    {tr : Shared.Trace} {last : Shared.Table}
+    (run : (ROM.game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,ok)),tr,last)) :
+    letI : HashSemantics := ROM.world last
+    pk = (keyFromTape l e).publicKey := by
+  letI : HashSemantics := ROM.world last
+  have audited := ROM.sampled_audit run
+  have readEq : (ROM.game l b A e r).read evalHash =
+      (pk,some (t,x,ok)) := by
+    rw [← Shared.audit_read]
+    exact congrArg Prod.fst audited
+  rw [ROM.result l b A e r] at readEq
+  exact (Prod.mk.inj readEq).1.symm
 
 theorem opening_sf_call_position [HashSemantics]
     {pk : StatefulPublicKey} {z : Triple} {o : Opening}
