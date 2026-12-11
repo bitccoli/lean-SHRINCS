@@ -19,6 +19,7 @@ import Proofs.KeygenScheduleLink
 import Proofs.UxMultiDrawPrivacy
 import Proofs.UxGameResampling
 import Proofs.FullNodeSources
+import Proofs.FullNodeInjection
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -476,7 +477,13 @@ run_elab
       ``sl_parent_from_origin_full_right,
       ``fors_hash_from_origin_full,
       ``fors_parent_from_origin_full_left,
-      ``fors_parent_from_origin_full_right] do
+      ``fors_parent_from_origin_full_right,
+      ``sf_chain_reply_injective,
+      ``sl_chain_reply_injective,
+      ``sf_parent_left_injective,
+      ``sf_parent_right_injective,
+      ``sl_parent_left_injective,
+      ``sl_parent_right_injective] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
