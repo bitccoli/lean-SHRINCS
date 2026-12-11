@@ -13,6 +13,7 @@ import Proofs.ForsIndexSeparation
 import Proofs.OriginByteSources
 import Proofs.DisclosureMonotone
 import Proofs.OriginDisclosureEdges
+import Proofs.PublishedPrefixes
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -417,7 +418,13 @@ run_elab
       ``selected_byte_edges_embedded,
       ``embedded_byte_dag_of_selected,
       ``sampled_game_byte_dags,
-      ``ByteEdge.knownByInput_iff] do
+      ``ByteEdge.knownByInput_iff,
+      ``published_prefix_iff,
+      ``public_sf_root,
+      ``public_sl_root,
+      ``published_prefix_mono,
+      ``ByteEdge.knownByPublication_iff,
+      ``ByteEdge.explicitlyKnown_iff] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
