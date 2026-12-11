@@ -1,6 +1,6 @@
 import Proofs.IndexedHashGames
-import Proofs.GrindingFailure
+import Proofs.AdaptiveGrinding
 
 /-! The mixed SUF-CMA experiment and its budgeted hash reductions are in
-`Shrincs.Security`. The independent counter-output experiment is in
+`Shrincs.Security`. The fresh-output and partially exposed grinding experiments are in
 `Shrincs.Security.Grinding`. -/

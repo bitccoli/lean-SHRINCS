@@ -55,6 +55,18 @@ example (l : Layout) (b : Budget) (A : Adversary coins) (H : HashBounds)
     winsCount l b A * H.scale ≤ samples coins * totalLoss H b :=
   mixed_forgery_bound l b A H h
 
+-- Enumerate two searches with two possible outputs per counter. The second
+-- search reuses the first counter output observed in the preceding search.
+private def twoRoundCounts : Nat × Nat := Id.run do
+  let rejected := List.replicate 32 0
+  let accepted := List.replicate 16 15 ++ List.replicate 16 0
+  let rounds := Grinding.draws (Grinding.draws [rejected,accepted] 2) 2
+  let adaptive := Grinding.anyExhausted Option.toList (fun _ tape => tape.head?) none
+  let worst := Grinding.anyExhausted (fun _ : Unit => [rejected]) (fun _ _ => ()) ()
+  return (rounds.countP adaptive, rounds.countP worst)
+
+#guard twoRoundCounts == (6,12)
+
 run_elab
   let allowed := [`propext, `Quot.sound, `Classical.choice]
   for decl in [``sample_count, ``Block.bytes_injective, ``WotsKey.address_inj, ``checked_of_verify,
@@ -62,7 +74,9 @@ run_elab
       ``extract_witness, ``book_budget, ``mixed_reduction, ``mixed_forgery_bound,
       ``indexed_forgery_bound, ``stateful_only_bound, ``stateless_only_bound,
       ``Grinding.count_accept, ``Grinding.bytes_outcome, ``Grinding.bip_word, ``Grinding.grind_observations,
-      ``Grinding.distinct_grind_inputs, ``Grinding.failure_count, ``Grinding.ideal_grind_failure] do
+      ``Grinding.distinct_grind_inputs, ``Grinding.failure_count, ``Grinding.ideal_grind_failure,
+      ``Grinding.bip_counter_partition, ``Grinding.grind_partition, ``Grinding.conditioned_failure_count,
+      ``Grinding.adaptive_failure_bound, ``Grinding.adaptive_union_bound, ``Grinding.bip_adaptive_example] do
     for axiomName in ← Lean.collectAxioms decl do
       unless allowed.contains axiomName do
         throwError "{decl} depends on unexpected axiom {axiomName}"

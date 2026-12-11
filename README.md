@@ -88,7 +88,11 @@ Key generation and signing are challenger work. The reduction reconstructs hash 
 
 ### WOTS+C grinding failure
 
-Exactly 5,181,241,160,064,611,531,897,369,560,287,267,312 of the $2^{128}$ words have 32 base-16 digits summing to 240. Call that count $A$. For a fixed seed, leaf and digest, the 65,536 counters produce distinct BIP hash inputs. If their truncated outputs are fresh, independent and uniform, the probability of exhausting the search is $(1-A/2^{128})^{65536} < 2^{-1450}$. Lean checks the digit packing, the coefficient count, the all-rejected interpretation of the actual counter loop and the final integer inequality. This is a per-search idealization. Prior knowledge of counter outputs or adaptive selection of the digest requires its own analysis. [Grinding proof](Proofs/GrindingFailure.lean) · [Pinned BIP][fallibility]
+Exactly 5,181,241,160,064,611,531,897,369,560,287,267,312 of the $2^{128}$ words have 32 base-16 digits summing to 240. Call that count $A$. For a fixed seed, leaf and digest, the 65,536 counters produce distinct BIP hash inputs. If their truncated outputs are fresh, independent and uniform, the probability of exhausting the search is $(1-A/2^{128})^{65536} < 2^{-1450}$. Lean checks the digit packing, the coefficient count, the all-rejected interpretation of the actual counter loop and the final integer inequality. This estimate assumes all counter outputs in the search are fresh. [Grinding proof](Proofs/GrindingFailure.lean) · [Pinned BIP][fallibility]
+
+For a partially observed search, let $r=1-A/2^{128}$ and let $k$ be the number of distinct counters whose outputs are known for the chosen seed, leaf and digest. If a known word is accepted, exhaustion has probability zero. If all known words are rejected, exhaustion has probability $r^{65536-k}$, conditional on the remaining outputs being independent and uniform given the entire prior history. The proof allows the exposed counters to occur anywhere in the BIP loop. [Conditional count and counter partition](Proofs/AdaptiveGrinding.lean)
+
+Across $s$ searches with at most $k$ exposed counters per search, Lean bounds the probability of any exhaustion by $1-(1-r^{65536-k})^s$, and hence by $s\,r^{65536-k}$. Later searches may depend on everything observed earlier. The exposure count includes outputs learned in earlier searches for the same hash inputs. For at most 1,024 exposed counters per search and at most $2^{32}$ searches, the bound is strictly below $2^{-1396}$. These estimates concern signing availability under the conditional fresh-output model. The mixed-path forgery theorem has its own hash assumptions. [Adaptive bounds](Proofs/AdaptiveGrinding.lean) · [Regression checks](Tests/Phase6.lean)
 
 ### Forgery bound and hash assumptions
 
@@ -210,6 +214,10 @@ The upstream 143-bit SUF-CMA result depends on a Keccak random-permutation game,
 18. Combine the component reductions into a mixed-path SUF-CMA bound. Derive stateful-only, stateless-only and mixed-use statements with explicit signing and hash-query budgets. Record the adversary model before interpreting any result as bits of security.
 
 **Completed.** The default build checks the mixed and single-signing-path bounds, the fixed-index reduction, the grinding estimate and the headline theorems’ axiom dependencies. The hash advantages in the forgery bound remain explicit parameters.
+
+### Follow-up — Adaptive grinding failure (complete)
+
+19. Extend the one-search exhaustion estimate to partially exposed counters and repeated, adaptively selected searches. Tie the counter partition to the BIP loop, prove the exact conditional count and the multi-search bound, and check a numerical budget in Lean. [Proof](Proofs/AdaptiveGrinding.lean)
 
 [bip]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md
 [python]: https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX/impl/shrincs.py

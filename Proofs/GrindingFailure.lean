@@ -185,19 +185,26 @@ theorem failure_count (n) :
   rw [draws_all,reject_count,count_accept,words_length]
   rfl
 
-private theorem ratio_compose (f d u s n weight : Nat)
-    (h : f^n*s ≤ d^n*u) (hu : u^n*weight < s^n) (hd : 0 < d) :
-    f^(n*n)*weight < d^(n*n) := by
-  have a := Nat.pow_le_pow_left h n
+private theorem ratio_compose (f d u s n groups weight : Nat)
+    (h : f^n*s ≤ d^n*u) (hu : u^groups*weight < s^groups) (hd : 0 < d) :
+    f^(n*groups)*weight < d^(n*groups) := by
+  have a := Nat.pow_le_pow_left h groups
   rw [Nat.mul_pow,Nat.mul_pow,← Nat.pow_mul,← Nat.pow_mul] at a
-  have b := Nat.mul_lt_mul_of_pos_left hu (Nat.pow_pos (n := n*n) hd)
+  have b := Nat.mul_lt_mul_of_pos_left hu (Nat.pow_pos (n := n*groups) hd)
   have c := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right weight a) (by simpa [Nat.mul_assoc] using b)
-  exact Nat.lt_of_mul_lt_mul_left (a := s^n) (by simpa [Nat.mul_comm,Nat.mul_left_comm,Nat.mul_assoc] using c)
+  exact Nat.lt_of_mul_lt_mul_left (a := s^groups) (by simpa [Nat.mul_comm,Nat.mul_left_comm,Nat.mul_assoc] using c)
+
+/-- 84,545,204 / 2^32 bounds the failure probability of 256 fresh draws.
+    Raising this rational certificate keeps numerical proofs small. -/
+theorem block_failure_bound (groups bits : Nat)
+    (certificate : 84545204^groups * 2^bits < (2^32)^groups) :
+    failedTapes (256*groups) * 2^bits < space^(256*groups) :=
+  ratio_compose (space-accepted) space 84545204 (2^32) 256 groups (2^bits)
+    (by decide) certificate (by decide)
 
 set_option exponentiation.threshold 100000 in
-theorem bip_failure_bound : failedTapes 65536 * 2^1450 < space^65536 := by
-  exact ratio_compose (space-accepted) space 84545204 (2^32) 256 (2^1450)
-    (by decide) (by decide) (by decide)
+theorem bip_failure_bound : failedTapes 65536 * 2^1450 < space^65536 :=
+  block_failure_bound 256 1450 (by decide)
 
 theorem draws_length (domain : List α) (n) : (draws domain n).length = domain.length^n := by
   induction n with
