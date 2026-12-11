@@ -23,6 +23,9 @@ import Proofs.FullNodeInjection
 import Proofs.TableAwayCoupling
 import Proofs.CachedReplay
 import Proofs.AddressOracle
+import Proofs.UxSignResampling
+import Proofs.StoppedCoupling
+import Proofs.UxGameStoppedCoupling
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -513,6 +516,20 @@ run_elab
       ``Security.Work.rowsAlignedAway_of_one_draw,
       ``Security.Work.ux_nonroot_address_worlds,
       ``Security.Work.ux_nonroot_replay_answers,
+      ``Security.Work.generateKey_inputs_keygen,
+      ``Security.Work.keygen_divergences_isKeygen,
+      ``Security.Work.sfSignPrefix_not_keygen,
+      ``Security.Work.fxValue_read_addressWorld,
+      ``Security.Work.fxOpening_read_addressWorld_eq,
+      ``Security.Work.chain_read_addressWorld,
+      ``Security.Work.chains_read_addressWorld_eq,
+      ``Security.Work.ux_sfSign_resampling,
+      ``stopped_hit_mem_publicQueries,
+      ``stoppedPublicQueries_length_le,
+      ``canonical_fiber_bound,
+      ``stopped_ordinary_prefix_comparable,
+      ``interact_finish_prefix_comparable,
+      ``ux_stateful_game_stopped_coupling,
       ``ux_game_keygen_cache_relation] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
