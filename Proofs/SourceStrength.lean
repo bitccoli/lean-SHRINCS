@@ -51,4 +51,91 @@ theorem sk_prf_has_footprint (k : StatefulSecretKey) (tr : Trace) :
   rw [k.skPrf.property]
   decide
 
+theorem OriginExpr.active_append_left (k : StatefulSecretKey)
+    (tr : Trace) (left right : OriginExpr)
+    (active : left.HasActiveSource k tr) :
+    (OriginExpr.append left right).HasActiveSource k tr := by
+  intro empty
+  have erased := (List.append_eq_nil_iff.mp empty).1
+  exact active erased
+
+theorem OriginExpr.active_append_right (k : StatefulSecretKey)
+    (tr : Trace) (left right : OriginExpr)
+    (active : right.HasActiveSource k tr) :
+    (OriginExpr.append left right).HasActiveSource k tr := by
+  intro empty
+  have erased := (List.append_eq_nil_iff.mp empty).2
+  exact active (List.map_eq_nil_iff.mp erased)
+
+theorem OriginExpr.active_xor (k : StatefulSecretKey)
+    (tr : Trace) (mask : UInt8) (value : OriginExpr)
+    (active : value.HasActiveSource k tr) :
+    (OriginExpr.xor mask value).HasActiveSource k tr := active
+
+theorem OriginExpr.active_take16_reply (k : StatefulSecretKey)
+    (tr : Trace) (i : Nat) (hi : i < tr.length) :
+    (OriginExpr.take 16 (.reply i)).HasActiveSource k tr := by
+  have digestLen : (((tr[i]?).map (fun e => e.output.val.length)).getD 0) = 32 := by
+    simp [List.getElem?_eq_getElem hi,tr[i].output.property]
+  change (List.range (((tr[i]?).map (fun e => e.output.val.length)).getD 0)).filter
+    (· < 16) ≠ []
+  rw [digestLen]
+  decide
+
+theorem hmac_inner_active (k : StatefulSecretKey)
+    (tr : Trace) (payload : Bytes) :
+    (hmacInnerOrigin payload).HasActiveSource k tr := by
+  apply OriginExpr.active_append_left
+  apply OriginExpr.active_xor
+  exact OriginExpr.active_append_left k tr _ _ (sk_prf_has_footprint k tr)
+
+theorem hmac_outer_active (k : StatefulSecretKey)
+    (tr : Trace) (i : Nat) :
+    (hmacOuterOrigin i).HasActiveSource k tr := by
+  apply OriginExpr.active_append_left
+  apply OriginExpr.active_xor
+  exact OriginExpr.active_append_left k tr _ _ (sk_prf_has_footprint k tr)
+
+theorem sf_secret_active (k : StatefulSecretKey)
+    (tr : Trace) (p : Position) (c : Nat) :
+    (sfSecretOrigin k p c).HasActiveSource k tr := by
+  apply OriginExpr.active_append_right
+  exact sk_seed_has_footprint k tr
+
+theorem sl_secret_active (k : StatefulSecretKey)
+    (tr : Trace) (s : Stateless.Site) (c : Nat) :
+    (slSecretOrigin s c).HasActiveSource k tr := by
+  apply OriginExpr.active_append_right
+  exact sk_seed_has_footprint k tr
+
+theorem sf_chain_active (k : StatefulSecretKey)
+    (tr : Trace) (p : Position) (chain step : UInt32)
+    (previous : Nat) (hi : previous < tr.length) :
+    (sfChainOrigin p chain step previous).HasActiveSource k tr := by
+  apply OriginExpr.active_append_right
+  exact OriginExpr.active_take16_reply k tr previous hi
+
+theorem sl_chain_active (k : StatefulSecretKey)
+    (tr : Trace) (s : Stateless.Site) (chain step previous : Nat)
+    (hi : previous < tr.length) :
+    (slChainOrigin s chain step previous).HasActiveSource k tr := by
+  apply OriginExpr.active_append_right
+  exact OriginExpr.active_take16_reply k tr previous hi
+
+theorem sf_parent_active (k : StatefulSecretKey)
+    (tr : Trace) (p : Position) (left right : Nat)
+    (hl : left < tr.length) :
+    (sfParentOrigin p left right).HasActiveSource k tr := by
+  apply OriginExpr.active_append_right
+  apply OriginExpr.active_append_left
+  exact OriginExpr.active_take16_reply k tr left hl
+
+theorem sl_parent_active (k : StatefulSecretKey)
+    (tr : Trace) (p : Position) (height index left right : Nat)
+    (hl : left < tr.length) :
+    (slParentOrigin p height index left right).HasActiveSource k tr := by
+  apply OriginExpr.active_append_right
+  apply OriginExpr.active_append_left
+  exact OriginExpr.active_take16_reply k tr left hl
+
 end Shrincs.Security.ROM.FirstHidden
