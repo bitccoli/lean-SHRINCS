@@ -4,6 +4,8 @@ import Statements.ProfileResidual
 import Proofs.ResidualReleased
 import Proofs.ResidualDomainSeparation
 import Proofs.OpeningBlockSeparation
+import Proofs.BookStatefulSite
+import Proofs.BookStatelessSite
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 
@@ -48,6 +50,20 @@ run_elab
       ``Security.ROM.FirstHidden.valid_chain_digit_bounds,
       ``Security.ROM.FirstHidden.released_operand_impossible_of_site_deterministic,
       ``Security.ROM.FirstHidden.logged_chain_signer_origin,
+      ``Security.signStateful_parsed_position,
+      ``Security.signer_result_shape,
+      ``Security.issued_sf_position_selected,
+      ``Security.reserve_fresh_position,
+      ``Security.issued_wallet_reserve_step,
+      ``Security.run_issued_wallet_inv,
+      ``Security.sampled_game_issued_wallet_inv,
+      ``Security.issued_position_unique,
+      ``Security.opening_sf_call_position,
+      ``Security.opening_sf_chains_unique,
+      ``Security.sampled_book_stateful_site_deterministic,
+      ``Security.hypertree_chains_site,
+      ``Security.honest_layer_root_value,
+      ``Security.honest_hypertree_chains,
       ``Security.ROM.FirstHidden.selected_fors_buckets,
       ``Security.ROM.FirstHidden.honest_fors_word_fixed,
       ``Security.ROM.FirstHidden.honest_fors_word_same_site,

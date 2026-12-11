@@ -8,7 +8,7 @@ variable [HashSemantics]
 open Stateless
 attribute [local irreducible] evalHash
 
-private theorem chain_value (seed k m vs) :
+theorem chain_value (seed k m vs) :
     ((chainTree k m vs).eval seed).value =
       let w := (m.eval seed).value
       Binding.Hash16 (paddedSeed seed ++ k.address.val ++
@@ -17,7 +17,7 @@ private theorem chain_value (seed k m vs) :
     List.headD_cons, List.tail_cons, Call.output, Call.block, Block.hash,Block.bytes]
   simp
 
-private theorem path_value (seed addr h i base xs) :
+theorem path_value (seed addr h i base xs) :
     ((addPath addr h i base xs).eval seed).value =
     Merkle.climb (fun h i l r => Binding.Hash16 (paddedSeed seed ++ (addr h i).val.val ++ (l.val ++ r.val)))
       h i (base.eval seed).value xs := by
