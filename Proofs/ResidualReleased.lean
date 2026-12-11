@@ -1,9 +1,12 @@
 import Proofs.ResidualSplit
 import Proofs.UxReleaseSeparation
 import Proofs.SampledScheduleIssued
+import Proofs.InspectDecompose
+import Proofs.IssuedVerify
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay Work
+set_option exponentiation.threshold 512
 
 section
 variable [HashSemantics]
@@ -51,5 +54,45 @@ theorem no_hit_release_issued {l b} {A : Adversary n}
   rcases branch with fresh | ⟨event,member,_,z,signedZ,source⟩
   · exact Or.inl fresh
   · exact Or.inr ⟨z,sampled_game_schedule_signed_issued run member signedZ,source⟩
+
+/-- An actual released residual comes from a completed honest signature and
+    has one of three precise public origins: a rejected grinding call, a
+    descriptor hash, or a verifier-tree hash call (including WOTS suffixes). -/
+theorem released_operand_issued_cases
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (residual : letI : HashSemantics := world last
+      ReleasedOperand pk t x tr last
+        (released pk (bitcoinSchedule l b A e r))) :
+    letI : HashSemantics := world last
+    ∃ o a y, opening pk x = some o ∧
+      y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
+      ∃ z ∈ t.issued,
+        publicGrind pk z a = true ∨
+        ∃ oz, checked pk z = some oz ∧
+          (a ∈ descriptorInputs pk z oz ∨
+            ∃ c ∈ book pk t, a ∈ c.rawInputs pk.seed) := by
+  letI : HashSemantics := world last
+  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,
+    split,outputMatch,role,eq,known⟩ := residual
+  obtain ⟨ev,member,clock,z,signedZ,source⟩ :=
+    (released_iff pk (bitcoinSchedule l b A e r) before.reverse a).mp known
+  have issued : z ∈ t.issued :=
+    sampled_game_schedule_signed_issued run member signedZ
+  refine ⟨o,a,y,opened,target,eligible,z,issued,?_⟩
+  rcases source with replay | grind
+  · right
+    obtain ⟨oz,checkedZ⟩ := Option.isSome_iff_exists.mp
+      (sampled_game_issued_checked run z issued)
+    have opz := checked_some_opening checkedZ
+    rcases Replay.inspect_input_source opz replay with descriptor | ⟨c,call,raw⟩
+    · exact ⟨oz,checkedZ,Or.inl descriptor⟩
+    · exact ⟨oz,checkedZ,Or.inr
+        ⟨c,issued_checked_call_book issued checkedZ call,raw⟩⟩
+  · exact Or.inl grind
 
 end Shrincs.Security.ROM.FirstHidden
