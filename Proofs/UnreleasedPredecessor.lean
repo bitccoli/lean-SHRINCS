@@ -49,6 +49,20 @@ private theorem stateful_coordinates {seed p c j x c' j' x'}
   exact ⟨by simpa [Nat.mod_eq_of_lt (show c < 2^32 by omega),Nat.mod_eq_of_lt (show c' < 2^32 by omega)] using nc,
     by simpa [Nat.mod_eq_of_lt (show j < 2^32 by omega),Nat.mod_eq_of_lt (show j' < 2^32 by omega)] using nj⟩
 
+omit [HashSemantics] in
+private theorem stateful_address_coordinates {p : Position} {c j c' j' : Nat}
+    (eq : addressBytes p (.chain c.toUInt32 j.toUInt32) =
+      addressBytes p (.chain c'.toUInt32 j'.toUInt32))
+    (c₁ : c < 32) (c₂ : c' < 32) (j₁ : j < 15) (j₂ : j' < 15) :
+    c = c' ∧ j = j' := by
+  have ⟨chains,steps⟩ := StatefulRole.chain.inj (statefulAddress_injective eq).2
+  have nc := congrArg UInt32.toNat chains
+  have nj := congrArg UInt32.toNat steps
+  exact ⟨by simpa [Nat.mod_eq_of_lt (show c < 2^32 by omega),
+      Nat.mod_eq_of_lt (show c' < 2^32 by omega)] using nc,
+    by simpa [Nat.mod_eq_of_lt (show j < 2^32 by omega),
+      Nat.mod_eq_of_lt (show j' < 2^32 by omega)] using nj⟩
+
 /-- A stateful signature's public WOTS-C replay starts at its disclosed
     digit. It cannot release the input to the preceding step in any chain
     of that same signature. This excludes the same-opening suffix from the
@@ -93,6 +107,42 @@ theorem prior_step_not_released_by_suffix
   simp only [Nat.zero_add] at equal
   obtain ⟨sameChain,sameStep⟩ := stateful_coordinates equal
     cSmall iSmall small high
+  have sameDigit : d = d' := by
+    rw [sameChain] at digit
+    exact Option.some.inj (digit.symm.trans get')
+  omega
+
+/-- A cache input at any WOTS+C step address before the disclosed digit is
+    absent from the same signature's public suffix, regardless of its
+    predecessor payload. This is stable under resampling a hidden draw. -/
+theorem prior_step_address_not_released_by_suffix
+    {seed : Node} {p : Position} {ds : List Nat} {vs : List Node}
+    {c j d : Nat} {a : Bytes}
+    (size : (ds : List Nat).length = 32)
+    (bounded : ∀ v ∈ ds, v ≤ 15)
+    (digit : ds[c]? = some d)
+    (early : j < d) (small : j < 15)
+    (address : Work.inputAddress a =
+      addressBytes p (.chain c.toUInt32 j.toUInt32)) :
+    a ∉ chainInputs seed (.sf p) 0 ds vs := by
+  intro replay
+  obtain ⟨i',d',j',get',lower,high,x',equal⟩ :=
+    suffix_site bounded replay
+  have cSmall : c < 32 := by
+    have := (List.getElem?_eq_some_iff.mp digit).1
+    omega
+  have iSmall : i' < 32 := by
+    have := (List.getElem?_eq_some_iff.mp get').1
+    omega
+  have actualAddress : Work.inputAddress a =
+      addressBytes p (.chain i'.toUInt32 j'.toUInt32) := by
+    rw [equal]
+    change Work.inputAddress (paddedSeed seed ++
+      addressBytes p (.chain (0+i').toUInt32 j'.toUInt32) ++ x'.val) = _
+    rw [Work.padded_address]
+    simp
+  obtain ⟨sameChain,sameStep⟩ := stateful_address_coordinates
+    (address.symm.trans actualAddress) cSmall iSmall small high
   have sameDigit : d = d' := by
     rw [sameChain] at digit
     exact Option.some.inj (digit.symm.trans get')

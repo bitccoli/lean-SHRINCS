@@ -523,6 +523,7 @@ run_elab
       ``Security.Work.publicGrind_not_keygen,
       ``Security.Work.keygen_divergence_not_publicGrind,
       ``Security.prior_step_not_released_by_suffix,
+      ``Security.prior_step_address_not_released_by_suffix,
       ``Security.Work.keygen_divergences_isKeygen,
       ``Security.Work.sfSignPrefix_not_keygen,
       ``Security.Work.fxValue_read_addressWorld,
