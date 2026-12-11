@@ -31,6 +31,94 @@ def OriginQuery.SourceSound (k : StatefulSecretKey) (past : Trace) :
       ∀ d, (next d).SourceSound k
         (past ++ [⟨phase,expr.eval k past,d⟩])
 
+/-- The stateful erasure returns the terminal trace prefix alongside the
+    ordinary value. This makes source-aware sequential composition possible. -/
+def OriginQuery.eraseState (k : StatefulSecretKey) (past : Trace) :
+    OriginQuery α → Query (α × Trace)
+  | .done value => .done (value,past)
+  | .ask phase expr next =>
+      let input := expr.eval k past
+      .ask phase input fun d =>
+        (next d).eraseState k (past ++ [⟨phase,input,d⟩])
+
+/-- Build the continuation from the actual terminal prefix of the first
+    source-aware program, rather than from a post-hoc transcript witness. -/
+def OriginQuery.bindAt (k : StatefulSecretKey) (past : Trace)
+    (program : OriginQuery α) (next : α → Trace → OriginQuery β) :
+    OriginQuery β :=
+  match program with
+  | .done value => next value past
+  | .ask phase expr cont =>
+      .ask phase expr fun d =>
+        (cont d).bindAt k (past ++ [⟨phase,expr.eval k past,d⟩]) next
+
+theorem OriginQuery.bindAt_sound {k : StatefulSecretKey} {past : Trace}
+    {program : OriginQuery α} {next : α → Trace → OriginQuery β}
+    (front : program.SourceSound k past)
+    (back : ∀ value tr, (next value tr).SourceSound k tr) :
+    (program.bindAt k past next).SourceSound k past := by
+  induction program generalizing past with
+  | done value => exact back value past
+  | ask phase expr cont ih =>
+      rcases front with ⟨well,active,tail⟩
+      exact ⟨well,active,fun d => ih d (tail d)⟩
+
+theorem OriginQuery.eraseState_bindAt (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α)
+    (next : α → Trace → OriginQuery β) :
+    (program.bindAt k past next).eraseState k past =
+      (program.eraseState k past) >>= fun (value,tr) =>
+        (next value tr).eraseState k tr := by
+  induction program generalizing past with
+  | done value => rfl
+  | ask phase expr cont ih =>
+      change Query.ask phase (expr.eval k past)
+          (fun d => ((cont d).bindAt k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) next).eraseState k
+              (past ++ [⟨phase,expr.eval k past,d⟩])) =
+        Query.ask phase (expr.eval k past)
+          (fun d => (cont d).eraseState k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) >>=
+              fun (value,tr) => (next value tr).eraseState k tr)
+      exact congrArg (Query.ask phase (expr.eval k past))
+        (funext fun d => ih d _)
+
+theorem OriginQuery.eraseState_fst (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α) :
+    (program.eraseState k past) >>= (fun result => .done result.1) =
+      program.erase k past := by
+  induction program generalizing past with
+  | done value => rfl
+  | ask phase expr cont ih =>
+      change Query.ask phase (expr.eval k past)
+          (fun d => (cont d).eraseState k
+            (past ++ [⟨phase,expr.eval k past,d⟩]) >>=
+              fun result => .done result.1) =
+        Query.ask phase (expr.eval k past)
+          (fun d => (cont d).erase k
+            (past ++ [⟨phase,expr.eval k past,d⟩]))
+      exact congrArg (Query.ask phase (expr.eval k past))
+        (funext fun d => ih d _)
+
+/-- The extra state returned by the annotated interpreter is exactly the
+    input prefix followed by the ordinary hash-call trace. -/
+theorem OriginQuery.eraseState_audit (k : StatefulSecretKey)
+    (past : Trace) (program : OriginQuery α) (H : Bytes → Digest) :
+    (program.eraseState k past).audit H =
+      ((((program.erase k past).audit H).1,
+        past ++ ((program.erase k past).audit H).2),
+        ((program.erase k past).audit H).2) := by
+  induction program generalizing past with
+  | done value => simp [OriginQuery.eraseState,OriginQuery.erase,Query.audit]
+  | ask phase expr cont ih =>
+      let row : Entry := ⟨phase,expr.eval k past,H (expr.eval k past)⟩
+      have child := ih (H (expr.eval k past)) (past ++ [row])
+      have value := congrArg Prod.fst child
+      have trace := congrArg Prod.snd child
+      simp only [OriginQuery.eraseState,OriginQuery.erase,Query.audit]
+      rw [value,trace]
+      simp [row,List.append_assoc]
+
 theorem OriginQuery.sound_active {k : StatefulSecretKey} {past : Trace}
     {program : OriginQuery α} (sound : program.SourceSound k past)
     (H : Bytes → Digest) :
@@ -255,5 +343,93 @@ theorem sl_parent_origin_erases (r : Phase) (k : StatefulSecretKey)
           (truncate16 past[right].output).val))
       (fun d => .done (truncate16 d))
   rw [sl_parent_exact k past p height index left right hl hr]
+
+/-- The first WOTS+C chain step obtains its predecessor from the immediately
+    preceding secret-PRF reply. `bindAt` selects that reply index while the
+    program is built, before the chain-step oracle answer. -/
+def sfFirstStepOriginQuery (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (p : Position) (c : Nat) : OriginQuery Node :=
+  (sfSecretOriginQuery r k p c).bindAt k past fun _ tr =>
+    sfStepOriginQuery r p c 0 (tr.length - 1)
+
+theorem sf_first_step_origin_sound (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (p : Position) (c : Nat) :
+    (sfFirstStepOriginQuery r k past p c).SourceSound k past := by
+  change (OriginQuery.ask r (sfSecretOrigin k p c)
+    (fun d => sfStepOriginQuery r p c 0
+      ((past ++ [(⟨r,(sfSecretOrigin k p c).eval k past,d⟩ : Entry)]).length - 1))).SourceSound k past
+  refine ⟨?_,sf_secret_active k past p c,?_⟩
+  · simp [sfSecretOrigin,paddedPublicOrigin,OriginExpr.WellFormed]
+  · intro d
+    let row : Entry := ⟨r,(sfSecretOrigin k p c).eval k past,d⟩
+    have early : past.length < (past ++ [row]).length := by simp
+    simpa using sf_step_origin_sound r k
+      (past ++ [row])
+      p c 0 past.length early
+
+theorem sf_first_step_origin_erases (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (p : Position) (c : Nat) :
+    (sfFirstStepOriginQuery r k past p c).erase k past =
+      (Oracle.sfSecret (query r) k p c >>= fun value =>
+        Oracle.sfStep (query r) k.publicKey.seed p c 0 value) := by
+  let input := (sfSecretOrigin k p c).eval k past
+  simp only [sfFirstStepOriginQuery,OriginQuery.bindAt,
+    sfSecretOriginQuery,OriginQuery.erase]
+  change Query.ask r input (fun d =>
+      (sfStepOriginQuery r p c 0
+        ((past ++ [(⟨r,input,d⟩ : Entry)]).length - 1)).erase k
+        (past ++ [⟨r,input,d⟩])) =
+    Query.ask r input (fun d =>
+      Oracle.sfStep (query r) k.publicKey.seed p c 0 (truncate16 d))
+  congr 1
+  funext d
+  have length : (past ++ [(⟨r,input,d⟩ : Entry)]).length - 1 = past.length := by simp
+  rw [length]
+  have early : past.length < (past ++ [(⟨r,input,d⟩ : Entry)]).length := by simp
+  have step := sf_step_origin_erases r k
+    (past ++ [⟨r,input,d⟩]) p c 0 past.length early
+  simpa [List.getElem_append_right] using step
+
+def slFirstStepOriginQuery (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (s : Stateless.Site) (c : Nat) : OriginQuery Node :=
+  (slSecretOriginQuery r s c).bindAt k past fun _ tr =>
+    slStepOriginQuery r s c 0 (tr.length - 1)
+
+theorem sl_first_step_origin_sound (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (s : Stateless.Site) (c : Nat) :
+    (slFirstStepOriginQuery r k past s c).SourceSound k past := by
+  change (OriginQuery.ask r (slSecretOrigin s c)
+    (fun d => slStepOriginQuery r s c 0
+      ((past ++ [(⟨r,(slSecretOrigin s c).eval k past,d⟩ : Entry)]).length - 1))).SourceSound k past
+  refine ⟨?_,sl_secret_active k past s c,?_⟩
+  · simp [slSecretOrigin,paddedPublicOrigin,OriginExpr.WellFormed]
+  · intro d
+    let row : Entry := ⟨r,(slSecretOrigin s c).eval k past,d⟩
+    have early : past.length < (past ++ [row]).length := by simp
+    simpa using sl_step_origin_sound r k (past ++ [row])
+      s c 0 past.length early
+
+theorem sl_first_step_origin_erases (r : Phase) (k : StatefulSecretKey)
+    (past : Trace) (s : Stateless.Site) (c : Nat) :
+    (slFirstStepOriginQuery r k past s c).erase k past =
+      (Oracle.slSecret (query r) k.publicKey.seed k.skSeed s c >>= fun value =>
+        Oracle.slStep (query r) k.publicKey.seed s c 0 value) := by
+  let input := (slSecretOrigin s c).eval k past
+  simp only [slFirstStepOriginQuery,OriginQuery.bindAt,
+    slSecretOriginQuery,OriginQuery.erase]
+  change Query.ask r input (fun d =>
+      (slStepOriginQuery r s c 0
+        ((past ++ [(⟨r,input,d⟩ : Entry)]).length - 1)).erase k
+        (past ++ [⟨r,input,d⟩])) =
+    Query.ask r input (fun d =>
+      Oracle.slStep (query r) k.publicKey.seed s c 0 (truncate16 d))
+  congr 1
+  funext d
+  have length : (past ++ [(⟨r,input,d⟩ : Entry)]).length - 1 = past.length := by simp
+  rw [length]
+  have early : past.length < (past ++ [(⟨r,input,d⟩ : Entry)]).length := by simp
+  have step := sl_step_origin_erases r k
+    (past ++ [⟨r,input,d⟩]) s c 0 past.length early
+  simpa [List.getElem_append_right] using step
 
 end Shrincs.Security.ROM.FirstHidden
