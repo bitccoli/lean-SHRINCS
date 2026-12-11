@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.ForsNonempty
+import Proofs.XmssLayerBlock
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -67,7 +67,14 @@ run_elab
       ``read_mapM_cons,``fors_batch_flatten_nonempty,
       ``forest_read_nonempty,``selection_indices_nonempty,
       ``recover_forest_from_batch_sourced,
-      ``selection_then_recovery_sourced] do
+      ``selection_then_recovery_sourced,
+      ``sl_chain_length_sourced,``sl_chains_sourced_produces,
+      ``sl_path_sourced_produces,``sl_climb_sourced_produces,
+      ``sl_endpoints_sourced_produces,
+      ``sl_wots_pk_from_nodes_sourced_produces,
+      ``xmss_sourced_produces,``chain_read_length,
+      ``endpoints_read_nonempty,``all_produced_concat,
+      ``xmss_layer_block_sourced] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
