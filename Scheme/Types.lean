@@ -28,6 +28,7 @@ inductive Error where
   | contextTooLong
   | messageTooLong
   | invalidFxmssStructure
+  | inconsistentRoots
   | statefulUnavailable
   | wotsCGrindExhausted
   deriving BEq, Repr

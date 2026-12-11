@@ -9,6 +9,10 @@ globs = ["Shrincs", "Scheme.+", "Model.+", "Proofs.+", "ThirdParty.+"]
 
 [[lean_lib]]
 name = "Checks"
-roots = ["Tests.Phase1", "Tests.Phase2", "Tests.Phase3"]
+roots = ["Tests.Phase1", "Tests.Phase2", "Tests.Phase3", "Tests.Phase4"]
 globs = ["Tests.+"]
 leanOptions = { warningAsError = true }
+
+[[lean_exe]]
+name = "phase4Interop"
+root = "Tests.Interop"

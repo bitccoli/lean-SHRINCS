@@ -1,14 +1,14 @@
 # Lean 4 formalization plan for BIP SHRINCS
 
-Phases 1–3 are implemented. The Lean byte API signs and verifies the stateful UXMSS and BXMSS paths. Lean proves that successful signatures from consistent stateful keys verify, that verification takes exactly 240 WOTS+C chain steps for valid encodings, and that the wallet model reserves distinct physical leaf addresses. The next phase covers stateless signing and verification under the shared public key.
+Phases 1–4 are implemented. Lean proves that both signing paths verify under the keypair returned by key generation and that the signature codec round-trips in both directions. The stateful proofs also establish the 240 WOTS+C verification steps and distinct physical leaf reservations in the wallet model. Phase 5 covers verification costs and structural security lemmas.
 
 **Conformance target.** Pin the BIP draft and its normative Python algorithms at `7bfbd44`. The draft lists comprehensive test vectors as future work. Generate reproducible fixtures from the pinned Python code and record their provenance. The original paper provides design background. [BIP PR #2407](https://github.com/bitcoin/bips/pull/2407) · [Pinned draft][bip] · [Normative Python][python] · [SHRINCS paper](https://eprint.iacr.org/2025/2203)
 
-## Build and reproduce the stateful implementation
+## Build and reproduce the implementation
 
 Run `lake build` in this directory with the pinned Lean 4.36.0 toolchain. The default target checks the SHA-256 known answers and the Phase 1 fixtures. These cover the verifier’s stateful hash wrappers, the exact grinding input, accepted and rejected WOTS+C digit maps, context framing, a one-level FXMSS Merkle opening, and cold SHA-256 compression counts. [Hash wrappers](Scheme/StatefulHash.lean) · [Lean checks](Tests/Phase1.lean)
 
-Call `Shrincs.verifyStateful message signature context publicKey` for the stateful wire API. Indicator 255 is reserved for the planned stateless verifier. The default build checks signatures produced by the pinned Python signer for UXMSS and BXMSS, byte edits, parsing at depths 1, 8, 9, 63, 64, 65 and 255, and a synthetic 255-level path. [Verifier](Scheme/StatefulVerify.lean) · [Differential checks](Tests/Phase2.lean)
+Call `Shrincs.verifyStateful message signature context publicKey` for the stateful wire API. The combined verifier dispatches indicator 255 to SLH-DSA. The default build checks signatures produced by the pinned Python signer for UXMSS and BXMSS, byte edits, parsing at depths 1, 8, 9, 63, 64, 65 and 255, and a synthetic 255-level path. [Verifier](Scheme/StatefulVerify.lean) · [Differential checks](Tests/Phase2.lean)
 
 `Shrincs.WotsC.endpoint_calls_eq_240` counts one invocation per chain step in the traversal used by public-key recovery. The decoder accepts 32 base-16 digits summing to 240, so the remaining steps sum to `32 × 15 − 240 = 240`. This count covers the WOTS+C chains alone. The build also checks chain composition, the equal-sum antichain lemma, address injectivity and cross-path address disjointness. [WOTS+C proofs](Proofs/WotsC.lean) · [Address proofs](Proofs/Address.lean)
 
@@ -18,6 +18,16 @@ Call `Shrincs.signStatefulBytes message context secretKey (some counter)` to sig
 
 `Wallet.attempt` takes a per-key transaction supplied by the storage backend. It obtains a committed reservation before invoking the signer. The model assumes transactions are serialized, restarts recover the latest committed state and loss of trustworthy state disables stateful signing. Under those assumptions, `Wallet.reserved_leaves_nodup` proves no two reservations in a trace share a physical leaf address. Failed signing consumes its reservation. The last slot seals the wallet, including counter `2^64 − 1` for BXMSS depth 64. [Wallet interface](Model/Wallet.lean) · [Freshness proof](Proofs/Wallet.lean) · [BIP storage guidance][state]
 
+### Combined wire API
+
+Call `Shrincs.keygen entropy structureBytes` with 48 bytes of entropy and a two-byte FXMSS layout. It returns an 82-byte secret key and a 48-byte public key. Call `Shrincs.sign message context secretKey counter optRand` to sign and `Shrincs.verify message signature context publicKey` to verify. A usable counter selects FXMSS and propagates grinding failure. A missing or exhausted counter selects SLH-DSA. Pass `none` for deterministic stateless signing or `some` 16-byte node for caller-supplied randomness. The pure signer relies on the caller to reserve usable counters. [Public API](Scheme/Hybrid.lean) · [Stateless implementation](Scheme/Stateless.lean)
+
+`keygen_sign_verifies` takes two hypotheses, successful byte-level key generation and successful byte-level signing, and proves that verification returns true with the returned public key. For serialized keys from storage, `importKey` recomputes both roots once and `sign_imported_verifies` gives the same guarantee after successful import. The framing proof identifies the opposite root in each signed message. The stateless component proofs cover WOTS-TW chain recovery, forest-wide FORS openings and the five-layer XMSS hypertree. [Wire correctness and framing](Proofs/Hybrid.lean) · [Stateless proofs](Proofs/Stateless.lean)
+
+`decode_encode` recovers every well-formed signature value. On the stateful branch this requires positive depth, an in-range index, 32 chains and a path of the indicated depth. The stateless type fixes the FORS and hypertree lengths. In the other direction, `encode_decode` proves that any successful decode yields a well-formed value whose encoding is exactly the input, including leading zero bytes in fixed-width fields. [Signature codec](Scheme/SignatureCodec.lean) · [Round-trip theorems](Proofs/SignatureCodec.lean)
+
+### Reproducing conformance checks
+
 To reproduce the fixtures, supply local Git checkouts containing the pinned commits. The generator reads their committed blobs by object ID and replays all 37 original libshrincs inputs against the BIP Python. On those inputs, 23 results agree with the old fixture and 14 differ. It also creates and verifies a small FXMSS signature in Python, then exports the leaf, sibling and root for Lean. [Generator](scripts/generate_vectors.py) · [Generated fixtures](Tests/Vectors.lean)
 
 ```sh
@@ -25,7 +35,15 @@ python3 scripts/generate_vectors.py --bips /path/to/bips --libshrincs /path/to/l
 python3 scripts/generate_stateful_vectors.py --bips /path/to/bips --check
 ```
 
-Omit `--check` to regenerate the fixture file. The default Lake build uses the checked-in fixtures and has no Python or sibling-repository dependency.
+Omit `--check` in either command to regenerate its fixtures. The default Lake build uses the checked-in fixtures and has no Python or sibling-repository dependency.
+
+For Phase 4 the native interop check generates a depth-two UXMSS keypair in each language. Under the same public key it compares a 548-byte stateful signature, a deterministic 5,777-byte stateless signature with no counter and a randomized 5,777-byte stateless signature after exhaustion. It verifies in both directions. The default build also checks tampered fields, cross-path binding, malformed lengths and the codec on these fixtures. [Interop driver](scripts/check_stateless.py) · [Lean checks](Tests/Phase4.lean)
+
+```sh
+python3 scripts/check_stateless.py --bips /path/to/bips --interop
+```
+
+Use `--regenerate` to update the Phase 4 fixture from the pinned Python.
 
 ## Scheme and proof targets
 
@@ -88,13 +106,13 @@ The upstream 143-bit SUF-CMA result depends on a Keccak random-permutation game,
 
 **Completion check.** Both shapes satisfy successful-signature correctness. A failed or interrupted signing attempt after reservation may consume a leaf, and no allowed wallet trace can issue that leaf twice.
 
-### Phase 4 — Complete the stateless path and public API
+### Phase 4 — Complete the stateless path and public API (complete)
 
 10. Implement WOTS-TW digit and checksum encoding, FORS opening and recovery, and hypertree signing and verification. Reuse the balanced Merkle recovery argument with the BIP’s forest-wide indexes and layer addresses.
 11. Implement key generation, key import validation and top-level dispatch. Prove the exact cross-path framing equations for both branches and successful sign/verify correctness for the public byte API, including deterministic and randomized stateless signing.
 12. Prove both codec directions over well-formed signature values: decoding an encoding recovers its value, and re-encoding any successfully decoded byte string recovers the original bytes. Exercise both branches with deterministic Python fixtures, wrong-length keys, invalid context lengths, truncation and trailing bytes.
 
-**Completion check.** Lean can verify Python signatures and Python can verify Lean signatures under the same 48-byte key on both paths. The codec and correctness statements refer to the verifier that consumes wire bytes.
+**Completed.** Lean and the pinned Python each accepted the other’s signatures under the same 48-byte key on both paths. The sign/verify theorem uses the combined wire API, and the codec proofs use the parsers called by that verifier.
 
 ### Phase 5 — Prove verification costs and structural security lemmas
 
