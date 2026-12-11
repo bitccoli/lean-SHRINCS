@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginForsBatchRecover
+import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -323,7 +323,15 @@ run_elab
       ``fors_open_batch_flatten_nonempty,
       ``fors_batch_recover_origin_sound,
       ``fors_batch_recover_origin_allDone,
-      ``fors_batch_recover_origin_erases] do
+      ``fors_batch_recover_origin_erases,
+      ``sl_selection_origin_indices_nonempty,
+      ``sl_sign_selection_origin_indices_nonempty,
+      ``fors_result_origin_sound,
+      ``fors_result_origin_allDone,
+      ``fors_result_origin_erases,
+      ``sl_sign_fors_origin_sound,
+      ``sl_sign_fors_origin_allDone,
+      ``sl_sign_fors_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
