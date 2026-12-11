@@ -3,6 +3,23 @@ import Proofs.OriginSignDispatch
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
 
+theorem selectedRows_same_material {a b : StatefulSecretKey}
+    (same : SameMaterial a b) (past : Trace)
+    (rows : List (OriginExpr × Entry))
+    (source : SelectedRows a past rows) : SelectedRows b past rows := by
+  induction rows generalizing past with
+  | nil => trivial
+  | cons pair rest ih =>
+      obtain ⟨expr,row⟩ := pair
+      rcases source with ⟨well,active,exact,tail⟩
+      refine ⟨well,?_,?_,ih (past ++ [row]) tail⟩
+      · change expr.sourceFootprint b past ≠ []
+        change expr.sourceFootprint a past ≠ [] at active
+        rw [← expr.sourceFootprint_same_material same past]
+        exact active
+      · rw [← expr.eval_same_material same past]
+        exact exact
+
 theorem sign_dispatch_selected_at (r : Phase)
     (k : StatefulSecretKey) (past : Trace) (msg ctx : Bytes)
     (counter : Option UInt64) (rand : Option Node)

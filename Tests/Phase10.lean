@@ -372,11 +372,16 @@ run_elab
       ``pinned_stateless_sign_selected,
       ``pinned_sign_dispatch_selected,
       ``sign_dispatch_selected_at,
+      ``selectedRows_same_material,
+      ``pinned_keygen_same_material,
+      ``pinned_keygen_selected_returned,
+      ``sampled_pinned_keygen_selected,
       ``all_selected_sign_segments_sound,
       ``selected_sign_segments_project,
       ``selected_adaptive_segments_embedded,
       ``sampled_selected_adaptive_segments,
-      ``sampled_game_selected_sign_segments] do
+      ``sampled_game_selected_sign_segments,
+      ``sampled_game_all_selected] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
