@@ -1,5 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
+import Proofs.OriginXmssPath
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -331,7 +332,10 @@ run_elab
       ``fors_result_origin_erases,
       ``sl_sign_fors_origin_sound,
       ``sl_sign_fors_origin_allDone,
-      ``sl_sign_fors_origin_erases] do
+      ``sl_sign_fors_origin_erases,
+      ``xmss_path_origin_sound,
+      ``xmss_path_origin_allDone,
+      ``xmss_path_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
