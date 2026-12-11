@@ -8,6 +8,10 @@ run_elab
   let allowed := [`propext, `Quot.sound, `Classical.choice]
   for name in [
       ``Security.Work.first_leaf_predigit_not_replayed,
+      ``Security.Work.first_leaf_offpath_not_replayed,
+      ``Security.stateful_suffix_address,
+      ``Security.Work.keygen_divergence_unreleased_only,
+      ``Security.Work.keygen_divergence_unreleased_bitcoin,
       ``Security.Work.first_leaf_predigit_unreleased,
       ``Security.ROM.FirstHidden.run_sign_counts_within,
       ``Security.ROM.FirstHidden.one_sign_schedule_length,

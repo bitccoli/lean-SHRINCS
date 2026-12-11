@@ -35,6 +35,21 @@ private theorem suffix_site {seed k c ds vs a}
       · obtain ⟨i,g,j,m,lo,hi,x,eq⟩ := ih (fun d h => bounded d (List.mem_cons_of_mem _ h)) tail
         exact ⟨i+1,g,j,by simpa using m,lo,hi,x,by simpa [Nat.add_assoc,Nat.add_comm 1] using eq⟩
 
+/-- Every public WOTS+C suffix call for a stateful leaf retains that leaf's
+    position in its compressed address, irrespective of chain payload. -/
+theorem stateful_suffix_address {seed : Node} {p : Position}
+    {ds : List Nat} {vs : List Node} {a : Bytes}
+    (bounded : ∀ d ∈ ds, d ≤ 15)
+    (member : a ∈ chainInputs seed (.sf p) 0 ds vs) :
+    ∃ (chain step : Nat), Work.inputAddress a =
+      addressBytes p (.chain chain.toUInt32 step.toUInt32) := by
+  obtain ⟨i,_,j,_,_,_,x,eq⟩ := suffix_site bounded member
+  refine ⟨i,j,?_⟩
+  rw [eq]
+  change Work.inputAddress (paddedSeed seed ++
+    addressBytes p (.chain (0+i).toUInt32 j.toUInt32) ++ x.val) = _
+  simpa using Work.padded_address seed p (.chain i.toUInt32 j.toUInt32) x.val
+
 omit [HashSemantics] in
 private theorem stateful_coordinates {seed p c j x c' j' x'}
     (eq : stepInput seed (.sf p) c j x = stepInput seed (.sf p) c' j' x')

@@ -253,4 +253,41 @@ theorem first_leaf_predigit_not_replayed
   · have role := (statefulAddress_injective (address.symm.trans parent)).2
     cases role
 
+/-- A keygen cache input at a position outside the first leaf and its root
+    cannot be replayed by that leaf's public verifier. This includes all
+    private inputs inside the opposite FXMSS sibling subtree. -/
+theorem first_leaf_offpath_not_replayed
+    {sk prf seed : Node} {layout : Layout}
+    {ds₁ ds₂ : List Digest} {k₁ k₂ : StatefulSecretKey}
+    {tr₁ tr₂ : Shared.Trace} {t₁ t₂ : Shared.Table}
+    (run₁ : (Oracle.generateKey (Shared.query .keygen) sk prf seed layout).sample
+      ⟨[],ds₁⟩ = some (k₁,tr₁,t₁))
+    (run₂ : (Oracle.generateKey (Shared.query .keygen) sk prf seed layout).sample
+      ⟨[],ds₂⟩ = some (k₂,tr₂,t₂))
+    (pk : StatefulPublicKey) (x : Triple) (s : StatefulSignature)
+    (f : Bytes) (ds : List Nat) (sibling : Node)
+    (wire : decodeSignature x.signature = some (.stateful s))
+    (frame : boundMessage x.context pk.slRoot x.message = .ok f)
+    (digits : wotsDigits (grindHash evalHash pk.seed s.position
+      (messageHash evalHash s.randomizer pk.seed pk.sfRoot s.position f)
+      s.counter) = some ds)
+    (sized : (s.chains.length == ds.length) = true)
+    (nonzeroHeight : s.position.height ≠ 0)
+    (onePath : s.path = [sibling])
+    (bounded : ∀ v ∈ ds, v ≤ 15)
+    {q : Position} {role : StatefulRole}
+    (offLeaf : q ≠ s.position)
+    (offRoot : q ≠ ⟨s.position.height+1,s.position.index >>> 1⟩)
+    {a : Bytes} (changed : a ∈ ROM.FirstHidden.cacheDivergences t₁ t₂)
+    (address : inputAddress a = addressBytes q role) :
+    a ∉ inputs evalHash (inspect pk x) := by
+  intro published
+  rcases first_leaf_keygen_release_sites run₁ run₂ pk x s f ds sibling
+    wire frame digits sized nonzeroHeight onePath changed published with
+    suffix | compressed | parent
+  · obtain ⟨chain,step,site⟩ := stateful_suffix_address bounded suffix
+    exact offLeaf (statefulAddress_injective (address.symm.trans site)).1
+  · exact offLeaf (statefulAddress_injective (address.symm.trans compressed)).1
+  · exact offRoot (statefulAddress_injective (address.symm.trans parent)).1
+
 end Shrincs.Security.Work
