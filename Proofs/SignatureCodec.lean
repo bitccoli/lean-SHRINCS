@@ -84,7 +84,7 @@ private theorem beBytes_reverse (xs : Bytes) :
     rw [last]
     exact ⟨by omega, rfl⟩
 
-private theorem beBytes_read (b : Bytes) :
+theorem beBytes_read (b : Bytes) :
     fromBytes b < 256^b.length ∧ beBytes b.length (fromBytes b) = b := by
   simpa using beBytes_reverse b.reverse
 

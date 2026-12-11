@@ -1,0 +1,145 @@
+import Proofs.AuditedGame
+import Proofs.SampledOracle
+
+namespace Shrincs.Security.Shared
+open Oracle
+attribute [local irreducible] sha256 WotsC.endpoints WotsC.recover rootFromPath
+
+/-- The state component counts only calls labelled with the requested role. -/
+def Query.counted (role : Phase) : Query α → StateM Nat α
+  | .done v => pure v
+  | .ask r bs next => fun n => (next (sha256 bs)).counted role (if r = role then n + Cost.blocks bs.length else n)
+
+theorem audit_cost (p : Query α) (role : Phase) (n : Nat) :
+    p.counted role n = ((p.audit sha256).1,n + charge role (p.audit sha256).2) := by
+  induction p generalizing n with
+  | done => simp [Query.counted,Query.audit,charge,pure,StateT.pure]
+  | ask r bs next ih =>
+    by_cases eq : r = role <;> simp [Query.counted,Query.audit,eq,charge,ih,Nat.add_assoc]
+
+@[local shrincs_audit] private theorem counted_bind (p : Query α) (f : α → Query β) (r : Phase) :
+    (p >>= f).counted r = (p.counted r >>= fun x => (f x).counted r) := by
+  funext n
+  induction p generalizing n with
+  | done => rfl
+  | ask role bs next ih => exact ih _ _
+@[local shrincs_audit] private theorem counted_map (p : Query α) (f : α → β) (r : Phase) :
+    (f <$> p).counted r = f <$> p.counted r := counted_bind ..
+@[local shrincs_audit] private theorem counted_pure (v : α) (r : Phase) :
+    (pure v : Query α).counted r = pure v := rfl
+@[local shrincs_audit] private theorem counted_query (r bs) : (query r bs).counted r = Cost.metered 0 bs := by
+  funext n; simp [query,Query.counted,Cost.metered,pure,StateT.pure]
+
+private theorem walk (f : Nat → Node → Query Node) (r j v n) :
+    (WotsC.walk f j v n).counted r = WotsC.walk (fun j x => (f j x).counted r) j v n := by
+  induction n generalizing j v with
+  | zero => rfl
+  | succ n ih => simp only [WotsC.walk,shrincs_audit,ih]
+private theorem tips (f : Nat → Nat → Node → Query Node) (r c ds vs) :
+    (WotsC.endpoints f c ds vs).counted r = WotsC.endpoints (fun i j x => (f i j x).counted r) c ds vs := by
+  induction ds generalizing c vs with
+  | nil => simp only [WotsC.endpoints,counted_pure]
+  | cons d ds ih => cases vs <;> simp only [WotsC.endpoints,shrincs_audit,walk,ih]
+private theorem climb (f : Nat → Nat → Node → Node → Query Node) (r h i v vs) :
+    (Oracle.climb f h i v vs).counted r = Cost.climb (fun h i x y => (f h i x y).counted r) h i v vs := by
+  induction vs generalizing h i v with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [Oracle.climb,Cost.climb]
+    split <;> simp only [shrincs_audit,ih]
+
+private theorem chain (r seed p c j x) :
+    (chainHash (query r) seed p c j x).counted r = chainHash (Cost.seeded .cold) seed p c j x := by
+  change (truncate16 <$> query r _).counted r = _
+  rw [counted_map,counted_query]; rfl
+private theorem pkHash (r seed p vs) :
+    (wotsPkHash (query r) seed p vs).counted r = wotsPkHash (Cost.seeded .cold) seed p vs := by
+  change (truncate16 <$> query r _).counted r = _
+  rw [counted_map,counted_query]; rfl
+private theorem parent (r seed p x y) :
+    (parentHash (query r) seed p x y).counted r = parentHash (Cost.seeded .cold) seed p x y := by
+  change (truncate16 <$> query r _).counted r = _
+  rw [counted_map,counted_query]; rfl
+
+private theorem sfRoot (r seed p leaf vs) :
+    (rootFromPath (query r) seed p leaf vs).counted r = rootFromPath (Cost.seeded .cold) seed p leaf vs := by
+  induction vs generalizing p leaf with
+  | nil => simp only [rootFromPath,counted_pure]
+  | cons v vs ih =>
+    simp only [rootFromPath]
+    split <;> simp only [shrincs_audit,parent,ih]
+
+private theorem sfRecover (r seed p msg c vs) :
+    (WotsC.recover (query r) seed p msg c vs).counted r = WotsC.recover (Cost.seeded .cold) seed p msg c vs := by
+  have step : (fun (i j : Nat) x => (chainHash (query r) seed p i.toUInt32 j.toUInt32 x).counted r) =
+      (fun (i j : Nat) => chainHash (Cost.seeded .cold) seed p i.toUInt32 j.toUInt32) :=
+    funext fun _ => funext fun _ => funext fun _ => chain ..
+  simp only [WotsC.recover,grindHash,shrincs_audit,Cost.seeded,Cost.SeedMode.extra,Nat.sub_self]
+  congr 1
+  funext d; split <;> try rfl
+  split <;> try rfl
+  simp only [shrincs_audit,tips,step]
+  congr 1; funext v; split <;> simp only [shrincs_audit,pkHash] <;> rfl
+
+private theorem stateful (r msg sig ctx key) : (verifyStatefulWith (query r) msg sig ctx key).counted r =
+    Cost.statefulWire .cold msg sig ctx key := by
+  by_cases h : ctx.length > 255
+  · simp [verifyStatefulWith,Cost.statefulWire,h,counted_pure]
+  cases hp : StatefulPublicKey.parse key with
+  | none => simp [verifyStatefulWith,Cost.statefulWire,h,hp,counted_pure]
+  | some pk =>
+    cases hs : parseStateful sig with
+    | none => simp [verifyStatefulWith,Cost.statefulWire,h,hp,hs,counted_pure]
+    | some sigVal =>
+      cases fr : boundMessage ctx pk.slRoot msg with
+      | error e => simp [verifyStatefulWith,Cost.statefulWire,h,hp,hs,fr,counted_pure]
+      | ok framed =>
+        simp only [verifyStatefulWith,Cost.statefulWire,h,ite_false,hp,hs,fr,Cost.stateful,messageHash,shrincs_audit,sfRecover]
+        congr 1; funext d
+        congr 1; funext o
+        cases o <;> simp only [shrincs_audit,sfRoot]
+
+private theorem xmss (r seed s msg vs) : (Oracle.xmss (query r) seed s msg vs).counted r =
+    Cost.xmss .cold seed s msg vs := by
+  simp only [Oracle.xmss,Cost.xmss,shrincs_audit,tips,climb,slStep,slParent,tweak]
+  rfl
+
+private theorem forest (r seed s is vs) : (Oracle.forest (query r) seed s is vs).counted r =
+    Cost.forest .cold seed s is vs := by
+  induction is generalizing vs with
+  | nil => rfl
+  | cons i is ih =>
+    cases vs <;> simp only [Oracle.forest,Cost.forest,shrincs_audit,forsParent,forsHash,tweak,climb,ih] <;> rfl
+
+private theorem layers (r seed msg vs ss) : (Oracle.layers (query r) seed msg vs ss).counted r =
+    Cost.layers .cold seed msg vs ss := by
+  induction ss generalizing msg vs <;> simp only [Oracle.layers,Cost.layers,shrincs_audit,xmss, *]
+
+theorem verifier_cost (role msg sig ctx key) :
+    ((Oracle.verify (query role) msg sig ctx key).audit sha256).1 =
+        (Cost.verify .cold msg sig ctx key).1 ∧
+    charge role ((Oracle.verify (query role) msg sig ctx key).audit sha256).2 =
+        (Cost.verify .cold msg sig ctx key).2 := by
+  have eq : (Oracle.verify (query role) msg sig ctx key).counted role 0 = Cost.verify .cold msg sig ctx key := by
+    cases sig with
+    | nil => exact congrFun (stateful role msg [] ctx key) 0
+    | cons tag body =>
+      by_cases tagEq : tag = 255
+      · subst tag
+        cases hp : StatefulPublicKey.parse key with
+        | none => simp only [Oracle.verify,Cost.verify,Cost.statelessWire,hp,shrincs_audit]
+        | some pk =>
+          cases fr : boundMessage ctx pk.sfRoot msg <;> cases hs : parseStatelessBody body <;>
+            simp only [Oracle.verify,Cost.verify,Cost.statelessWire,Cost.stateless,hp,fr,hs,
+              selection,recoverForest,tweak,shrincs_audit,forest,layers,bind_assoc,map_eq_pure_bind,pure_bind]
+          rfl
+      · unfold Oracle.verify Cost.verify
+        split
+        · rename_i h; exact False.elim (tagEq (List.cons.inj h).1)
+        · split
+          · rename_i h; exact False.elim (tagEq (List.cons.inj h).1)
+          · exact congrFun (stateful role msg _ ctx key) 0
+  rw [audit_cost,Nat.zero_add] at eq
+  exact Prod.mk.inj eq
+
+end Shrincs.Security.Shared

@@ -40,7 +40,7 @@ theorem verification_chain_steps {word : Node} {ds : List Nat} (h : wotsDigits w
   have hc := complement_sum ds hb
   omega
 
-private theorem ordered_sums {xs ys : List Nat} (hl : xs.length = ys.length)
+theorem ordered_sums {xs ys : List Nat} (hl : xs.length = ys.length)
     (hle : ∀ pair ∈ xs.zip ys, pair.1 ≤ pair.2) :
     xs.sum ≤ ys.sum ∧ (xs.sum = ys.sum → xs = ys) := by
   induction xs generalizing ys with

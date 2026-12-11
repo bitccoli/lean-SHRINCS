@@ -24,6 +24,9 @@ private theorem decoded {word : Node} {ds} (h : wotsDigits word = some ds) : nib
   split at h <;> cases h
   rfl
 
+theorem decoded_word_unique {u v ds} (a : wotsDigits u = some ds) (b : wotsDigits v = some ds) : u = v :=
+  Subtype.ext (nibbles_inj ((decoded a).trans (decoded b).symm))
+
 theorem grind_binding (seed p) (m m' : Digest) (c c' : UInt16) (ds)
     (a : digitsAt seed p m c = some ds) (b : digitsAt seed p m' c' = some ds)
     (distinct : (m,c) ≠ (m',c')) :
@@ -51,19 +54,28 @@ def ChainCollision (seed : Node) (p : Position) :=
 def Preimage (seed : Node) (p : Position) (start : Nat) (ds : List Nat) (vs : List Node) :=
   ∃ i j v x, ds[i]? = some (j+1) ∧ vs[i]? = some v ∧ chain seed p (start+i) j x = v
 
-private theorem merge_chain (seed p c j n x y) (diff : x ≠ y)
-    (eq : walk (chain seed p c) j x n = walk (chain seed p c) j y n) : ChainCollision seed p := by
+abbrev Step := Nat → Nat → Node → Id Node
+def StepCollision (step : Step) := ∃ c j x y, x ≠ y ∧ step c j x = step c j y
+def StepPreimage (step : Step) (start : Nat) (ds : List Nat) (vs : List Node) :=
+  ∃ i j v x, ds[i]? = some (j+1) ∧ vs[i]? = some v ∧ step (start+i) j x = v
+
+private theorem sf_collision {seed p} (h : StepCollision (chain seed p)) : ChainCollision seed p := by
+  obtain ⟨c,j,x,y,ne,eq⟩ := h
+  exact ⟨c,j,x,y,fun hb => ne (Subtype.ext (List.append_cancel_left hb)),eq⟩
+
+private theorem merge_chain (step : Step) (c j n x y) (diff : x ≠ y)
+    (eq : walk (step c) j x n = walk (step c) j y n) : StepCollision step := by
   induction n generalizing j x y with
   | zero => exact False.elim (diff eq)
   | succ n ih =>
-    by_cases join : chain seed p c j x = chain seed p c j y
-    · exact ⟨c,j,x,y, fun h => diff (Subtype.ext (List.append_cancel_left h)), join⟩
+    by_cases join : step c j x = step c j y
+    · exact ⟨c,j,x,y, diff, join⟩
     · exact ih _ _ _ join eq
 
-private theorem earlier (seed p c a b v w) (less : b < a) (bound : a ≤ 15)
-    (eq : walk (chain seed p c) a v (remaining a) = walk (chain seed p c) b w (remaining b)) :
-    ChainCollision seed p ∨ ∃ j x, a = j+1 ∧ chain seed p c j x = v := by
-  let f := chain seed p c
+private theorem earlier (step : Step) (c a b v w) (less : b < a) (bound : a ≤ 15)
+    (eq : walk (step c) a v (remaining a) = walk (step c) b w (remaining b)) :
+    StepCollision step ∨ ∃ j x, a = j+1 ∧ step c j x = v := by
+  let f := step c
   let k := a-b-1
   let x := Id.run (walk f b w k)
   let j := b+k
@@ -75,13 +87,13 @@ private theorem earlier (seed p c a b v w) (less : b < a) (bound : a ≤ 15)
   rw [← aj] at eq
   by_cases join : f j x = v
   · exact Or.inr ⟨j,x,aj,join⟩
-  · exact Or.inl (merge_chain _ _ _ _ _ _ _ (Ne.symm join) eq)
+  · exact Or.inl (merge_chain _ _ _ _ _ _ (Ne.symm join) eq)
 
-private theorem descending (seed p start ds es vs ws) (lv : vs.length = ds.length)
+theorem descending (step : Step) (start ds es vs ws) (lv : vs.length = ds.length)
     (lw : ws.length = es.length) (bounded : ∀ a ∈ ds, a ≤ 15)
     (lower : ∃ ab ∈ ds.zip es, ab.2 < ab.1)
-    (same : endpoints (chain seed p) start ds vs = endpoints (chain seed p) start es ws) :
-    ChainCollision seed p ∨ Preimage seed p start ds vs := by
+    (same : endpoints (step) start ds vs = endpoints (step) start es ws) :
+    StepCollision step ∨ StepPreimage step start ds vs := by
   induction ds generalizing start es vs ws with
   | nil => simp at lower
   | cons a ds ih =>
@@ -94,11 +106,11 @@ private theorem descending (seed p start ds es vs ws) (lv : vs.length = ds.lengt
         cases ws with
         | nil => simp at lw
         | cons w ws =>
-          change _ :: endpoints (m := Id) (chain seed p) (start+1) ds vs =
-                 _ :: endpoints (m := Id) (chain seed p) (start+1) es ws at same
+          change _ :: endpoints (m := Id) (step) (start+1) ds vs =
+                 _ :: endpoints (m := Id) (step) (start+1) es ws at same
           obtain ⟨head,tailEq⟩ := List.cons.inj same
           by_cases lt : b < a
-          · rcases earlier _ _ _ _ _ _ _ lt (bounded a (by simp)) head with col | ⟨j,x,ha,pre⟩
+          · rcases earlier _ _ _ _ _ _ lt (bounded a (by simp)) head with col | ⟨j,x,ha,pre⟩
             · exact Or.inl col
             · exact Or.inr ⟨0,j,v,x,by simp [ha],rfl, by simpa using pre⟩
           · obtain ⟨ab,mem,ord⟩ := lower
@@ -108,6 +120,27 @@ private theorem descending (seed p start ds es vs ws) (lv : vs.length = ds.lengt
                 (fun t ht => bounded t (by simp [ht])) ⟨ab,memTail,ord⟩ tailEq with col | ⟨i,j,t,x,d,vh,pre⟩
             · exact Or.inl col
             · exact Or.inr ⟨i+1,j,t,x,d,vh, by simpa [Nat.add_assoc, Nat.add_comm 1] using pre⟩
+
+theorem equal_digits_fork (step : Step) (start ds vs ws)
+    (lv : vs.length = ds.length) (lw : ws.length = ds.length) (diff : vs ≠ ws)
+    (eq : WotsC.endpoints (step) start ds vs = WotsC.endpoints (step) start ds ws) :
+    StepCollision step := by
+  induction ds generalizing start vs ws with
+  | nil => simp_all
+  | cons d ds ih =>
+    cases vs with
+    | nil => simp at lv
+    | cons v vs =>
+      cases ws with
+      | nil => simp at lw
+      | cons w ws =>
+        change _ :: WotsC.endpoints (m := Id) (step) (start+1) ds vs =
+               _ :: WotsC.endpoints (m := Id) (step) (start+1) ds ws at eq
+        by_cases hv : v = w
+        · subst w
+          exact ih _ _ _ (by simpa using lv) (by simpa using lw)
+            (fun he => diff (congrArg (List.cons v) he)) (List.cons.inj eq).2
+        · exact merge_chain _ _ _ _ _ _ hv (List.cons.inj eq).1
 
 theorem tips_inj {xs ys : List Node} (eq : xs.flatMap Subtype.val = ys.flatMap Subtype.val) :
     xs = ys := by
@@ -168,34 +201,13 @@ theorem wots_binding (seed p m m' c c' vs ws leaf)
       apply Classical.byContradiction
       intro no
       exact digitEq (encoding_antichain hd he (fun ab mem => Nat.le_of_not_gt (fun lt => no ⟨ab,mem,lt⟩)))
-    rcases descending _ _ _ _ _ _ _ lv lw (digit_facts hd).2.2 lower tipEq with col | pre
-    · exact Or.inr (Or.inr (Or.inl col))
+    rcases descending (chain seed p) _ _ _ _ _ lv lw (digit_facts hd).2.2 lower tipEq with col | pre
+    · exact Or.inr (Or.inr (Or.inl (sf_collision col)))
     · exact Or.inr (Or.inr (Or.inr ⟨ds,hd,pre⟩))
   · exact Or.inr (Or.inl ⟨left,right,fun h => tipEq (tips_inj (List.append_cancel_left h)),ha.trans hb.symm⟩)
 
 /-- Same digest and counter with different chain values. A merger must occur
     inside a chain or in the final compression of the 32 tips. -/
-private theorem equal_digits_fork (seed p start ds vs ws)
-    (lv : vs.length = ds.length) (lw : ws.length = ds.length) (diff : vs ≠ ws)
-    (eq : WotsC.endpoints (chain seed p) start ds vs = WotsC.endpoints (chain seed p) start ds ws) :
-    ChainCollision seed p := by
-  induction ds generalizing start vs ws with
-  | nil => simp_all
-  | cons d ds ih =>
-    cases vs with
-    | nil => simp at lv
-    | cons v vs =>
-      cases ws with
-      | nil => simp at lw
-      | cons w ws =>
-        change _ :: WotsC.endpoints (m := Id) (chain seed p) (start+1) ds vs =
-               _ :: WotsC.endpoints (m := Id) (chain seed p) (start+1) ds ws at eq
-        by_cases hv : v = w
-        · subst w
-          exact ih _ _ _ (by simpa using lv) (by simpa using lw)
-            (fun he => diff (congrArg (List.cons v) he)) (List.cons.inj eq).2
-        · exact merge_chain _ _ _ _ _ _ _ hv (List.cons.inj eq).1
-
 theorem same_input_binding (seed p m c vs ws leaf) (diff : vs ≠ ws)
     (a : WotsC.recover sha256 seed p m c vs = some leaf)
     (b : WotsC.recover sha256 seed p m c ws = some leaf) :
@@ -205,7 +217,7 @@ theorem same_input_binding (seed p m c vs ws leaf) (diff : vs ≠ ws)
   have h := Option.some.inj (hd.symm.trans he)
   subst es
   by_cases eq : WotsC.endpoints (chain seed p) 0 ds vs = WotsC.endpoints (chain seed p) 0 ds ws
-  · exact Or.inr (equal_digits_fork _ _ _ _ _ _ lv lw diff eq)
+  · exact Or.inr (sf_collision (equal_digits_fork (chain seed p) _ _ _ _ lv lw diff eq))
   · exact Or.inl ⟨_,_,fun h => eq (tips_inj (List.append_cancel_left h)),ha.trans hb.symm⟩
 
 end Shrincs.Binding

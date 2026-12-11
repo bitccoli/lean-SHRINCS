@@ -98,6 +98,14 @@ private theorem run_issued {k b fuel t a final x}
       · apply ih h
         cases slot <;> split <;> simp_all [Bool.toNat] <;> omega
 
+theorem records_budget {l b A e r t x} (runEq : @play coins l b A e r = some (t,x))
+    (charged : within b (keyFromTape l e).publicKey t x = true) :
+    (records (keyFromTape l e).publicKey t).length ≤ b.stateful+b.stateless := by
+  have issued := run_issued runEq (by decide)
+  have limits := (Bool.and_eq_true_iff.mp charged).1
+  simp only [Bool.and_eq_true,decide_eq_true_eq] at limits
+  exact Nat.le_trans (List.length_filterMap_le ..) (by omega)
+
 theorem book_budget {l b A e r t x} (runEq : @play coins l b A e r = some (t,x))
     (charged : within b (keyFromTape l e).publicKey t x = true) :
     (book (keyFromTape l e).publicKey t).length ≤ 256*(b.stateful+b.stateless) := by
