@@ -26,6 +26,7 @@ import Proofs.AddressOracle
 import Proofs.UxSignResampling
 import Proofs.StoppedCoupling
 import Proofs.UxGameStoppedCoupling
+import Proofs.UxReleaseSeparation
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -517,6 +518,9 @@ run_elab
       ``Security.Work.ux_nonroot_address_worlds,
       ``Security.Work.ux_nonroot_replay_answers,
       ``Security.Work.generateKey_inputs_keygen,
+      ``Security.Work.not_keygen_grind,
+      ``Security.Work.publicGrind_not_keygen,
+      ``Security.Work.keygen_divergence_not_publicGrind,
       ``Security.Work.keygen_divergences_isKeygen,
       ``Security.Work.sfSignPrefix_not_keygen,
       ``Security.Work.fxValue_read_addressWorld,

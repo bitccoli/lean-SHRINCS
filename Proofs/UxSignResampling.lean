@@ -307,7 +307,7 @@ private theorem not_keygen_msg_outer (r seed : Node) (inner : Digest) (p : Posit
   rw [List.getElem?_eq_none (by omega)] at h73
   cases h73
 
-private theorem not_keygen_grind (seed : Node) (p : Position) (d : Digest) (c : UInt16) :
+theorem not_keygen_grind (seed : Node) (p : Position) (d : Digest) (c : UInt16) :
     ¬ IsKeygenInput (grindInput seed p d c) := by
   intro ⟨_,_,tag,h73,ne22⟩
   unfold grindInput at h73
