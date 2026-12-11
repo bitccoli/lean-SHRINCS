@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.StrongForsTree
+import Proofs.StrongStatelessPrefix
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -128,7 +128,12 @@ run_elab
       ``active_fors_leaf,``active_fors_parent,
       ``active_fors_tree,``active_fors_path,
       ``active_fors_open_at_height,``active_fors_open,
-      ``active_fors_open_batch] do
+      ``active_fors_open_batch,
+      ``active_fors_open_batch_produces,
+      ``active_fors_climb,``active_fors_forest,
+      ``active_recover_forest,``active_recover_from_batch,
+      ``active_selection,``active_stateless_sign_prefix,
+      ``active_selection_then_recovery] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
