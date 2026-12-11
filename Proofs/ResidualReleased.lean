@@ -37,15 +37,17 @@ theorem no_hit_release_issued {l b} {A : Adversary n}
     letI := world last
     ∃ o a y before entry after, opening pk x = some o ∧
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
-      tr = before ++ entry::after ∧ ordinary entry.phase = true ∧
+      (∃ producer ∈ produces tr y, producer.input = a) ∧
+      tr = before ++ entry::after ∧ truncate16 entry.output = y ∧
+      ordinary entry.phase = true ∧
       entry.input = a ∧
       (a ∉ before.map Entry.input ∨
         ∃ z ∈ t.issued,
           a ∈ inputs evalHash (inspect pk z) ∨ publicGrind pk z a = true) := by
   letI := world last
-  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,split,role,eq,branch⟩ :=
+  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,split,outputMatch,role,eq,branch⟩ :=
     no_hit_release_witness run op no
-  refine ⟨o,a,y,before,entry,after,opened,target,eligible,split,role,eq,?_⟩
+  refine ⟨o,a,y,before,entry,after,opened,target,eligible,producer,split,outputMatch,role,eq,?_⟩
   rcases branch with fresh | ⟨event,member,_,z,signedZ,source⟩
   · exact Or.inl fresh
   · exact Or.inr ⟨z,sampled_game_schedule_signed_issued run member signedZ,source⟩

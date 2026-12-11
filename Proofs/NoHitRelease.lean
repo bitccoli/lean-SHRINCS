@@ -14,16 +14,18 @@ theorem no_hit_release_witness {l b} {A : Adversary n}
     letI := world last
     ∃ o a y before entry after, opening pk x = some o ∧
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
-      tr = before ++ entry::after ∧ ordinary entry.phase = true ∧
+      (∃ producer ∈ produces tr y, producer.input = a) ∧
+      tr = before ++ entry::after ∧ truncate16 entry.output = y ∧
+      ordinary entry.phase = true ∧
       entry.input = a ∧
       (a ∉ before.map Entry.input ∨
         ∃ ev ∈ bitcoinSchedule l b A e r, ev.1 ≤ before.length ∧
           ∃ z, signed ev = some z ∧
             (a ∈ inputs evalHash (inspect pk z) ∨ publicGrind pk z a = true)) := by
   letI := world last
-  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,split,role,eq,origin⟩ :=
+  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,split,outputMatch,role,eq,origin⟩ :=
     no_hit_operand_origin run op no
-  refine ⟨o,a,y,before,entry,after,opened,target,eligible,split,role,eq,?_⟩
+  refine ⟨o,a,y,before,entry,after,opened,target,eligible,producer,split,outputMatch,role,eq,?_⟩
   rcases origin with fresh | seen
   · exact Or.inl fresh
   · exact Or.inr (by simpa only [List.length_reverse] using
