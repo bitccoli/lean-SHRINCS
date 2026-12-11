@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginFullLeaf
+import Proofs.OriginTree
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -177,9 +177,11 @@ run_elab
       ``sf_parent_from_origin_sound,
       ``sf_parent_from_origin_query_sound,
       ``sf_parent_from_origin_query_erases,
+      ``sf_parent_from_origin_query_allDone,
       ``sl_parent_from_origin_sound,
       ``sl_parent_from_origin_query_sound,
       ``sl_parent_from_origin_query_erases,
+      ``sl_parent_from_origin_query_allDone,
       ``sf_secret_node_sound,``sf_secret_node_erases,
       ``sf_secret_node_valid,``sf_walk_node_sound,
       ``sf_walk_node_erases,``sf_walk_node_valid,
@@ -219,7 +221,11 @@ run_elab
       ``sf_leaf_origin_sound,``sf_leaf_origin_erases_to_chains,
       ``sf_leaf_origin_erases,``sf_leaf_origin_allDone,
       ``sl_leaf_origin_sound,``sl_leaf_origin_erases_to_chains,
-      ``sl_leaf_origin_erases,``sl_leaf_origin_allDone] do
+      ``sl_leaf_origin_erases,``sl_leaf_origin_allDone,
+      ``sf_tree_origin_allDone,``sf_tree_origin_sound,
+      ``sf_tree_origin_erases,
+      ``sl_tree_origin_allDone,``sl_tree_origin_sound,
+      ``sl_tree_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

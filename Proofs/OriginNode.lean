@@ -234,6 +234,15 @@ theorem sf_parent_from_origin_query_erases (r : Phase)
       (fun d => .done (truncate16 d))
   rw [bytes]
 
+theorem sf_parent_from_origin_query_allDone (r : Phase)
+    (k : StatefulSecretKey) (past : Trace) (p : Position)
+    (left right : OriginNode) :
+    (sfParentFromOriginQuery r past p left right).AllDoneAt k past
+      (fun node tr => node.Valid k tr) := by
+  intro d
+  exact OriginNode.fromReply_valid k past r
+    ((sfParentFromOriginExpr p left right).eval k past) d
+
 def slParentFromOriginExpr (p : Position) (height index : Nat)
     (left right : OriginNode) : OriginExpr :=
   .append (.append paddedPublicOrigin (.literal
@@ -294,5 +303,14 @@ theorem sl_parent_from_origin_query_erases (r : Phase)
         (left.value.val ++ right.value.val))
       (fun d => .done (truncate16 d))
   rw [bytes]
+
+theorem sl_parent_from_origin_query_allDone (r : Phase)
+    (k : StatefulSecretKey) (past : Trace) (p : Position)
+    (height index : Nat) (left right : OriginNode) :
+    (slParentFromOriginQuery r past p height index left right).AllDoneAt k past
+      (fun node tr => node.Valid k tr) := by
+  intro d
+  exact OriginNode.fromReply_valid k past r
+    ((slParentFromOriginExpr p height index left right).eval k past) d
 
 end Shrincs.Security.ROM.FirstHidden
