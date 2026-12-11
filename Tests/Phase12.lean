@@ -3,6 +3,7 @@ import Lean.Util.CollectAxioms
 import Statements.ProfileResidual
 import Proofs.ResidualReleased
 import Proofs.CanonicalStatelessWord
+import Statements.ZeroSeedProfile
 
 namespace Shrincs.Tests.Phase12
 
@@ -19,6 +20,11 @@ run_elab
       ``Security.ROM.FirstHidden.honest_fors_word_same_site,
       ``Security.ROM.FirstHidden.honest_xmss_word_same_site,
       ``Security.ROM.FirstHidden.signLayers_cons_root,
+      ``Security.ROM.FirstHidden.zero_low_word_count,
+      ``Security.ROM.FirstHidden.zero_public_seed_iff,
+      ``Security.ROM.FirstHidden.zero_public_seed_count,
+      ``Security.ROM.FirstHidden.zero_public_seed_joint,
+      ``Security.ROM.FirstHidden.released_residual_of_zero_seed,
       ``Security.ROM.FirstHidden.residual_of_split,
       ``Security.ROM.FirstHidden.profile_stopped_bound_split,
       ``Security.ROM.FirstHidden.bitcoin_stopped_profile_split] do
