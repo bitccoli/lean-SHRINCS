@@ -389,7 +389,10 @@ run_elab
       ``indexed_fors_blocks_nodup,
       ``fors_digits_small,
       ``selectDigest_fors_indices_nodup,
-      ``selectDigest_fors_index_bucket] do
+      ``selectDigest_fors_index_bucket,
+      ``selectDigest_fors_index_small,
+      ``selected_fors_prf_addresses_nodup,
+      ``selected_fors_prf_inputs_nodup] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
