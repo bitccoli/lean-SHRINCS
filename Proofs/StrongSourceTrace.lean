@@ -14,6 +14,22 @@ def ActiveSupportedInput (k : StatefulSecretKey) (past : Trace)
       expr.eval k past = input ∧
       expr.HasActiveSource k past
 
+/-- A matching byte alone does not identify the call-site constructor. An
+    unrelated input containing one seed byte can be certified after the fact. -/
+theorem active_input_spliced_seed (k : StatefulSecretKey)
+    (past : Trace) (headBytes tailBytes : Bytes) :
+    ActiveSupportedInput k past
+      (headBytes ++ k.skSeed.val.take 1 ++ tailBytes) := by
+  right
+  let expr : OriginExpr :=
+    .append (.literal headBytes)
+      (.append (.take 1 .skSeed) (.literal tailBytes))
+  refine ⟨expr,?_,?_,?_⟩
+  · simp [expr,OriginExpr.WellFormed]
+  · simp [expr,OriginExpr.eval,List.append_assoc]
+  · change expr.sourceFootprint k past ≠ []
+    simp [expr,OriginExpr.sourceFootprint,k.skSeed.property]
+
 def ActiveTraceSourced (k : StatefulSecretKey) : Trace → Trace → Prop
   | _, [] => True
   | past, e::tail => ActiveSupportedInput k past e.input ∧

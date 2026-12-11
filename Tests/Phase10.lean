@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.StrongGameSource
+import Proofs.OriginQuery
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -116,6 +116,7 @@ run_elab
       ``active_sf_tree_produces,``active_sl_tree_produces,
       ``OriginExpr.sourceFootprint_same_material,
       ``active_trace_same_material,``active_keygenAtHeight,
+      ``active_input_spliced_seed,
       ``sampled_active_pinned_keygen,
       ``sampled_game_active_keygen_prefix,
       ``OriginExpr.active_reply,
@@ -144,7 +145,15 @@ run_elab
       ``sampled_active_sign_dispatch,
       ``all_game_sign_segments_active,
       ``sampled_all_game_sign_segments_active,
-      ``sampled_game_active_sign_segments] do
+      ``sampled_game_active_sign_segments,
+      ``OriginQuery.sound_active,
+      ``sf_secret_origin_sound,``sf_secret_origin_erases,
+      ``sl_secret_origin_sound,``sl_secret_origin_erases,
+      ``hmac_origin_sound,``hmac_origin_erases,
+      ``sf_step_origin_sound,``sf_step_origin_erases,
+      ``sl_step_origin_sound,``sl_step_origin_erases,
+      ``sf_parent_origin_sound,``sf_parent_origin_erases,
+      ``sl_parent_origin_sound,``sl_parent_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
