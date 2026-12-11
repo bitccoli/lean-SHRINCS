@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginStatelessPrefix
+import Proofs.OriginForsTree
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -269,7 +269,24 @@ run_elab
       ``sl_selection_origin_erases,
       ``sl_sign_selection_origin_sound,
       ``sl_sign_selection_origin_erases,
-      ``pinned_stateless_selection_selected] do
+      ``pinned_stateless_selection_selected,
+      ``fors_secret_node_sound,
+      ``fors_secret_node_erases,
+      ``fors_secret_node_allDone,
+      ``fors_hash_from_origin_sound,
+      ``fors_hash_from_origin_query_sound,
+      ``fors_hash_from_origin_query_erases,
+      ``fors_hash_from_origin_query_allDone,
+      ``fors_parent_from_origin_sound,
+      ``fors_parent_from_origin_query_sound,
+      ``fors_parent_from_origin_query_erases,
+      ``fors_parent_from_origin_query_allDone,
+      ``fors_leaf_origin_sound,
+      ``fors_leaf_origin_allDone,
+      ``fors_leaf_origin_erases,
+      ``fors_tree_origin_allDone,
+      ``fors_tree_origin_sound,
+      ``fors_tree_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
