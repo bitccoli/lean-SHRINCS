@@ -21,6 +21,7 @@ import Proofs.UxGameResampling
 import Proofs.FullNodeSources
 import Proofs.FullNodeInjection
 import Proofs.TableAwayCoupling
+import Proofs.CachedReplay
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -496,6 +497,10 @@ run_elab
       ``Security.Work.ux_nonroot_draws_unchanged_outputs,
       ``TableAway.ofDivergences,
       ``TableAway.answer,``sample_away,
+      ``Security.Work.sample_cached,
+      ``Security.Work.sample_cached_after,
+      ``Security.Work.keygen_row_cached,
+      ``Security.Work.replay_from_keygen,
       ``ux_game_keygen_cache_relation] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
