@@ -289,7 +289,7 @@ private theorem not_keygen_hmac_outer (prf : Node) (inner : Digest) :
       List.getElem?_append_right (by simp [prf.property])] at h16
   simp [prf.property] at h16
 
-private theorem not_keygen_msg_inner (r seed sfRoot : Node) (p : Position) (f : Bytes)
+theorem not_keygen_msg_inner (r seed sfRoot : Node) (p : Position) (f : Bytes)
     (nonzeroHeight : p.height ≠ 0) :
     ¬ IsKeygenInput (r.val ++ seed.val ++ sfRoot.val ++ p.bytes ++ f) := by
   intro ⟨_,h48,_⟩
@@ -299,7 +299,7 @@ private theorem not_keygen_msg_inner (r seed sfRoot : Node) (p : Position) (f : 
   simp [Position.bytes] at h48
   exact nonzeroHeight h48
 
-private theorem not_keygen_msg_outer (r seed : Node) (inner : Digest) (p : Position) :
+theorem not_keygen_msg_outer (r seed : Node) (inner : Digest) (p : Position) :
     ¬ IsKeygenInput (r.val ++ seed.val ++ inner.val ++ p.bytes) := by
   intro ⟨_,_,tag,h73,_⟩
   have hlen : (r.val ++ seed.val ++ inner.val ++ p.bytes).length = 73 := by

@@ -30,6 +30,7 @@ import Proofs.UxReleaseSeparation
 import Proofs.UnreleasedPredecessor
 import Proofs.OriginStatelessForsPrefix
 import Statements.UxFirstHidden
+import Proofs.StatefulInspectInputs
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -521,6 +522,11 @@ run_elab
       ``Security.Work.ux_nonroot_replay_answers,
       ``Security.Work.generateKey_inputs_keygen,
       ``Security.Work.not_keygen_grind,
+      ``Security.Work.not_keygen_msg_inner,
+      ``Security.Work.not_keygen_msg_outer,
+      ``Security.Work.stateful_inspect_inputs,
+      ``Security.Work.keygen_stateful_inspect_in_tree,
+      ``Security.Work.keygen_divergence_stateful_inspect_in_tree,
       ``Security.Work.publicGrind_not_keygen,
       ``Security.Work.keygen_divergence_not_publicGrind,
       ``Security.Work.keygen_divergence_before_digit_not_public_chain,
