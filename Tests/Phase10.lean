@@ -22,6 +22,7 @@ import Proofs.FullNodeSources
 import Proofs.FullNodeInjection
 import Proofs.TableAwayCoupling
 import Proofs.CachedReplay
+import Proofs.AddressOracle
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -502,6 +503,16 @@ run_elab
       ``Security.Work.keygen_row_cached,
       ``Security.Work.replay_from_keygen,
       ``Security.Work.replay_value_at_keygen_address,
+      ``Security.Work.addressCache_row,
+      ``Security.Work.addressWorld_row,
+      ``Security.Work.keygen_world_eq_addressWorld,
+      ``Security.Work.replay_read_by_address,
+      ``Security.Work.rowsAlignedAway_of_indexed,
+      ``Security.Work.addressCache_lookup_aligned_away,
+      ``Security.Work.addressWorld_aligned_away,
+      ``Security.Work.rowsAlignedAway_of_one_draw,
+      ``Security.Work.ux_nonroot_address_worlds,
+      ``Security.Work.ux_nonroot_replay_answers,
       ``ux_game_keygen_cache_relation] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
