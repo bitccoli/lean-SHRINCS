@@ -5,6 +5,8 @@ import Proofs.StoppedCoupling
 import Proofs.UxGameStoppedCoupling
 import Proofs.FiberSplit
 import Statements.ProfileStopped
+import Tests.Phase11Release
+import Tests.Phase11Causal
 
 namespace Shrincs.Tests.Phase11
 open Security Shared ROM FirstHidden
