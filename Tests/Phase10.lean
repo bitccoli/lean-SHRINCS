@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.StrongStatelessPrefix
+import Proofs.StrongGameSource
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -133,7 +133,18 @@ run_elab
       ``active_fors_climb,``active_fors_forest,
       ``active_recover_forest,``active_recover_from_batch,
       ``active_selection,``active_stateless_sign_prefix,
-      ``active_selection_then_recovery] do
+      ``active_selection_then_recovery,
+      ``active_sl_chain_length,``active_sl_chains,
+      ``active_sl_path,``active_sl_climb,
+      ``active_sl_endpoints,``active_sl_wots_pk_from_nodes,
+      ``active_xmss,``active_xmss_layer_block,
+      ``active_sign_layers_at_height,``active_pinned_sign_layers,
+      ``active_stateless_tail,``active_sl_sign,
+      ``sampled_active_sl_sign,``active_sign_dispatch,
+      ``sampled_active_sign_dispatch,
+      ``all_game_sign_segments_active,
+      ``sampled_all_game_sign_segments_active,
+      ``sampled_game_active_sign_segments] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
