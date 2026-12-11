@@ -82,6 +82,15 @@ theorem OriginExpr.active_take16_reply (k : StatefulSecretKey)
   rw [digestLen]
   decide
 
+theorem OriginExpr.active_reply (k : StatefulSecretKey)
+    (tr : Trace) (i : Nat) (hi : i < tr.length) :
+    (OriginExpr.reply i).HasActiveSource k tr := by
+  have digestLen : (((tr[i]?).map (fun e => e.output.val.length)).getD 0) = 32 := by
+    simp [List.getElem?_eq_getElem hi,tr[i].output.property]
+  change List.range (((tr[i]?).map (fun e => e.output.val.length)).getD 0) ≠ []
+  rw [digestLen]
+  decide
+
 theorem hmac_inner_active (k : StatefulSecretKey)
     (tr : Trace) (payload : Bytes) :
     (hmacInnerOrigin payload).HasActiveSource k tr := by

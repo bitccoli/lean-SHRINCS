@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.StrongKeygen
+import Proofs.StrongStatefulSigner
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -117,7 +117,13 @@ run_elab
       ``OriginExpr.sourceFootprint_same_material,
       ``active_trace_same_material,``active_keygenAtHeight,
       ``sampled_active_pinned_keygen,
-      ``sampled_game_active_keygen_prefix] do
+      ``sampled_game_active_keygen_prefix,
+      ``OriginExpr.active_reply,
+      ``active_hmac_pad,``active_message_hash,
+      ``active_grind_hash,``active_stateful_grind,
+      ``active_fx_opening,``active_sf_chain_length,
+      ``active_sf_chains,``active_sf_sign_tail,
+      ``active_sf_sign,``sampled_active_sf_sign] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
