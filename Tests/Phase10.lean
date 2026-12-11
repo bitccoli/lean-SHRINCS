@@ -18,6 +18,7 @@ import Proofs.KeygenDisclosure
 import Proofs.KeygenScheduleLink
 import Proofs.UxMultiDrawPrivacy
 import Proofs.UxGameResampling
+import Proofs.FullNodeSources
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -454,7 +455,28 @@ run_elab
       ``Security.Work.generated_secret_fields,
       ``Security.Work.ux_nonroot_draws_public,
       ``Security.Work.ux_nonroot_draws_key,
-      ``ux_game_keygen_resample] do
+      ``ux_game_keygen_resample,
+      ``OriginExpr.fullBytes_append_left,
+      ``OriginExpr.fullBytes_append_right,
+      ``OriginExpr.fullBytes_xor,
+      ``OriginExpr.take16_reply_all_bytes,
+      ``OriginExpr.take16_reply_full,
+      ``OriginExpr.skSeed_full,``OriginExpr.skPrf_full,
+      ``sf_chain_all_reply_bytes,
+      ``sf_parent_full_left,``sf_parent_full_right,
+      ``sl_chain_full_reply,
+      ``sl_parent_full_left,``sl_parent_full_right,
+      ``hmac_inner_full_prf,``hmac_outer_full_prf,
+      ``OriginNode.fromReply_full,
+      ``sf_step_from_origin_full,
+      ``sl_step_from_origin_full,
+      ``sf_parent_from_origin_full_left,
+      ``sf_parent_from_origin_full_right,
+      ``sl_parent_from_origin_full_left,
+      ``sl_parent_from_origin_full_right,
+      ``fors_hash_from_origin_full,
+      ``fors_parent_from_origin_full_left,
+      ``fors_parent_from_origin_full_right] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
