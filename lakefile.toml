@@ -9,7 +9,7 @@ globs = ["Shrincs", "Scheme.+", "Model.+", "Proofs.+", "Statements.+", "ThirdPar
 
 [[lean_lib]]
 name = "Checks"
-roots = ["Tests.Phase1", "Tests.Phase2", "Tests.Phase3", "Tests.Phase4", "Tests.Phase5", "Tests.Phase6", "Tests.Phase7", "Tests.Phase8", "Tests.Phase9", "Tests.Phase10"]
+roots = ["Tests.Phase1", "Tests.Phase2", "Tests.Phase3", "Tests.Phase4", "Tests.Phase5", "Tests.Phase6", "Tests.Phase7", "Tests.Phase8", "Tests.Phase9", "Tests.Phase10", "Tests.Phase11"]
 globs = ["Tests.+"]
 leanOptions = { warningAsError = true }
 

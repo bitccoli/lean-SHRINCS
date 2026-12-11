@@ -1,0 +1,45 @@
+import Lean.Elab.Command
+import Lean.Util.CollectAxioms
+import Proofs.UxSignResampling
+import Proofs.StoppedCoupling
+import Proofs.UxGameStoppedCoupling
+import Proofs.FiberSplit
+import Statements.ProfileStopped
+
+namespace Shrincs.Tests.Phase11
+open Security Shared ROM FirstHidden
+
+run_elab
+  let allowed := [`propext,`Quot.sound,`Classical.choice]
+  for name in [
+      ``Work.generateKey_inputs_keygen,
+      ``Work.keygen_divergences_isKeygen,
+      ``Work.sfSignPrefix_not_keygen,
+      ``Work.fxValue_read_addressWorld,
+      ``Work.fxOpening_read_addressWorld_eq,
+      ``Work.chain_read_addressWorld,
+      ``Work.chains_read_addressWorld_eq,
+      ``Work.ux_sfSign_resampling,
+      ``stopped_hit_mem_publicQueries,
+      ``stoppedPublicQueries_length_le,
+      ``canonical_fiber_bound,
+      ``stopped_ordinary_prefix_comparable,
+      ``stoppedPublicQueries_priv_bind,
+      ``stoppedPublicQueries_priv_none,
+      ``privOnly_sign,
+      ``privOnly_generateKey,
+      ``ordOnly_verify,
+      ``ordOnly_finish,
+      ``interact_finish_prefix_comparable,
+      ``ux_stateful_game_stopped_coupling,
+      ``draws_countP_split,
+      ``draws_countP_of_fiber_bound,
+      ``countP_any_indexed,
+      ``draws_canonical_slot_bound,
+      ``profile_stopped_bound_direct,
+      ``bitcoin_stopped_profile_direct] do
+    for axiomName in ← Lean.collectAxioms name do
+      unless allowed.contains axiomName do
+        throwError "{name} depends on unexpected axiom {axiomName}"
+
+end Shrincs.Tests.Phase11

@@ -29,6 +29,8 @@ import Proofs.UxGameStoppedCoupling
 import Proofs.UxReleaseSeparation
 import Proofs.UnreleasedPredecessor
 import Proofs.OriginStatelessForsPrefix
+import Proofs.StatelessAliasClassification
+import Proofs.CausalDisclosure
 import Statements.UxFirstHidden
 import Proofs.StatefulInspectInputs
 
@@ -547,7 +549,27 @@ run_elab
       ``ux_stateful_game_stopped_coupling,
       ``ux_game_keygen_cache_relation,
       ``ux_keygen_fiber_budget,
-      ``ux_keygen_fiber_target] do
+      ``ux_keygen_fiber_target,
+      ``Security.Work.generateKey_inputs_strict,
+      ``Security.Work.sl_hmac_inner_not_keygen,
+      ``Security.Work.sl_hmac_outer_not_keygen,
+      ``Security.Work.sl_selection_outer_not_keygen,
+      ``Security.Work.sl_selection_inner_not_keygen_of_nonzero,
+      ``Security.Work.sl_fors_role_not_keygen,
+      ``Security.Work.sl_lower_xmss_not_keygen,
+      ``Security.Work.fors_xmss_inputs_disjoint,
+      ``Security.Work.xmss_distinct_layers_disjoint,
+      ``Security.Work.sl_top_xmss_path_reuses_keygen,
+      ``visible_at_first_public_use,
+      ``visible_at_first_public_use_iff,
+      ``ByteEdge.knownByInputAt_consumer,
+      ``ByteEdge.knownByPublicationAt_consumer,
+      ``ByteEdge.explicitlyKnownAt_consumer,
+      ``ByteEdge.knownByInputAt_mono,
+      ``ByteEdge.knownByPublicationAt_mono,
+      ``ByteEdge.explicitlyKnownAt_mono,
+      ``ByteEdge.explicitlyKnownAt_iff,
+      ``sampled_game_causal_edge_at_use] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
