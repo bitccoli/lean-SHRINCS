@@ -534,12 +534,12 @@ theorem top_tree_unique (H : Bytes → Digest) (phase : Phase) (seed sk : Node) 
     rw [same,cy] at cx
     exact ne (Option.some.inj cx).symm
 
-/-- Both trees in the pinned UXMSS depth-eight key generator issue distinct
-    raw SHA inputs. The top XMSS and FXMSS cannot alias, since the compressed
-    address type domains are disjoint. -/
-theorem ux_keygen_unique (H : Bytes → Digest) (sk prf seed : Node) (layout : Layout)
+/-- Both trees in the pinned UXMSS depth-eight key generator use distinct
+    compressed addresses. The top XMSS and FXMSS address type domains are
+    disjoint, so a public address selects at most one private keygen call. -/
+theorem ux_keygen_addresses_unique (H : Bytes → Digest) (sk prf seed : Node) (layout : Layout)
     (shape : layout.shape = .ux) (depth : layout.depth = 8) :
-    ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2.map Entry.input |>.Nodup := by
+    addresses H (Oracle.generateKey (query .keygen) sk prf seed layout) |>.Nodup := by
   let gen := Oracle.generateKey (query .keygen) sk prf seed layout
   let p : Position := ⟨4,0⟩
   let sl := Oracle.tree (slLeaf (query .keygen) seed sk p) (slParent (query .keygen) seed p) 9 0
@@ -547,28 +547,33 @@ theorem ux_keygen_unique (H : Bytes → Digest) (sk prf seed : Node) (layout : L
   have h : addresses H gen = addresses H sl ++ addresses H (fxValue (query .keygen) k Fxmss.root 8) := by
     simp only [gen,Oracle.generateKey,addresses_bind,addresses_pure,List.append_nil,depth]
     rfl
-  have distinct : (addresses H gen).Nodup := by
-    rw [h,List.nodup_append]
-    refine ⟨top_tree_unique ..,ux_tree_unique H _ k shape,?_⟩
-    rw [top_tree_addresses,tree_addresses]
-    intro x hx y hy eq
-    obtain ⟨a,ha,hm⟩ := List.mem_flatMap.mp hx
-    obtain ⟨b,_,hn⟩ := List.mem_flatMap.mp hy
-    obtain ⟨rx,ax,_⟩ := top_site_origin p (top_small a ha).1 (top_small a ha).2 hm
-    obtain ⟨ry,ay⟩ := site_position k hn
-    have same := ay.symm.trans (eq.symm.trans ax)
-    exact address_domains_disjoint _ _ _ _ same
-  change (List.map (inputAddress ∘ Entry.input) (gen.audit H).2).Nodup at distinct
+  rw [h,List.nodup_append]
+  refine ⟨top_tree_unique ..,ux_tree_unique H _ k shape,?_⟩
+  rw [top_tree_addresses,tree_addresses]
+  intro x hx y hy eq
+  obtain ⟨a,ha,hm⟩ := List.mem_flatMap.mp hx
+  obtain ⟨b,_,hn⟩ := List.mem_flatMap.mp hy
+  obtain ⟨rx,ax,_⟩ := top_site_origin p (top_small a ha).1 (top_small a ha).2 hm
+  obtain ⟨ry,ay⟩ := site_position k hn
+  have same := ay.symm.trans (eq.symm.trans ax)
+  exact address_domains_disjoint _ _ _ _ same
+
+/-- Distinct UXMSS keygen addresses imply distinct complete SHA inputs. -/
+theorem ux_keygen_unique (H : Bytes → Digest) (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .ux) (depth : layout.depth = 8) :
+    ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2.map Entry.input |>.Nodup := by
+  have distinct := ux_keygen_addresses_unique H sk prf seed layout shape depth
+  change (List.map (inputAddress ∘ Entry.input)
+    ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2).Nodup at distinct
   rw [← List.map_map] at distinct
   exact (List.pairwise_map.mp distinct).imp (fun ne eq => ne (congrArg inputAddress eq))
 
-/-- The pinned depth-eight BXMSS key generator has no repeated raw hash
-    input, including across the stateless and stateful trees. -/
-theorem bx_keygen_unique (H : Bytes → Digest) (sk prf seed : Node)
+/-- The pinned depth-eight BXMSS key generator has no repeated compressed
+    address, including across the stateless and stateful trees. -/
+theorem bx_keygen_addresses_unique (H : Bytes → Digest) (sk prf seed : Node)
     (layout : Layout) (shape : layout.shape = .bx)
     (depth : layout.depth = 8) :
-    ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2.map
-      Entry.input |>.Nodup := by
+    addresses H (Oracle.generateKey (query .keygen) sk prf seed layout) |>.Nodup := by
   let gen := Oracle.generateKey (query .keygen) sk prf seed layout
   let p : Position := ⟨4,0⟩
   let sl := Oracle.tree (slLeaf (query .keygen) seed sk p)
@@ -579,22 +584,83 @@ theorem bx_keygen_unique (H : Bytes → Digest) (sk prf seed : Node)
     simp only [gen,Oracle.generateKey,addresses_bind,addresses_pure,
       List.append_nil,depth]
     rfl
-  have distinct : (addresses H gen).Nodup := by
-    rw [h,List.nodup_append]
-    refine ⟨top_tree_unique ..,bx_tree_unique H _ k shape,?_⟩
-    rw [top_tree_addresses,tree_addresses]
-    intro x hx y hy eq
-    obtain ⟨a,ha,hm⟩ := List.mem_flatMap.mp hx
-    obtain ⟨b,_,hn⟩ := List.mem_flatMap.mp hy
-    obtain ⟨rx,ax,_⟩ := top_site_origin p
-      (top_small a ha).1 (top_small a ha).2 hm
-    obtain ⟨ry,ay⟩ := site_position k hn
-    have same := ay.symm.trans (eq.symm.trans ax)
-    exact address_domains_disjoint _ _ _ _ same
-  change (List.map (inputAddress ∘ Entry.input) (gen.audit H).2).Nodup at distinct
+  rw [h,List.nodup_append]
+  refine ⟨top_tree_unique ..,bx_tree_unique H _ k shape,?_⟩
+  rw [top_tree_addresses,tree_addresses]
+  intro x hx y hy eq
+  obtain ⟨a,ha,hm⟩ := List.mem_flatMap.mp hx
+  obtain ⟨b,_,hn⟩ := List.mem_flatMap.mp hy
+  obtain ⟨rx,ax,_⟩ := top_site_origin p
+    (top_small a ha).1 (top_small a ha).2 hm
+  obtain ⟨ry,ay⟩ := site_position k hn
+  have same := ay.symm.trans (eq.symm.trans ax)
+  exact address_domains_disjoint _ _ _ _ same
+
+/-- Distinct BXMSS keygen addresses imply distinct complete SHA inputs. -/
+theorem bx_keygen_unique (H : Bytes → Digest) (sk prf seed : Node)
+    (layout : Layout) (shape : layout.shape = .bx)
+    (depth : layout.depth = 8) :
+    ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2.map
+      Entry.input |>.Nodup := by
+  have distinct := bx_keygen_addresses_unique H sk prf seed layout shape depth
+  change (List.map (inputAddress ∘ Entry.input)
+    ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2).Nodup at distinct
   rw [← List.map_map] at distinct
   exact (List.pairwise_map.mp distinct).imp
     (fun ne eq => ne (congrArg inputAddress eq))
+
+/-- A unique address identifies one row of an audited hash trace. -/
+theorem address_selects_unique_row {tr : Trace}
+    (distinct : (tr.map (inputAddress ∘ Entry.input)).Nodup)
+    {first second : Entry} (firstRow : first ∈ tr)
+    (secondRow : second ∈ tr)
+    (same : inputAddress first.input = inputAddress second.input) :
+    first = second := by
+  induction tr with
+  | nil => cases firstRow
+  | cons head tail ih =>
+      obtain ⟨away,tailDistinct⟩ := List.nodup_cons.mp distinct
+      rcases List.mem_cons.mp firstRow with rfl | inFirstTail
+      · rcases List.mem_cons.mp secondRow with rfl | inSecondTail
+        · rfl
+        · change inputAddress first.input ∉ _ at away
+          rw [same] at away
+          exact False.elim (away (List.mem_map_of_mem inSecondTail))
+      · rcases List.mem_cons.mp secondRow with rfl | inSecondTail
+        · change inputAddress second.input ∉ _ at away
+          rw [← same] at away
+          exact False.elim (away (List.mem_map_of_mem inFirstTail))
+        · exact ih tailDistinct inFirstTail inSecondTail
+
+/-- A public address matches at most one UXMSS key-generation row. -/
+theorem ux_keygen_address_selects_row (H : Bytes → Digest)
+    (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .ux) (depth : layout.depth = 8)
+    {first second : Entry}
+    (firstRow : first ∈ ((Oracle.generateKey (query .keygen)
+      sk prf seed layout).audit H).2)
+    (secondRow : second ∈ ((Oracle.generateKey (query .keygen)
+      sk prf seed layout).audit H).2)
+    (same : inputAddress first.input = inputAddress second.input) :
+    first = second := by
+  exact address_selects_unique_row
+    (ux_keygen_addresses_unique H sk prf seed layout shape depth)
+    firstRow secondRow same
+
+/-- A public address matches at most one BXMSS key-generation row. -/
+theorem bx_keygen_address_selects_row (H : Bytes → Digest)
+    (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .bx) (depth : layout.depth = 8)
+    {first second : Entry}
+    (firstRow : first ∈ ((Oracle.generateKey (query .keygen)
+      sk prf seed layout).audit H).2)
+    (secondRow : second ∈ ((Oracle.generateKey (query .keygen)
+      sk prf seed layout).audit H).2)
+    (same : inputAddress first.input = inputAddress second.input) :
+    first = second := by
+  exact address_selects_unique_row
+    (bx_keygen_addresses_unique H sk prf seed layout shape depth)
+    firstRow secondRow same
 
 
 private theorem sum_lengths (xs : List α) (k : Nat) : (xs.map (fun _ => k)).sum = xs.length*k := by

@@ -442,6 +442,12 @@ run_elab
       ``Shared.sampled_generate_key_private,
       ``sampled_keygen_edges_not_explicitly_known,
       ``sampled_game_keygen_clock,
+      ``Work.ux_keygen_addresses_unique,
+      ``Work.bx_keygen_addresses_unique,
+      ``Work.address_selects_unique_row,
+      ``Work.ux_keygen_address_selects_row,
+      ``Work.bx_keygen_address_selects_row,
+      ``sampled_game_keygen_address_selector,
       ``sampled_game_keygen_edges_not_explicitly_known,
       ``Security.Work.patchDraws_length,
       ``Security.Work.ux_nonroot_draws_public] do

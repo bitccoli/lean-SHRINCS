@@ -1,4 +1,5 @@
 import Proofs.KeygenDisclosure
+import Proofs.KeygenAddresses
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
@@ -76,6 +77,44 @@ theorem sampled_game_keygen_clock
   change @bitcoinKeygenClock (world last) l e ≤ event.1 at after
   rw [clock] at after
   exact after
+
+/-- On the actual sampled Bitcoin game, a compressed address selects at most
+    one row of the complete depth-eight key-generation prefix. This selector
+    is stable even when later signing and public queries extend the trace. -/
+theorem sampled_game_keygen_address_selector
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {out : Output} {tr : Trace} {last : Table}
+    (shape : l.shape = .ux ∨ l.shape = .bx) (depth : l.depth = 8)
+    (run : (game l b A e r).sample ⟨[],ds⟩ = some (out,tr,last)) :
+    let node := fun v => (⟨beBytes 16 v,beBytes_length ..⟩ : Node)
+    let gen := Oracle.generateKey (query .keygen)
+      (node (e.val/2^256)) (node (e.val/2^128)) (node e.val) l
+    ∃ key keyTrace afterKey,
+      gen.sample ⟨[],ds⟩ = some (key,keyTrace,afterKey) ∧
+      (∃ suffix, tr = keyTrace ++ suffix) ∧
+      (keyTrace.map (Work.inputAddress ∘ Entry.input)).Nodup ∧
+      ∀ first ∈ keyTrace, ∀ second ∈ keyTrace,
+        Work.inputAddress first.input = Work.inputAddress second.input →
+          first = second := by
+  obtain ⟨key,keyTrace,afterKey,keyRows,genRun,_,_,embedded,_,_⟩ :=
+    sampled_game_keygen_clock run
+  have audited := sampled_audit genRun
+  have distinct : (Work.addresses (world afterKey).digest
+      (Oracle.generateKey (query .keygen)
+        (⟨beBytes 16 (e.val/2^256),beBytes_length ..⟩ : Node)
+        (⟨beBytes 16 (e.val/2^128),beBytes_length ..⟩ : Node)
+        (⟨beBytes 16 e.val,beBytes_length ..⟩ : Node) l)).Nodup := by
+    rcases shape with ux | bx
+    · exact Work.ux_keygen_addresses_unique (world afterKey).digest
+        _ _ _ l ux depth
+    · exact Work.bx_keygen_addresses_unique (world afterKey).digest
+        _ _ _ l bx depth
+  simp only [Work.addresses] at distinct
+  rw [audited] at distinct
+  refine ⟨key,keyTrace,afterKey,genRun,embedded,distinct,?_⟩
+  intro first firstRow second secondRow same
+  exact Work.address_selects_unique_row distinct firstRow secondRow same
 
 /-- The actual sampled Bitcoin game's key-generation byte edges are not
     explicitly released at their use sites, under that same game's ideal
