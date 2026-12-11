@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.OriginKeygen
+import Proofs.OriginSelectedTrace
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -231,7 +231,10 @@ run_elab
       ``OriginQuery.sourceSound_same_material,
       ``keygenAtHeight_origin_sound,
       ``keygenAtHeight_origin_erases,
-      ``pinned_keygen_origin_erases] do
+      ``pinned_keygen_origin_erases,
+      ``OriginQuery.selectedAudit_sound,
+      ``OriginQuery.selectedAudit_erases,
+      ``pinned_keygen_selected] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
