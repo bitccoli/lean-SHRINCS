@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.StrongSourceTrace
+import Proofs.StrongKeygen
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -104,7 +104,20 @@ run_elab
       ``sf_parent_active,``sl_parent_active,
       ``active_hmac,``active_sf_secret,``active_sl_secret,
       ``active_sf_step,``active_sl_step,
-      ``active_sf_parent,``active_sl_parent] do
+      ``active_sf_parent,``active_sl_parent,
+      ``active_trace_append,``active_bind,``active_bind_produces,
+      ``active_map,``active_mapM,``active_mapM_produces,
+      ``active_sf_step_produces,``active_sl_step_produces,
+      ``active_walk,``active_sf_walk,``active_sl_walk,
+      ``active_sf_full_chain,``active_sl_full_chain,
+      ``produced_nodes_active_origin,
+      ``active_sf_tips_produced,``active_sl_tips_produced,
+      ``active_sf_leaf_produces,``active_sl_leaf_produces,
+      ``active_sf_tree_produces,``active_sl_tree_produces,
+      ``OriginExpr.sourceFootprint_same_material,
+      ``active_trace_same_material,``active_keygenAtHeight,
+      ``sampled_active_pinned_keygen,
+      ``sampled_game_active_keygen_prefix] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
