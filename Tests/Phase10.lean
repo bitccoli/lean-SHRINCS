@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.ActualProvenance
+import Proofs.OriginExpr
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -17,6 +17,12 @@ run_elab
   for name in [``containsBytes_of_prefix,``containsBytes_append_right,
       ``containsBytes_append_middle,``sf_step_predecessor,``sl_step_predecessor,
       ``sf_parent_children,``sl_parent_children,
+      ``OriginExpr.reply_precedes,``hmac_inner_exact,``hmac_outer_exact,
+      ``hmac_trace_sources,
+      ``hmac_inner_secret,``hmac_outer_secret,``hmac_outer_reply,
+      ``sf_chain_exact,``sf_chain_well_formed,``sf_parent_exact,
+      ``sf_parent_well_formed,``sl_chain_exact,``sl_parent_exact,
+      ``candidate_reply_precedes,
       ``sf_secret_seed_source,``sl_secret_seed_source,
       ``parent_precedes,``parent_has_matching_bytes,``first_visible_sound,
       ``first_visible_earliest,
