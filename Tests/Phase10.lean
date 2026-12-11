@@ -415,6 +415,8 @@ run_elab
       ``selected_byte_edges_consumer_valid,
       ``selected_byte_edges_producer_valid,
       ``selected_byte_edges_embedded,
+      ``embedded_byte_dag_of_selected,
+      ``sampled_game_byte_dags,
       ``ByteEdge.knownByInput_iff] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do

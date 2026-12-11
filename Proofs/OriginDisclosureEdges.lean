@@ -2,6 +2,7 @@ import Proofs.DisclosureMonotone
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
+set_option exponentiation.threshold 512
 
 /-- A dependency between individual oracle bytes. The consumer input offset
     is computed from the selected expression, before the consumer is answered. -/
@@ -182,6 +183,63 @@ theorem selected_byte_edges_embedded (k : StatefulSecretKey)
     exact lookup_extended hproducer
   · rw [embedded]
     exact lookup_extended hconsumer
+
+def EmbeddedByteDAG (k : StatefulSecretKey) (full past : Trace)
+    (rows : List (OriginExpr × Entry)) : Prop :=
+  ∃ suffix, full = past ++ rows.map Prod.snd ++ suffix ∧
+    ∀ edge ∈ selectedByteEdges k past rows,
+      edge.producer < edge.consumer ∧
+        ∃ producer consumer,
+          full[edge.producer]? = some producer ∧
+          full[edge.consumer]? = some consumer ∧
+          edge.producerOffset < producer.output.val.length ∧
+          edge.consumerOffset < consumer.input.length
+
+theorem embedded_byte_dag_of_selected (k : StatefulSecretKey)
+    (full past : Trace) (rows : List (OriginExpr × Entry))
+    (selected : SelectedRows k past rows)
+    (suffix : Trace)
+    (embedded : full = past ++ rows.map Prod.snd ++ suffix) :
+    EmbeddedByteDAG k full past rows :=
+  ⟨suffix,embedded,selected_byte_edges_embedded k past rows
+    selected full suffix embedded⟩
+
+attribute [local irreducible] Oracle.generateKey
+
+/-- The actual sampled Bitcoin game has valid byte-level provenance for its
+    returned key-generation trace and each admitted adaptive signing segment.
+    This certifies the graph's structure; it does not assert that its sources
+    remain secret after disclosure. -/
+theorem sampled_game_byte_dags
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {out : Output} {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ = some (out,tr,last)) :
+    let node := fun v => (⟨beBytes 16 v,beBytes_length ..⟩ : Node)
+    let gen := Oracle.generateKey (query .keygen)
+      (node (e.val/2^256)) (node (e.val/2^128)) (node e.val) l
+    ∃ key keyTrace afterKey interTrace afterInter result keyRows,
+      gen.sample ⟨[],ds⟩ = some (key,keyTrace,afterKey) ∧
+      (interact key b (b.stateful+b.stateless+b.hash+1) {}
+        (A r key.publicKey.bytes)).sample afterKey =
+          some (result,interTrace,afterInter) ∧
+      EmbeddedByteDAG key tr [] keyRows ∧
+      ∀ segment ∈ selectedSignSegments key b (world afterInter).digest
+          (b.stateful+b.stateless+b.hash+1) {}
+          (A r key.publicKey.bytes) keyTrace,
+        EmbeddedByteDAG key tr segment.1 segment.2 := by
+  obtain ⟨key,keyTrace,afterKey,interTrace,afterInter,result,finalTrace,
+    keyRows,genRun,interRun,_,traceEq,keySource,keyTraceEq,segments⟩ :=
+    sampled_game_all_selected run
+  refine ⟨key,keyTrace,afterKey,interTrace,afterInter,result,keyRows,
+    genRun,interRun,?_,?_⟩
+  · apply embedded_byte_dag_of_selected key tr [] keyRows keySource
+      (interTrace ++ finalTrace)
+    simpa [keyTraceEq,List.append_assoc] using traceEq
+  · intro segment member
+    obtain ⟨source,suffix,embedded⟩ := segments segment member
+    exact embedded_byte_dag_of_selected key tr segment.1 segment.2
+      source suffix embedded
 
 /-- An edge is replayable from its producer's input when that input was
     public at the consumer's chronological prefix. This is only one source
