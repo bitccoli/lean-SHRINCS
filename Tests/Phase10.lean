@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.StatefulSignerSource
+import Proofs.ForsSignerSource
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -48,7 +48,15 @@ run_elab
       ``stateful_sign_through_grind_sourced,
       ``fx_opening_sourced,``sf_chain_length_sourced,
       ``sf_chains_sourced,``sf_sign_tail_sourced,
-      ``sf_sign_sourced,``sampled_sf_sign_sourced] do
+      ``sf_sign_sourced,``sampled_sf_sign_sourced,
+      ``fors_secret_sourced_produces,``fors_hash_from_node_sourced_produces,
+      ``fors_leaf_sourced_produces,``fors_parent_sourced_produces,
+      ``fors_tree_sourced_produces,``fors_path_sourced,
+      ``forsOpenAtHeight_pinned,``fors_open_at_height_sourced,
+      ``fors_open_sourced,``fors_open_batch_at_height_sourced,
+      ``fors_open_batch_sourced,
+      ``stateless_sign_through_fors_at_height_sourced,
+      ``stateless_sign_through_fors_sourced] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
