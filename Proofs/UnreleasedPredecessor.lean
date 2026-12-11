@@ -17,7 +17,7 @@ private theorem walk_site {seed k c j v n a}
     · obtain ⟨t,lo,hi,x,eq⟩ := ih tail
       exact ⟨t,by omega,by omega,x,eq⟩
 
-private theorem suffix_site {seed k c ds vs a}
+theorem suffix_site {seed k c ds vs a}
     (bounded : ∀ d ∈ ds, d ≤ 15)
     (mem : a ∈ chainInputs seed k c ds vs) :
     ∃ i d j, ds[i]? = some d ∧ d ≤ j ∧ j < 15 ∧ ∃ x, a = stepInput seed k (c+i) j x := by

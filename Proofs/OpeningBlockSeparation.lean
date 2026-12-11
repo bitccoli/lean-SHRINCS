@@ -1,5 +1,6 @@
 import Proofs.ResidualDomainSeparation
 import Proofs.KeygenAddresses
+import Proofs.UnreleasedPredecessor
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
@@ -103,6 +104,93 @@ theorem step_input_same_key (seed : Node)
           cases position
           cases keyEq
           rfl
+
+omit [HashSemantics] in
+theorem step_input_coordinates (seed : Node) (k : WotsKey)
+    (c j c' j' : Nat) (v v' : Node)
+    (equal : stepInput seed k c j v = stepInput seed k c' j' v')
+    (cBound : c < 35) (cBound' : c' < 35)
+    (jBound : j < 15) (jBound' : j' < 15) :
+    c = c' ∧ j = j' := by
+  have addr := congrArg Work.inputAddress equal
+  cases k with
+  | sf p =>
+      change Work.inputAddress
+        (paddedSeed seed ++ addressBytes p (.chain c.toUInt32 j.toUInt32) ++ v.val) =
+        Work.inputAddress
+          (paddedSeed seed ++ addressBytes p (.chain c'.toUInt32 j'.toUInt32) ++ v'.val)
+        at addr
+      rw [Work.padded_address,Work.padded_address] at addr
+      obtain ⟨ce,je⟩ := StatefulRole.chain.inj (statefulAddress_injective addr).2
+      have cn := congrArg UInt32.toNat ce
+      have jn := congrArg UInt32.toNat je
+      constructor
+      · simpa [Nat.mod_eq_of_lt (show c < 2^32 by omega),
+          Nat.mod_eq_of_lt (show c' < 2^32 by omega)] using cn
+      · simpa [Nat.mod_eq_of_lt (show j < 2^32 by omega),
+          Nat.mod_eq_of_lt (show j' < 2^32 by omega)] using jn
+  | sl p keypair =>
+      rw [stateless_step_address,stateless_step_address] at addr
+      obtain ⟨_,ce,je⟩ := StatelessRole.chain.inj (statelessAddress_injective addr).2
+      have cn := congrArg UInt32.toNat ce
+      have jn := congrArg UInt32.toNat je
+      constructor
+      · simpa [Nat.mod_eq_of_lt (show c < 2^32 by omega),
+          Nat.mod_eq_of_lt (show c' < 2^32 by omega)] using cn
+      · simpa [Nat.mod_eq_of_lt (show j < 2^32 by omega),
+          Nat.mod_eq_of_lt (show j' < 2^32 by omega)] using jn
+
+/-- A predecessor is absent from the suffix of that same WOTS opening,
+    for either stateful or stateless chain layouts. -/
+theorem predecessor_not_same_suffix {seed : Node} {k : WotsKey}
+    {ds : List Nat} {vs : List Node} {input : Bytes} {y : Node}
+    (size : ds.length ≤ 35)
+    (bounded : ∀ d ∈ ds, d ≤ 15)
+    (producer : Before seed k 0 ds vs input y) :
+    input ∉ chainInputs seed k 0 ds vs := by
+  intro replay
+  obtain ⟨i,j,x,di,_,eq⟩ := producer
+  obtain ⟨i',d,j',get',lower,high,x',eq'⟩ :=
+    suffix_site bounded replay
+  have ilt := (List.getElem?_eq_some_iff.mp di).1
+  have ilt' := (List.getElem?_eq_some_iff.mp get').1
+  have upper := bounded (j+1) (List.mem_iff_getElem?.mpr ⟨i,di⟩)
+  obtain ⟨sameChain,sameStep⟩ :=
+    step_input_coordinates seed k (0+i) j (0+i') j' x x'
+      (eq.symm.trans eq')
+      (by omega) (by omega) (by omega) high
+  have same : i = i' := by omega
+  subst i'
+  have digit := Option.some.inj (di.symm.trans get')
+  omega
+
+/-- The exact remaining issued-signature property needed to eliminate the
+    released residual: all logged WOTS openings at one key are identical. -/
+def BookSiteDeterministic (pk : StatefulPublicKey) (t : Transcript) : Prop :=
+  ∀ k w vs w' vs',
+    Call.chains k w vs ∈ book pk t →
+    Call.chains k w' vs' ∈ book pk t →
+    (w,vs) = (w',vs')
+
+omit [HashSemantics] in
+theorem valid_chain_digit_bounds (k : WotsKey) (w : Node)
+    (vs : List Node) (valid : ValidChains k w vs) :
+    (k.digits w).length ≤ 35 ∧ ∀ d ∈ k.digits w, d ≤ 15 := by
+  cases k with
+  | sf p =>
+      obtain ⟨ds,hd⟩ := Option.isSome_iff_exists.mp valid.2
+      simp only [WotsKey.digits,hd,Option.getD_some]
+      have facts := WotsC.digit_facts hd
+      exact ⟨by omega,facts.2.2⟩
+  | sl p keypair =>
+      constructor
+      · simp [WotsKey.digits,Stateless.twDigits_length]
+      · intro d hd
+        change d ∈ Stateless.twDigits w at hd
+        rcases List.mem_append.mp hd with h | h <;>
+          unfold Stateless.digits at h <;>
+          obtain ⟨_,_,rfl⟩ := List.mem_map.mp h <;>
+          exact Nat.le_of_lt_succ (Nat.mod_lt _ (by decide))
 
 omit [HashSemantics] in
 /-- A FORS leaf compression address is disjoint from every WOTS chain step
@@ -298,6 +386,7 @@ theorem released_operand_only_predecessor
       loggedMem raw)
   · exact ⟨o,a,y,opened,target,logged,loggedMem,raw,predecessor⟩
 
+omit [HashSemantics] in
 /-- Every logged raw overlap with a released predecessor comes from a WOTS
     suffix at the same WOTS key. This isolates the remaining question to
     words and digits used by honest signatures at one site. -/
@@ -342,5 +431,58 @@ theorem released_operand_same_site_suffix
   exact ⟨o,a,y,k,w,vs,z,ws,donorWord,donorValues,
     opened,target,oldMember,newMember,different,candidate,beforeCopy,
     loggedMem,suffix⟩
+
+omit [HashSemantics] in
+/-- The released residual is impossible once honest issued chains at a
+    shared WOTS site are shown to be identical. -/
+theorem released_operand_impossible_of_site_deterministic
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (residual : letI : HashSemantics := world last
+      ReleasedOperand pk t x tr last
+        (released pk (bitcoinSchedule l b A e r)))
+    (nonzero : pk.seed.val ≠ List.replicate 16 0)
+    (sameSite : letI : HashSemantics := world last
+      BookSiteDeterministic pk t) : False := by
+  letI : HashSemantics := world last
+  obtain ⟨o,a,y,k,w,vs,z,ws,donorWord,donorValues,
+    _,_,oldMember,_,_,_,before,donorMember,suffix⟩ :=
+      released_operand_same_site_suffix run residual nonzero
+  obtain ⟨_,_,_,source⟩ := book_source oldMember
+  have bounds := valid_chain_digit_bounds k w vs source.1
+  obtain ⟨wordEq,valuesEq⟩ :=
+    Prod.mk.inj (sameSite k w vs donorWord donorValues oldMember donorMember)
+  subst donorWord
+  subst donorValues
+  exact predecessor_not_same_suffix bounds.1 bounds.2 before suffix
+
+omit [HashSemantics] in
+/-- Every logged chain used in the residual comparison comes from a checked
+    issued response that the combined signer actually returned. -/
+theorem logged_chain_signer_origin
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table} {k : WotsKey}
+    {w : Node} {vs : List Node}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (logged : letI : HashSemantics := world last
+      Call.chains k w vs ∈ book pk t) :
+    letI : HashSemantics := world last
+    ∃ z ∈ t.issued, IssuedFromSigner (keyFromTape l e) z ∧
+      ∃ o, checked pk z = some o ∧
+        Call.chains k w vs ∈ (o.tree.eval pk.seed).calls := by
+  letI : HashSemantics := world last
+  obtain ⟨rec,recMem,callMem⟩ := List.mem_flatMap.mp logged
+  obtain ⟨z,issued,checkedRec⟩ := List.mem_filterMap.mp recMem
+  obtain ⟨o,checkedZ,recEq⟩ := Option.map_eq_some_iff.mp checkedRec
+  cases recEq
+  exact ⟨z,issued,sampled_game_issued_signed run z issued,
+    o,checkedZ,callMem⟩
 
 end Shrincs.Security.ROM.FirstHidden
