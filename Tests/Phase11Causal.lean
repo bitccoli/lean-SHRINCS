@@ -1,6 +1,7 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
 import Proofs.SelectedDivergence
+import Proofs.OriginShape
 
 namespace Shrincs.Tests.Phase11Causal
 
@@ -8,7 +9,11 @@ run_elab
   let allowed := [`propext, `Quot.sound, `Classical.choice]
   for name in [
       ``Security.ROM.FirstHidden.selected_input_divergence_names_patch,
-      ``Security.ROM.FirstHidden.selected_rows_divergence_names_patch] do
+      ``Security.ROM.FirstHidden.selected_rows_divergence_names_patch,
+      ``Security.ROM.FirstHidden.keygenAtHeight_shape,
+      ``Security.ROM.FirstHidden.pinned_keygen_selected_exprs,
+      ``Security.ROM.FirstHidden.pinned_keygen_sample_selected,
+      ``Security.ROM.FirstHidden.pinned_keygen_sample_divergence_source] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
