@@ -2,6 +2,8 @@ import Scheme.Hybrid
 
 namespace Shrincs.Cost
 
+variable [HashSemantics]
+
 /-- One extra compression per addressed hash when the padded public seed is hashed cold. -/
 inductive SeedMode where | cached | cold deriving Repr, DecidableEq
 
@@ -11,7 +13,7 @@ def blocks (bytes : Nat) := (bytes + 72) / 64
 
 /-- The credit applies only at a seeded primitive, never to a message hash. -/
 def metered (credit : Nat) : Hash (StateM Nat) := fun b n =>
-  (sha256 b, n + (blocks b.length - credit))
+  (evalHash b, n + (blocks b.length - credit))
 
 def seeded (mode : SeedMode) := metered (1 - mode.extra)
 

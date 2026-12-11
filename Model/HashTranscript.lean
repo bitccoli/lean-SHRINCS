@@ -3,6 +3,8 @@ import Proofs.WotsBinding
 import Proofs.Address
 
 namespace Shrincs.Security
+
+variable [HashSemantics]
 open Stateless
 deriving instance DecidableEq for Position
 
@@ -25,6 +27,7 @@ def WotsKey.address : WotsKey → Address
   | .sf p => ⟨addressBytes p .wotsPk,rfl⟩
   | .sl p i => ⟨statelessAddressBytes p (.wotsPk i),rfl⟩
 
+omit [HashSemantics] in
 theorem WotsKey.address_inj {k j : WotsKey} (eq : k.address = j.address) : k = j := by
   have addr := congrArg Subtype.val eq
   cases k <;> cases j
@@ -159,10 +162,12 @@ def packed (op : Op) (xs : List (Tree α)) : Tree α := .gate op (Forest.ofList 
     ((packed op xs).eval seed).value = (op.call (xs.map fun x => (x.eval seed).value)).output seed := by
   simp [packed, Tree.eval]
 
+omit [HashSemantics] in
 @[simp] theorem ofList_leaves (xs : List (Tree α)) :
     (Forest.ofList xs).leaves = xs.flatMap Tree.leaves := by
   induction xs <;> simp_all [Forest.ofList,Forest.leaves]
 
+omit [HashSemantics] in
 @[simp] theorem ofList_shape (xs : List (Tree α)) :
     (Forest.ofList xs).shape = Forest.ofList (xs.map Tree.shape) := by
   induction xs <;> simp_all [Forest.ofList,Forest.shape]

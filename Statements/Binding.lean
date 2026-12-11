@@ -2,8 +2,11 @@ import Proofs.WotsBinding
 import Proofs.Address
 
 namespace Shrincs.Binding
-attribute [local irreducible] sha256 WotsC.recover messageHash rootFromPath
 
+variable [HashSemantics]
+attribute [local irreducible] evalHash WotsC.recover messageHash rootFromPath
+
+omit [HashSemantics] in
 /-- Equal complete chain inputs fix the typed wire address and the node value.
     The fixed-width fields here are the ones SHA-256 actually receives. -/
 theorem chainInput_injective (seed p q c j c' j' x y)
@@ -15,6 +18,7 @@ theorem chainInput_injective (seed p q c j c' j' x y)
   obtain ⟨hc,hj⟩ := StatefulRole.chain.inj role
   exact ⟨pos,hc,hj,Subtype.ext val⟩
 
+omit [HashSemantics] in
 theorem addressed_domains_disjoint (seed p q r s) (x y : Bytes) :
     paddedSeed seed ++ addressBytes p r ++ x ≠ paddedSeed seed ++ statelessAddressBytes q s ++ y := by
   simp only [List.append_assoc]
@@ -28,9 +32,9 @@ theorem stateful_opening {msg wire ctx pk : Bytes} (tag : wire.head? ≠ some 25
     (verified : verify msg wire ctx pk = true) :
     ∃ key s framed leaf, StatefulPublicKey.parse pk = some key ∧ parseStateful wire = some s ∧
       boundMessage ctx key.slRoot msg = .ok framed ∧
-      WotsC.recover sha256 key.seed s.position
-        (messageHash sha256 s.randomizer key.seed key.sfRoot s.position framed) s.counter s.chains = some leaf ∧
-      rootFromPath sha256 key.seed s.position leaf s.path = key.sfRoot := by
+      WotsC.recover evalHash key.seed s.position
+        (messageHash evalHash s.randomizer key.seed key.sfRoot s.position framed) s.counter s.chains = some leaf ∧
+      rootFromPath evalHash key.seed s.position leaf s.path = key.sfRoot := by
   have ok : verifyStateful msg wire ctx pk = true := by
     unfold verify at verified
     split at verified
@@ -45,6 +49,7 @@ theorem stateful_opening {msg wire ctx pk : Bytes} (tag : wire.head? ≠ some 25
   split at ok <;> try contradiction
   exact ⟨_,_,_,_,by assumption,by assumption,by assumption,by assumption,Subtype.ext (beq_iff_eq.mp ok)⟩
 
+omit [HashSemantics] in
 /-- Fixed-width roots and the context length octet bind the two variable-length fields. -/
 theorem frame_injective {ctx ctx' msg msg' f : Bytes} {root root' : Node}
     (a : boundMessage ctx root msg = .ok f) (b : boundMessage ctx' root' msg' = .ok f) :
@@ -67,15 +72,15 @@ theorem frame_injective {ctx ctx' msg msg' f : Bytes} {root root' : Node}
 /-- Full-width H_msg collision witness for two different frames at one key,
     randomizer and position. -/
 theorem message_binding (r seed root p) (f g : Bytes) (diff : f ≠ g)
-    (same : messageHash sha256 r seed root p f = messageHash sha256 r seed root p g) :
-    ∃ a b, a ≠ b ∧ sha256 a = sha256 b := by
+    (same : messageHash evalHash r seed root p f = messageHash evalHash r seed root p g) :
+    ∃ a b, a ≠ b ∧ evalHash a = evalHash b := by
   unfold messageHash at same
   let pre := r.val ++ seed.val
   let inner := fun frame => pre ++ root.val ++ p.bytes ++ frame
   let outer := fun (d : Digest) => pre ++ d.val ++ p.bytes
-  by_cases eq : sha256 (inner f) = sha256 (inner g)
+  by_cases eq : evalHash (inner f) = evalHash (inner g)
   · exact ⟨_,_,fun h => diff (List.append_cancel_left h),eq⟩
-  · exact ⟨outer (sha256 (inner f)),outer (sha256 (inner g)),
+  · exact ⟨outer (evalHash (inner f)),outer (evalHash (inner g)),
       fun h => eq (Subtype.ext (List.append_cancel_left (List.append_cancel_right h))),same⟩
 
 def StatelessFork (seed : Node) (pos : Position) (role : Nat → Nat → StatelessRole) :=

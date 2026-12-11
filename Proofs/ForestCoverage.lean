@@ -2,6 +2,8 @@ import Proofs.OpeningSources
 import Proofs.SampledOracle
 
 namespace Shrincs.Security.ForestCoverage
+
+variable [HashSemantics]
 open Stateless Grinding
 
 /-- Each row describes the locally covered leaves of a single FORS tree at
@@ -11,6 +13,7 @@ def accepts : List (Nat → Bool) → List Nat → Bool
   | p::ps,x::xs => p x && accepts ps xs
   | _,_ => false
 
+omit [HashSemantics] in
 private theorem weighted (xs : List α) (p : α → Bool) (n : Nat) :
     (xs.map (fun x => if p x then n else 0)).sum = xs.countP p*n := by
   induction xs with
@@ -39,6 +42,7 @@ def selections := sites.flatMap fun s => (draws leaves 10).map (s,·)
 
 attribute [local irreducible] sites leaves draws
 
+omit [HashSemantics] in
 theorem selection_count : selections.length = 2^175 := by
   simp [selections,List.length_flatMap,List.map_const',draws_length]
   simp [sites,leaves]
@@ -61,9 +65,11 @@ def rowsAt (published : List RawAddress) (site : Site) (start : Nat) : Nat → L
   | n+1 => (fun localIndex => decide (forsAddress site 0 (start*8192+localIndex) ∈ published)) ::
       rowsAt published site (start+1) n
 
+omit [HashSemantics] in
 @[simp] theorem rows_length (published site start n) : (rowsAt published site start n).length = n := by
   induction n generalizing start <;> simp [rowsAt, *]
 
+omit [HashSemantics] in
 theorem rows_iff (published site start ds) : accepts (rowsAt published site start ds.length) ds = true ↔
     ∀ a ∈ ds.mapIdx (fun j v => forsAddress site 0 ((start+j)*8192+v)), a ∈ published := by
   induction ds generalizing start with
@@ -75,6 +81,7 @@ theorem rows_iff (published site start ds) : accepts (rowsAt published site star
 def published (pk : StatefulPublicKey) (t : Transcript) : List RawAddress :=
   (records pk t).flatMap fun rec => match rec.opening.challenge with | .inl _ => [] | .inr addrs => addrs
 
+omit [HashSemantics] in
 /-- The indexed address is less than 8192 only in tree zero. -/
 private theorem first_local (d : Digest) (i : Nat) (hi : i ∈ (selectDigest d).indices)
     (small : i < 8192) : i = (selectDigest d).indices.headD 0 := by
@@ -89,6 +96,7 @@ private theorem first_local (d : Digest) (i : Nat) (hi : i ∈ (selectDigest d).
     change i = (ds.mapIdx _).headD 0
     simp_all [List.mapIdx_cons]
 
+omit [HashSemantics] in
 private theorem index_bounds (d : Digest) :
     (selectDigest d).indices.headD 0 < 8192 ∧
     ∀ i ∈ (selectDigest d).indices, i < 81920 := by
@@ -110,6 +118,7 @@ private theorem index_bounds (d : Digest) :
 def coordinates (d : Digest) := (selectDigest d).indices.map (forsAddress (selectDigest d).bottom 0)
 def firstAddress (d : Digest) := forsAddress (selectDigest d).bottom 0 ((selectDigest d).indices.headD 0)
 
+omit [HashSemantics] in
 theorem first_mem (d : Digest) : firstAddress d ∈ coordinates d := by
   apply List.mem_map_of_mem
   have len : (selectDigest d).indices.length = 10 := by simp [selectDigest]
@@ -130,9 +139,9 @@ theorem covered_first {d e : Digest} (covered : firstAddress d ∈ coordinates e
 
 /-- Same-input H_msg replay by a different descriptor already supplies
     a full-width collision at the inner SHA invocation. -/
-private theorem sl_descriptor {pk x o as} (op : opening pk x = some o) (ch : o.challenge = .inr as) :
+theorem sl_descriptor {pk x o as} (op : opening pk x = some o) (ch : o.challenge = .inr as) :
     ∃ r f, o.header = .sl r ∧ boundMessage x.context pk.sfRoot x.message = .ok f ∧
-      as = coordinates (sha256 (outer pk r f)) := by
+      as = coordinates (evalHash (outer pk r f)) := by
   cases dec : decodeSignature x.signature with
   | none => simp [opening,dec] at op
   | some sig =>
@@ -148,7 +157,7 @@ private theorem sl_descriptor {pk x o as} (op : opening pk x = some o) (ch : o.c
       exact ⟨_,_,rfl,by cases h : boundMessage x.context pk.sfRoot x.message <;> simp_all [Except.toOption],rfl⟩
 
 theorem covered_rows {pk t x o} (op : opening pk x = some o) (w : witness pk t x o .forestCoverage) :
-    ∃ r f, let d := sha256 (outer pk r f)
+    ∃ r f, let d := evalHash (outer pk r f)
       o.header = .sl r ∧ boundMessage x.context pk.sfRoot x.message = .ok f ∧
       accepts (rowsAt (published pk t) (selectDigest d).bottom 0 10)
         (digits (fromBytes (d.val.take 17) >>> 6) 13 10) = true := by
@@ -157,7 +166,7 @@ theorem covered_rows {pk t x o} (op : opening pk x = some o) (w : witness pk t x
   rename_i r as hd ch
   obtain ⟨rc,f,hc,hf,rfl⟩ := sl_descriptor op ch
   refine ⟨rc,f,hc,hf,?_⟩
-  let d := sha256 (outer pk rc f)
+  let d := evalHash (outer pk rc f)
   let ds := digits (fromBytes (d.val.take 17) >>> 6) 13 10
   have len : ds.length = 10 := digits_length ..
   change accepts (rowsAt _ _ _ _) ds = true
@@ -174,7 +183,7 @@ theorem coverage_collision {pk t x o} (op : opening pk x = some o)
     (w : witness pk t x o .forestCoverage) :
     ∃ rec ∈ records pk t, ∃ a ∈ descriptorInputs pk x o, ∃ b ∈ descriptorInputs pk rec.triple rec.opening,
       a ≠ b ∧ (Binding.Hash16 a = Binding.Hash16 b ∨
-      firstAddress (sha256 a) = firstAddress (sha256 b)) := by
+      firstAddress (evalHash a) = firstAddress (evalHash b)) := by
   have shape := w.2
   split at shape <;> try contradiction
   rename_i r as hd ch
@@ -187,7 +196,7 @@ theorem coverage_collision {pk t x o} (op : opening pk x = some o)
   simp only [descriptorInputs,hc,hg,hf,fg]
   by_cases eq : outer pk rc f = outer pk rr g
   · have parts :=  List.append_inj' (List.append_cancel_right eq)
-      ((sha256 (inner pk rc f)).property.trans (sha256 (inner pk rr g)).property.symm)
+      ((evalHash (inner pk rc f)).property.trans (evalHash (inner pk rr g)).property.symm)
     have er : rc = rr := Subtype.ext (List.append_cancel_right parts.1)
     subst rr
     refine ⟨inner pk rc f,by simp,inner pk rc g,by simp,?_,Or.inl (congrArg truncate16 (Subtype.ext parts.2))⟩

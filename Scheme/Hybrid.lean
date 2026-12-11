@@ -2,6 +2,8 @@ import Scheme.SignatureCodec
 
 namespace Shrincs
 
+variable [HashSemantics]
+
 def Stateless.root (seed sk : Node) := Stateless.xmssRoot seed sk ⟨4, 0⟩
 
 def StatefulSecretKey.bytes (k : StatefulSecretKey) : Bytes :=

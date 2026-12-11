@@ -27,7 +27,7 @@ def rawArchive (tr : Trace) (pk : StatefulPublicKey) (t : Transcript) (x : Tripl
 private theorem public_subset (tr pk t x o) : publicInputs pk t x o ⊆ rawArchive tr pk t x o :=
   fun ⦃_⦄ h => List.mem_append_right _ h
 
-theorem archive_budget {l b A e r t x o} (played : @play coins l b A e r = some (t,x))
+theorem archive_budget {l b A e r t x o} (played : @play _ coins l b A e r = some (t,x))
     (budget : within b (keyFromTape l e).publicKey t x = true)
     (opened : opening (keyFromTape l e).publicKey x = some o) (tr c) (work : allowed b c tr = true) :
     (rawArchive tr (keyFromTape l e).publicKey t x o).length ≤ drawBudget b c := by

@@ -2,6 +2,9 @@ import Proofs.LeafSelection
 
 namespace Shrincs.Fxmss
 
+variable [HashSemantics]
+
+omit [HashSemantics] in
 private theorem child_index (i n : Nat) :
     (i / 2^(n+1)) * 2 + (i.testBit n).toNat = i / 2^n := by
   have h : i / 2^(n+1) = (i / 2^n) / 2 := by rw [Nat.div_div_eq_div_mul, Nat.pow_succ]

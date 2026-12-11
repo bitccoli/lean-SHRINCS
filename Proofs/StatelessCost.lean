@@ -1,11 +1,14 @@
 import Proofs.CostPrimitives
 
 namespace Shrincs.Cost
+
+variable [HashSemantics]
 open Stateless
-attribute [local irreducible] sha256
+attribute [local irreducible] evalHash
 
 def twSteps (msg : Node) := ((twDigits msg).map WotsC.remaining).sum
 
+omit [HashSemantics] in
 private theorem digit_sums (ds : List Nat) (bound : ∀ d ∈ ds, d < 16) :
     (ds.map WotsC.remaining).sum + ds.sum = 15*ds.length := by
   induction ds with
@@ -16,11 +19,13 @@ private theorem digit_sums (ds : List Nat) (bound : ∀ d ∈ ds, d < 16) :
     simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.mul_succ, WotsC.remaining] at *
     omega
 
+omit [HashSemantics] in
 private theorem nibble_lt (x n d : Nat) (mem : d ∈ digits x 4 n) : d < 16 := by
   obtain ⟨i, _, rfl⟩ := List.mem_map.mp mem
   exact Nat.mod_lt _ (by decide)
 
 set_option maxRecDepth 4096 in
+omit [HashSemantics] in
 theorem twSteps_bounds (msg : Node) : 45 ≤ twSteps msg ∧ twSteps msg ≤ 510 := by
   let ds := digits (fromBytes msg.val) 4 32
   let k := 480 - ds.sum
@@ -44,6 +49,7 @@ theorem twSteps_bounds (msg : Node) : 45 ≤ twSteps msg ∧ twSteps msg ≤ 510
   dsimp only [k] at *
   omega
 
+omit [HashSemantics] in
 theorem climb_run (branch : Nat → Nat → Node → Node → StateM Nat Node) (f : Merkle.Branch) (unit : Nat)
     (cost : ∀ h i l r n, branch h i l r n = (f h i l r,n+unit)) (h i v path n) :
     climb branch h i v path n = (Merkle.climb f h i v path,n+path.length*unit) := by
@@ -142,8 +148,8 @@ theorem stateless_run (mode pk s framed n) :
     225 ≤ steps ∧ steps ≤ 2550 ∧
       stateless mode pk s framed n = (Stateless.verify pk framed s, n+slWork mode framed.length steps) := by
   let pre := s.r.val ++ pk.seed.val
-  let inner := sha256 (pre ++ pk.slRoot.val ++ framed)
-  let digest := sha256 (pre ++ inner.val ++ [0,0,0,0])
+  let inner := evalHash (pre ++ pk.slRoot.val ++ framed)
+  let digest := evalHash (pre ++ inner.val ++ [0,0,0,0])
   let sel := selectDigest digest
   let roots := forsRoots pk.seed sel.bottom sel.indices s.fors.val
   let fpk := forsRecover pk.seed sel.bottom sel.indices s.fors.val

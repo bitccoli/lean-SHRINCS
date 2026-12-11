@@ -2,6 +2,8 @@ import Model.HashTranscript
 import Proofs.Hybrid
 
 namespace Shrincs.Security
+
+variable [HashSemantics]
 open Stateless
 
 def addPath (addr : Nat → Nat → RawAddress) (h i : Nat) (base : Tree α) : List α → Tree α
@@ -59,8 +61,8 @@ def opening (pk : StatefulPublicKey) (x : Triple) : Option Opening := do
   match ← decodeSignature x.signature with
   | .stateful s =>
     let f ← (boundMessage x.context pk.slRoot x.message).toOption
-    let m := messageHash sha256 s.randomizer pk.seed pk.sfRoot s.position f
-    let w := grindHash sha256 pk.seed s.position m s.counter
+    let m := messageHash evalHash s.randomizer pk.seed pk.sfRoot s.position f
+    let w := grindHash evalHash pk.seed s.position m s.counter
     let ds ← wotsDigits w
     guard (s.chains.length == ds.length)
     return ⟨.sf s.position s.randomizer s.counter,

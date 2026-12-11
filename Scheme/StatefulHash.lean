@@ -7,6 +7,15 @@ abbrev Hash (m : Type → Type) := Bytes → m Digest
 
 def sha256 : Hash Id := fun b => ⟨LeanSVM.Sha256.hash b, LeanSVM.Sha256.hash_length b⟩
 
+/-- The functional interpretation of the shared byte oracle. Ordinary wire
+    APIs use SHA-256. Security proofs may supply a completed lazy table. -/
+class HashSemantics where
+  digest : Bytes → Digest
+
+instance concreteHashSemantics : HashSemantics := ⟨sha256⟩
+
+def evalHash [h : HashSemantics] : Hash Id := h.digest
+
 /-- Cold SHA-256 calls. Each framed input includes the seed block in full. -/
 def countedSha256 : Hash (StateM Nat) := fun b => do
   modify (· + (b.length + 9 + 63) / 64)

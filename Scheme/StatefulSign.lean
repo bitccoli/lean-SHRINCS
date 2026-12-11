@@ -3,6 +3,8 @@ import Scheme.Fxmss
 
 namespace Shrincs
 
+variable [HashSemantics]
+
 structure StatefulSecretKey where
   skSeed : Node
   skPrf : Node
@@ -22,9 +24,10 @@ def StatefulSecretKey.parse (wire : Bytes) : Except Error StatefulSecretKey := d
 
 def StatefulSecretKey.randomizer (k : StatefulSecretKey) (p : Position) (framed : Bytes) : Node :=
   let key := k.skPrf.val ++ List.replicate 48 (255 : UInt8)
-  let inner := sha256 (key.map (· ^^^ 0x36) ++ k.publicKey.seed.val ++ p.bytes ++ framed)
-  truncate16 (sha256 (key.map (· ^^^ 0x5c) ++ inner.val))
+  let inner := evalHash (key.map (· ^^^ 0x36) ++ k.publicKey.seed.val ++ p.bytes ++ framed)
+  truncate16 (evalHash (key.map (· ^^^ 0x5c) ++ inner.val))
 
+omit [HashSemantics] in
 theorem nodes_length (ns : List Node) : (ns.flatMap Subtype.val).length = ns.length * 16 := by
   induction ns with
   | nil => rfl
@@ -34,10 +37,10 @@ namespace WotsC
 
 def secret (k : StatefulSecretKey) (p : Position) (c : Nat) : Node :=
   let adrs := addressBytes p (.prf k.layout.shape.tag k.layout.depth.toUInt8 c.toUInt32)
-  truncate16 (sha256 (paddedSeed k.publicKey.seed ++ adrs ++ k.skSeed.val))
+  truncate16 (evalHash (paddedSeed k.publicKey.seed ++ adrs ++ k.skSeed.val))
 
 def step (k : StatefulSecretKey) (p : Position) (c s : Nat) : Node → Id Node :=
-  chainHash sha256 k.publicKey.seed p c.toUInt32 s.toUInt32
+  chainHash evalHash k.publicKey.seed p c.toUInt32 s.toUInt32
 
 def chains (k : StatefulSecretKey) (p : Position) (c : Nat) : List Nat → List Node
   | [] => []
@@ -50,7 +53,7 @@ def publicLeaf (k : StatefulSecretKey) (loc : Location) : Node :=
   have hp : payload.length = Params.chainBytes := by
     rw [nodes_length]
     simp [tips, Params.chainBytes, Params.chainCount]
-  wotsPkHash sha256 k.publicKey.seed loc.position ⟨payload, hp⟩
+  wotsPkHash evalHash k.publicKey.seed loc.position ⟨payload, hp⟩
 
 /-- Test counters in ascending order. The caller gives exactly 2^16 attempts. -/
 def grind (test : UInt16 → Option (List Nat)) (start : Nat) : Nat → Option (UInt16 × List Nat)
@@ -61,7 +64,7 @@ def grind (test : UInt16 → Option (List Nat)) (start : Nat) : Nat → Option (
     | none => grind test (start + 1) fuel
 
 def digitsAt (seed : Node) (p : Position) (digest : Digest) (counter : UInt16) :=
-  wotsDigits (grindHash sha256 seed p digest counter)
+  wotsDigits (grindHash evalHash seed p digest counter)
 
 end WotsC
 
@@ -77,7 +80,7 @@ def signAt (k : StatefulSecretKey) (loc : Location) (framed : Bytes) : Except Er
   let p := loc.position
   let pk := k.publicKey
   let r := k.randomizer p framed
-  let digest := messageHash sha256 r pk.seed pk.sfRoot p framed
+  let digest := messageHash evalHash r pk.seed pk.sfRoot p framed
   let some (counter, ds) := WotsC.grind (WotsC.digitsAt pk.seed p digest) 0 65536
     | throw .wotsCGrindExhausted
   let some path := Fxmss.opening k.layout.shape (WotsC.publicLeaf k) pk.seed loc Fxmss.root k.layout.depth

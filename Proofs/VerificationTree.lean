@@ -3,8 +3,10 @@ import Proofs.CostPrimitives
 import Statements.Binding
 
 namespace Shrincs.Security
+
+variable [HashSemantics]
 open Stateless
-attribute [local irreducible] sha256
+attribute [local irreducible] evalHash
 
 private theorem chain_value (seed k m vs) :
     ((chainTree k m vs).eval seed).value =
@@ -29,7 +31,7 @@ private theorem path_value (seed addr h i base xs) :
       simp [odd,Op.call,Call.output,Call.block,Block.hash,Block.bytes,Tree.eval]
 
 private theorem sf_value (seed p base xs) :
-    ((sfPath p base xs).eval seed).value = rootFromPath sha256 seed p (base.eval seed).value xs := by
+    ((sfPath p base xs).eval seed).value = rootFromPath evalHash seed p (base.eval seed).value xs := by
   induction xs generalizing p base with
   | nil => rfl
   | cons x xs ih =>

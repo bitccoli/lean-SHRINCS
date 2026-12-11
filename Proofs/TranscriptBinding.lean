@@ -2,11 +2,15 @@ import Model.HashTranscript
 
 namespace Shrincs.Security
 
+variable [HashSemantics]
+
+omit [HashSemantics] in
 private theorem op_inputs (op : Op) (xs : List Node) : ∀ x ∈ xs, x ∈ (op.call xs).inputs := by
   cases op with
   | hash a rev => cases rev <;> simp [Op.call,Call.inputs]
   | wots k => cases xs <;> simp [Op.call,Call.inputs]
 
+omit [HashSemantics] in
 private theorem op_inj (op : Op) {xs ys : List Node} (len : xs.length = ys.length)
     (h : op.call xs = op.call ys) : xs = ys := by
   cases op with

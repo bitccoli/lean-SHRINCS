@@ -1,8 +1,11 @@
 import Proofs.VerificationTree
 
 namespace Shrincs.Security
+
+variable [HashSemantics]
 open Stateless
 
+omit [HashSemantics] in
 private theorem packed_shape (op xs) : (packed op xs : Tree Node).shape =
     packed op (xs.map Tree.shape) := by simp [packed, Tree.shape]
 
@@ -33,14 +36,17 @@ private theorem sl_shape (sel fs ht) : (slTree sel fs ht : Tree Node).shape =
     slTree sel (List.replicate fs.length ()) (List.replicate ht.length ()) := by
   simp only [slTree,ht_shape,packed_shape,fors_shape,List.map_const']
 
+omit [HashSemantics] in
 private theorem path_leaves (addr h i m vs) :
     (addPath addr h i m vs : Tree Node).leaves = m.leaves ++ vs := by
   induction vs generalizing h i m <;> simp [addPath, *,packed,Tree.leaves]
 
-private theorem sf_leaves (p m vs) : (sfPath p m vs : Tree Node).leaves = m.leaves ++ vs := by
+omit [HashSemantics] in
+theorem sf_leaves (p m vs) : (sfPath p m vs : Tree Node).leaves = m.leaves ++ vs := by
   induction vs generalizing p m <;> simp [sfPath, *,packed,Tree.leaves]
 
-private theorem chain_leaves (k m vs) : (chainTree k m vs : Tree Node).leaves = m.leaves ++ vs := by
+omit [HashSemantics] in
+theorem chain_leaves (k m vs) : (chainTree k m vs : Tree Node).leaves = m.leaves ++ vs := by
   simp [chainTree,packed,Tree.leaves,List.flatMap_map]
 
 private theorem fors_leaves (s is) (vs : List Node) (len : vs.length = is.length*14) :
@@ -63,7 +69,7 @@ private theorem ht_leaves (m : Tree Node) (vs : List Node) (ss : List Site) (len
     have rest : (vs.drop 44).length = ss.length*44 := by simp [len,Nat.succ_mul]
     simp only [hypertree, ih _ _ rest,path_leaves,chain_leaves,List.append_assoc,List.take_append_drop]
 
-private theorem sl_leaves (pk : StatefulPublicKey) (s : Stateless.Signature) (f : Bytes) :
+theorem sl_leaves (pk : StatefulPublicKey) (s : Stateless.Signature) (f : Bytes) :
     (slTree (select pk s.r f) s.fors.val s.ht.val).leaves = s.fors.val ++ s.ht.val := by
   have fs : s.fors.val.length = (select pk s.r f).indices.length*14 := by
     simp [s.fors.property,select,selectDigest]

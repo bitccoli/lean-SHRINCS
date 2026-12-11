@@ -161,6 +161,11 @@ private theorem selection_inj {d e : Digest} (h : selected d = selected e) (sp :
     recover 0 17 (by decide) (by omega),recover 17 5 (by decide) (by omega),
     recover 22 2 (by decide) (by omega),recover 24 8 (by decide) (by omega)]
 
+theorem selected_fiber (y : Nat × List Nat) :
+    domain.countP (fun x => decide (selected x = y)) ≤ 2^81 :=
+  fiber selected y (fun d => ⟨spare d,spare_lt d⟩)
+    (fun _ _ eq rest => selection_inj eq (congrArg Fin.val rest))
+
 private theorem selected_mem (d : Digest) : selected d ∈ selections := by
   apply List.mem_flatMap.mpr
   let ds := (selected d).2

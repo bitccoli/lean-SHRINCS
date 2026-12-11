@@ -5,6 +5,9 @@ import Proofs.Stateless
 
 namespace Shrincs
 
+variable [HashSemantics]
+
+omit [HashSemantics] in
 theorem cross_path_framing (pk : StatefulPublicKey) (ctx msg : Bytes)
     (hc : ctx.length ≤ 255) (hm : msg.length ≤ Params.maxMessageBytes) :
     boundMessage ctx pk.slRoot msg = .ok ([0, ctx.length.toUInt8] ++ ctx ++ pk.slRoot.val ++ msg) ∧
@@ -17,6 +20,7 @@ def StatefulSecretKey.Consistent (k : StatefulSecretKey) : Prop :=
 theorem generateKey_consistent (sk prf seed : Node) (layout : Layout) :
     (generateKey sk prf seed layout).Consistent := ⟨rfl, rfl⟩
 
+omit [HashSemantics] in
 private theorem layout_parse_tag (l : Layout) :
     Layout.parse l.shape.tag l.depth.toUInt8 = some l := by
   obtain ⟨shape, d, pos, bound⟩ := l
@@ -68,7 +72,21 @@ theorem importKey_consistent {wire k} (h : importKey wire = .ok k) :
       simp at valid
       exact ⟨rfl, Subtype.ext valid.1, Subtype.ext valid.2⟩
 
-private theorem stateful_dispatch {msg sig ctx : Bytes} (pk : StatefulPublicKey)
+/-- Validating the serialized secret key from keygen recovers exactly its
+    accompanying public key. This is the keygen/import-key CLI contract. -/
+theorem keygen_imports {entropy layout sk pk}
+    (generated : keygen entropy layout = .ok (sk,pk)) :
+    (importKey sk).map (·.publicKey.bytes) = .ok pk := by
+  simp only [keygen,bind,Except.bind] at generated
+  repeat (split at generated <;> first | contradiction | skip)
+  cases generated
+  have use (k : StatefulSecretKey) (consistent : k.Consistent) :
+      (importKey k.bytes).map (·.publicKey.bytes) = .ok k.publicKey.bytes := by
+    simp [importKey,parse_secretKey,bind,Except.bind,consistent.1,consistent.2,Except.map]
+    rfl
+  exact use _ (generateKey_consistent ..)
+
+theorem stateful_dispatch {msg sig ctx : Bytes} (pk : StatefulPublicKey)
     (h : verifyStateful msg sig ctx pk.bytes = true) : verify msg sig ctx pk.bytes = true := by
   unfold verify
   split

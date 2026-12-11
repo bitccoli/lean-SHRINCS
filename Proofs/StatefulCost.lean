@@ -2,10 +2,12 @@ import Proofs.CostPrimitives
 import Proofs.SignatureCodec
 
 namespace Shrincs.Cost
-attribute [local irreducible] sha256
+
+variable [HashSemantics]
+attribute [local irreducible] evalHash
 
 theorem path_run (mode seed p leaf path n) : rootFromPath (seeded mode) seed p leaf path n =
-    (rootFromPath sha256 seed p leaf path, n + path.length*(1+mode.extra)) := by
+    (rootFromPath evalHash seed p leaf path, n + path.length*(1+mode.extra)) := by
   induction path generalizing p leaf n with
   | nil => simp [rootFromPath]; rfl
   | cons s path ih =>
@@ -17,24 +19,24 @@ def sfFull (mode : SeedMode) (framed depth : Nat) :=
 
 def sfDigits (pk : StatefulPublicKey) (s : StatefulSignature) (framed : Bytes) :=
   WotsC.digitsAt pk.seed s.position
-    (messageHash sha256 s.randomizer pk.seed pk.sfRoot s.position framed) s.counter
+    (messageHash evalHash s.randomizer pk.seed pk.sfRoot s.position framed) s.counter
 
 def sfResult (pk : StatefulPublicKey) (s : StatefulSignature) (framed : Bytes) : Bool := Id.run do
-  let digest ← messageHash sha256 s.randomizer pk.seed pk.sfRoot s.position framed
-  let some leaf ← WotsC.recover sha256 pk.seed s.position digest s.counter s.chains | return false
-  return (← rootFromPath sha256 pk.seed s.position leaf s.path).val == pk.sfRoot.val
+  let digest ← messageHash evalHash s.randomizer pk.seed pk.sfRoot s.position framed
+  let some leaf ← WotsC.recover evalHash pk.seed s.position digest s.counter s.chains | return false
+  return (← rootFromPath evalHash pk.seed s.position leaf s.path).val == pk.sfRoot.val
 
 theorem stateful_run (mode pk s framed n) (len : s.chains.length = 32) :
     stateful mode pk s framed n =
       (sfResult pk s framed, n + if (sfDigits pk s framed).isSome then sfFull mode framed.length s.path.length
                                   else sfMsg framed.length + (1+mode.extra)) := by
-  let f := fun (c j : Nat) => chainHash sha256 pk.seed s.position c.toUInt32 j.toUInt32
+  let f := fun (c j : Nat) => chainHash evalHash pk.seed s.position c.toUInt32 j.toUInt32
   let step := fun (c j : Nat) => chainHash (seeded mode) pk.seed s.position c.toUInt32 j.toUInt32
   have hc : ∀ c j v n, step c j v n = (f c j v, n+(1+mode.extra)) := fun _ _ _ _ => chain_run ..
   unfold stateful sfResult sfDigits WotsC.digitsAt
   simp only [WotsC.recover, bind, StateT.bind, message_run, grind_run, Id.run]
-  cases hd : wotsDigits (grindHash sha256 pk.seed s.position
-      (messageHash sha256 s.randomizer pk.seed pk.sfRoot s.position framed) s.counter) with
+  cases hd : wotsDigits (grindHash evalHash pk.seed s.position
+      (messageHash evalHash s.randomizer pk.seed pk.sfRoot s.position framed) s.counter) with
   | some ds =>
     have hl := (WotsC.digit_facts hd).1
     have size := len.trans hl.symm

@@ -16,20 +16,20 @@ theorem audit_read (H : Bytes → Digest) (p : Query α) : (p.audit H).1 = p.rea
   | done => rfl
   | ask role k next ih => exact ih _
 
-@[local simp, local shrincs_audit] private theorem read_bind (p : Query α) (f : α → Query β) :
+@[local simp, shrincs_audit] theorem read_bind (p : Query α) (f : α → Query β) :
     ((p >>= f).read H) = (f (p.read H)).read H := by
   induction p with
   | done => rfl
   | ask role k next ih => exact ih _
 
-@[local simp, local shrincs_audit] private theorem read_map (p : Query α) (f : α → β) :
+@[local simp, shrincs_audit] theorem read_map (p : Query α) (f : α → β) :
     (f <$> p).read H = f (p.read H) := read_bind _ _
-@[local simp, local shrincs_audit] private theorem read_pure (v : α) : ((pure v : Query α).read H) = v := rfl
-@[local simp, local shrincs_audit] private theorem read_query (phase input) : (query phase input).read H = H input := rfl
+@[local simp, shrincs_audit] theorem read_pure (v : α) : ((pure v : Query α).read H) = v := rfl
+@[local simp, shrincs_audit] theorem read_query (phase input) : (query phase input).read H = H input := rfl
 
-@[local simp, local shrincs_audit] private theorem id_bind (v : Id α) (f : α → Id β) : (v >>= f) = f v := rfl
-@[local simp, local shrincs_audit] private theorem id_map (v : Id α) (f : α → β) : (f <$> v) = f v := rfl
-@[local simp, local shrincs_audit] private theorem id_pure (v : α) : (pure v : Id α) = v := rfl
+@[local simp, shrincs_audit] theorem id_bind (v : Id α) (f : α → Id β) : (v >>= f) = f v := rfl
+@[local simp, shrincs_audit] theorem id_map (v : Id α) (f : α → β) : (f <$> v) = f v := rfl
+@[local simp, shrincs_audit] theorem id_pure (v : α) : (pure v : Id α) = v := rfl
 
 @[local simp, local shrincs_audit] private theorem read_list (xs : List α) (f : α → Query β) :
     (xs.mapM f).read H = xs.mapM (m := Id) (fun x => (f x).read H) := by
@@ -214,8 +214,10 @@ theorem read_verify (role msg sig ctx pk) :
     simp only [shrincs_audit,selection,recoverForest,tweak] <;> rfl
   · exact read_sfVerify ..
 
+variable [HashSemantics]
+
 theorem interact_result (k b n t a) :
-    (interact k b n t a).read sha256 = (run k b n t a).map fun (u,x) =>
+    (interact k b n t a).read evalHash = (run k b n t a).map fun (u,x) =>
       (u,x,Shrincs.verify x.message x.signature x.context k.publicKey.bytes) := by
   induction n generalizing t a with
   | zero => rfl
@@ -235,7 +237,7 @@ theorem interact_result (k b n t a) :
       split <;> simp only [shrincs_audit,read_sign,Oracle.sign_sha256,ih] <;> rfl
 
 theorem experiment_result (l b) (A : Adversary n) (e r) :
-    ((experiment l b A e r).audit sha256).1 = (play l b A e r).map fun (t,x) =>
+    ((experiment l b A e r).audit evalHash).1 = (play l b A e r).map fun (t,x) =>
       (t,x,Shrincs.verify x.message x.signature x.context (keyFromTape l e).publicKey.bytes) := by
   rw [audit_read]
   simp only [experiment,read_bind,read_generateKey,Oracle.generateKey_sha256,interact_result]

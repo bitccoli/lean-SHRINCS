@@ -3,8 +3,10 @@ import Scheme.StatefulSign
 
 namespace Shrincs.Stateless
 
+variable [HashSemantics]
+
 def th (seed : Node) (p : Position) (role : StatelessRole) (payload : Bytes) : Node :=
-  truncate16 (sha256 (paddedSeed seed ++ statelessAddressBytes p role ++ payload))
+  truncate16 (evalHash (paddedSeed seed ++ statelessAddressBytes p role ++ payload))
 
 /-- Extract a fixed number of big-endian base-2^b digits from a right-aligned integer. -/
 def digits (x bits count : Nat) : List Nat :=
@@ -97,8 +99,8 @@ def recoverLayers (seed msg : Node) (sig : List Node) : List Site → Node
 
 def randomizer (skPrf optRand : Node) (framed : Bytes) : Node :=
   let key := skPrf.val ++ List.replicate 48 (0 : UInt8)
-  let inner := sha256 (key.map (· ^^^ 0x36) ++ optRand.val ++ framed)
-  truncate16 (sha256 (key.map (· ^^^ 0x5c) ++ inner.val))
+  let inner := evalHash (key.map (· ^^^ 0x36) ++ optRand.val ++ framed)
+  truncate16 (evalHash (key.map (· ^^^ 0x5c) ++ inner.val))
 
 structure Selection where
   indices : List Nat
@@ -114,8 +116,8 @@ def selectDigest (digest : Digest) : Selection :=
 
 def select (pk : StatefulPublicKey) (r : Node) (framed : Bytes) : Selection :=
   let prefixBytes := r.val ++ pk.seed.val
-  let inner := sha256 (prefixBytes ++ pk.slRoot.val ++ framed)
-  selectDigest (sha256 (prefixBytes ++ inner.val ++ [0, 0, 0, 0]))
+  let inner := evalHash (prefixBytes ++ pk.slRoot.val ++ framed)
+  selectDigest (evalHash (prefixBytes ++ inner.val ++ [0, 0, 0, 0]))
 
 def Selection.bottom (sel : Selection) : Site := ⟨⟨0, sel.tree.toUInt64⟩, sel.leaf⟩
 def Selection.sites (sel : Selection) := (List.range Params.layers).map (layerSite sel.tree sel.leaf)
@@ -127,7 +129,9 @@ structure Signature where
   fors : SizedNodes 140
   ht : SizedNodes 220
 
+omit [HashSemantics] in
 @[simp] theorem digits_length (x b n) : (digits x b n).length = n := by simp [digits]
+omit [HashSemantics] in
 @[simp] theorem twDigits_length (msg) : (twDigits msg).length = 35 := by simp [twDigits]
 @[simp] theorem twValues_length (seed sk site c ds) : (twValues seed sk site c ds).length = ds.length := by
   induction ds generalizing c <;> simp [twValues, *]

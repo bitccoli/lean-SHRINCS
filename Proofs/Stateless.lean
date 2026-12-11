@@ -2,8 +2,11 @@ import Scheme.Stateless
 import Proofs.WotsC
 
 namespace Shrincs
+
+variable [HashSemantics]
 namespace Merkle
 
+omit [HashSemantics] in
 /-- At each height the sibling index is forest-wide, as is the parent index. -/
 theorem climb_path (leaf branch level index n) :
     climb branch level index (value leaf branch level index) (path leaf branch level index n) =
@@ -31,6 +34,7 @@ theorem climb_path (leaf branch level index n) :
 end Merkle
 namespace Stateless
 
+omit [HashSemantics] in
 private theorem digits_bound {x n d : Nat} (h : d ∈ digits x 4 n) : d ≤ 15 := by
   obtain ⟨i, _, rfl⟩ := List.mem_map.mp h
   have := Nat.mod_lt (x >>> (4*i)) (by decide : 0 < 2^4)

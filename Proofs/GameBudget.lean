@@ -1,6 +1,8 @@
 import Proofs.Forgery
 
 namespace Shrincs.Security
+
+variable [HashSemantics]
 open Stateless
 
 private def gates (seed : Node) (tree : Tree Node) := (tree.eval seed).calls.length
@@ -76,7 +78,7 @@ theorem opening_gates {pk x o} (h : opening pk x = some o) :
       simp [Selection.sites,Params.layers]
       omega
 
-private theorem run_issued {k b fuel t a final x}
+theorem run_issued {k b fuel t a final x}
     (h : run k b fuel t a = some (final,x)) (ht : t.issued.length ≤ t.stateful+t.stateless) :
     final.issued.length ≤ final.stateful+final.stateless := by
   induction fuel generalizing t a with
@@ -98,7 +100,7 @@ private theorem run_issued {k b fuel t a final x}
       · apply ih h
         cases slot <;> split <;> simp_all [Bool.toNat] <;> omega
 
-theorem records_budget {l b A e r t x} (runEq : @play coins l b A e r = some (t,x))
+theorem records_budget {l b A e r t x} (runEq : @play _ coins l b A e r = some (t,x))
     (charged : within b (keyFromTape l e).publicKey t x = true) :
     (records (keyFromTape l e).publicKey t).length ≤ b.stateful+b.stateless := by
   have issued := run_issued runEq (by decide)
@@ -106,7 +108,7 @@ theorem records_budget {l b A e r t x} (runEq : @play coins l b A e r = some (t,
   simp only [Bool.and_eq_true,decide_eq_true_eq] at limits
   exact Nat.le_trans (List.length_filterMap_le ..) (by omega)
 
-theorem book_budget {l b A e r t x} (runEq : @play coins l b A e r = some (t,x))
+theorem book_budget {l b A e r t x} (runEq : @play _ coins l b A e r = some (t,x))
     (charged : within b (keyFromTape l e).publicKey t x = true) :
     (book (keyFromTape l e).publicKey t).length ≤ 256*(b.stateful+b.stateless) := by
   let pk := (keyFromTape l e).publicKey

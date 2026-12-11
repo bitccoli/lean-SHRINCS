@@ -3,10 +3,13 @@ import Proofs.WotsC
 import Proofs.SignatureCodec
 
 namespace Shrincs.Binding
+
+variable [HashSemantics]
 open WotsC
-attribute [local irreducible] sha256
+attribute [local irreducible] evalHash
 
 private def nibbles (bs : Bytes) := bs.flatMap fun b => [b.toNat/16,b.toNat%16]
+omit [HashSemantics] in
 private theorem nibbles_inj {xs ys : Bytes} (h : nibbles xs = nibbles ys) : xs = ys := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp_all [nibbles]
@@ -18,12 +21,14 @@ private theorem nibbles_inj {xs ys : Bytes} (h : nibbles xs = nibbles ys) : xs =
       obtain ⟨hh,hl,ht⟩ := List.cons.inj h |>.imp_right List.cons.inj
       rw [UInt8.toNat_inj.mp (show x.toNat = y.toNat by omega), ih ht]
 
+omit [HashSemantics] in
 private theorem decoded {word : Node} {ds} (h : wotsDigits word = some ds) : nibbles word.val = ds := by
   unfold wotsDigits at h
   dsimp only at h
   split at h <;> cases h
   rfl
 
+omit [HashSemantics] in
 theorem decoded_word_unique {u v ds} (a : wotsDigits u = some ds) (b : wotsDigits v = some ds) : u = v :=
   Subtype.ext (nibbles_inj ((decoded a).trans (decoded b).symm))
 
@@ -45,7 +50,7 @@ theorem grind_binding (seed p) (m m' : Digest) (c c' : UInt16) (ds)
 def chainInput (seed : Node) (p : Position) (c j : Nat) (x : Node) :=
   paddedSeed seed ++ addressBytes p (.chain c.toUInt32 j.toUInt32) ++ x.val
 
-def chain (seed : Node) (p : Position) (c j : Nat) := chainHash sha256 seed p c.toUInt32 j.toUInt32
+def chain (seed : Node) (p : Position) (c j : Nat) := chainHash evalHash seed p c.toUInt32 j.toUInt32
 
 def ChainCollision (seed : Node) (p : Position) :=
   ∃ c j x y, Collision (chainInput seed p c j x) (chainInput seed p c j y)
@@ -63,6 +68,7 @@ private theorem sf_collision {seed p} (h : StepCollision (chain seed p)) : Chain
   obtain ⟨c,j,x,y,ne,eq⟩ := h
   exact ⟨c,j,x,y,fun hb => ne (Subtype.ext (List.append_cancel_left hb)),eq⟩
 
+omit [HashSemantics] in
 private theorem merge_chain (step : Step) (c j n x y) (diff : x ≠ y)
     (eq : walk (step c) j x n = walk (step c) j y n) : StepCollision step := by
   induction n generalizing j x y with
@@ -72,6 +78,7 @@ private theorem merge_chain (step : Step) (c j n x y) (diff : x ≠ y)
     · exact ⟨c,j,x,y, diff, join⟩
     · exact ih _ _ _ join eq
 
+omit [HashSemantics] in
 private theorem earlier (step : Step) (c a b v w) (less : b < a) (bound : a ≤ 15)
     (eq : walk (step c) a v (remaining a) = walk (step c) b w (remaining b)) :
     StepCollision step ∨ ∃ j x, a = j+1 ∧ step c j x = v := by
@@ -121,6 +128,7 @@ theorem descending (step : Step) (start ds es vs ws) (lv : vs.length = ds.length
             · exact Or.inl col
             · exact Or.inr ⟨i+1,j,t,x,d,vh, by simpa [Nat.add_assoc, Nat.add_comm 1] using pre⟩
 
+omit [HashSemantics] in
 theorem equal_digits_fork (step : Step) (start ds vs ws)
     (lv : vs.length = ds.length) (lw : ws.length = ds.length) (diff : vs ≠ ws)
     (eq : WotsC.endpoints (step) start ds vs = WotsC.endpoints (step) start ds ws) :
@@ -142,6 +150,7 @@ theorem equal_digits_fork (step : Step) (start ds vs ws)
             (fun he => diff (congrArg (List.cons v) he)) (List.cons.inj eq).2
         · exact merge_chain _ _ _ _ _ _ hv (List.cons.inj eq).1
 
+omit [HashSemantics] in
 theorem tips_inj {xs ys : List Node} (eq : xs.flatMap Subtype.val = ys.flatMap Subtype.val) :
     xs = ys := by
   induction xs generalizing ys with
@@ -159,7 +168,7 @@ theorem tips_inj {xs ys : List Node} (eq : xs.flatMap Subtype.val = ys.flatMap S
 def tipsInput (seed : Node) (p : Position) (vs : List Node) :=
   paddedSeed seed ++ addressBytes p .wotsPk ++ vs.flatMap Subtype.val
 
-theorem recovered_tips {seed p m c vs leaf} (ok : recover sha256 seed p m c vs = some leaf) :
+theorem recovered_tips {seed p m c vs leaf} (ok : recover evalHash seed p m c vs = some leaf) :
     ∃ ds, digitsAt seed p m c = some ds ∧ vs.length = ds.length ∧
       Hash16 (tipsInput seed p (endpoints (chain seed p) 0 ds vs)) = leaf := by
   unfold recover at ok
@@ -184,7 +193,7 @@ theorem recovered_tips {seed p m c vs leaf} (ok : recover sha256 seed p m c vs =
 /-- Two distinct digest/counter inputs accepted at the same WOTS+C leaf. The
     first opening supplies the targets for the preimage alternative. -/
 theorem wots_binding (seed p m m' c c' vs ws leaf)
-    (a : recover sha256 seed p m c vs = some leaf) (b : recover sha256 seed p m' c' ws = some leaf)
+    (a : recover evalHash seed p m c vs = some leaf) (b : recover evalHash seed p m' c' ws = some leaf)
     (distinct : (m,c) ≠ (m',c')) :
     Collision (grindInput seed p m c) (grindInput seed p m' c') ∨
     (∃ xs ys, Collision (tipsInput seed p xs) (tipsInput seed p ys)) ∨
@@ -209,8 +218,8 @@ theorem wots_binding (seed p m m' c c' vs ws leaf)
 /-- Same digest and counter with different chain values. A merger must occur
     inside a chain or in the final compression of the 32 tips. -/
 theorem same_input_binding (seed p m c vs ws leaf) (diff : vs ≠ ws)
-    (a : WotsC.recover sha256 seed p m c vs = some leaf)
-    (b : WotsC.recover sha256 seed p m c ws = some leaf) :
+    (a : WotsC.recover evalHash seed p m c vs = some leaf)
+    (b : WotsC.recover evalHash seed p m c ws = some leaf) :
     (∃ xs ys, Collision (tipsInput seed p xs) (tipsInput seed p ys)) ∨ ChainCollision seed p := by
   obtain ⟨ds,hd,lv,ha⟩ := recovered_tips a
   obtain ⟨es,he,lw,hb⟩ := recovered_tips b

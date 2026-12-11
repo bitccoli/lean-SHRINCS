@@ -3,6 +3,8 @@ import Proofs.GameBudget
 import Proofs.DigestReuse
 
 namespace Shrincs.Security
+
+variable [HashSemantics]
 open Stateless
 /-- Provenance of the only SF WOTS word and of every singleton raw leaf in
     a decoded verifier opening. Raw internal nodes consume two or ten words. -/
@@ -141,7 +143,7 @@ def exposedTargets (pk : StatefulPublicKey) (t : Transcript) :=
 theorem exposed_iff {pk t x} : Exposed [pk.sfRoot,pk.slRoot] (book pk t) x ↔ x ∈ exposedTargets pk t := by
   simp only [Exposed,exposedTargets,List.mem_append,List.mem_flatMap]
 
-theorem target_budget {l b A e r t x} (runEq : @play coins l b A e r = some (t,x))
+theorem target_budget {l b A e r t x} (runEq : @play _ coins l b A e r = some (t,x))
     (charged : within b (keyFromTape l e).publicKey t x = true) :
     (exposedTargets (keyFromTape l e).publicKey t).length ≤ 2+9216*(b.stateful+b.stateless) := by
   have sz := book_budget runEq charged
@@ -171,7 +173,7 @@ theorem target_budget {l b A e r t x} (runEq : @play coins l b A e r = some (t,x
 namespace ForestCoverage
 def inner (pk : StatefulPublicKey) (r : Node) (f : Bytes) := r.val ++ pk.seed.val ++ pk.slRoot.val ++ f
 def outer (pk : StatefulPublicKey) (r : Node) (f : Bytes) :=
-  r.val ++ pk.seed.val ++ (sha256 (inner pk r f)).val ++ [0,0,0,0]
+  r.val ++ pk.seed.val ++ (evalHash (inner pk r f)).val ++ [0,0,0,0]
 
 end ForestCoverage
 
@@ -187,7 +189,7 @@ def descriptorInputs (pk : StatefulPublicKey) (x : Triple) (o : Opening) : List 
 private theorem sf_descriptor {pk x o p w} (op : opening pk x = some o)
     (pos : o.header.sfPosition = some p) (ch : o.challenge = .inl w) :
     ∃ r c f, o.header = .sf p r c ∧ boundMessage x.context pk.slRoot x.message = .ok f ∧
-      grindHash sha256 pk.seed p (messageHash sha256 r pk.seed pk.sfRoot p f) c = w := by
+      grindHash evalHash pk.seed p (messageHash evalHash r pk.seed pk.sfRoot p f) c = w := by
   cases dec : decodeSignature x.signature with
   | none => simp [opening,dec] at op
   | some sig =>

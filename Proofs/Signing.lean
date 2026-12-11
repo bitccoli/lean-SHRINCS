@@ -2,8 +2,11 @@ import Scheme.StatefulSign
 import Proofs.WotsC
 
 namespace Shrincs
+
+variable [HashSemantics]
 namespace WotsC
 
+omit [HashSemantics] in
 theorem grind_sound {test : UInt16 → Option (List Nat)} {start fuel c ds}
     (h : grind test start fuel = some (c, ds)) : test c = some ds := by
   induction fuel generalizing start with
@@ -14,6 +17,7 @@ theorem grind_sound {test : UInt16 → Option (List Nat)} {start fuel c ds}
     · cases h; assumption
     · exact ih h
 
+omit [HashSemantics] in
 /-- A successful bounded search skips only invalid counters. The natural-number
     interval makes the absence of wraparound explicit for the 16-bit caller. -/
 theorem grind_first {test : UInt16 → Option (List Nat)} {start fuel c ds}
@@ -55,7 +59,7 @@ private theorem tips_recover (k : StatefulSecretKey) (p : Position) (c : Nat) (d
 
 theorem recover_signed (k : StatefulSecretKey) (loc : Location) (m : Digest) {c ds}
     (h : digitsAt k.publicKey.seed loc.position m c = some ds) :
-    Id.run (recover sha256 k.publicKey.seed loc.position m c (chains k loc.position 0 ds)) =
+    Id.run (recover evalHash k.publicKey.seed loc.position m c (chains k loc.position 0 ds)) =
       some (publicLeaf k loc) := by
   obtain ⟨hlen, _, hd⟩ := digit_facts h
   unfold digitsAt at h
@@ -86,7 +90,7 @@ def foldPath [Monad m] (hash : Hash m) (seed : Node) (p : Location) (node : Node
 
 theorem wire_fold (seed : Node) (p : Position) (leaf : Node) (path : List Node)
     (len : path.length ≤ p.location.depth) :
-    rootFromPath sha256 seed p leaf path = foldPath sha256 seed p.location leaf path := by
+    rootFromPath evalHash seed p leaf path = foldPath evalHash seed p.location leaf path := by
   induction path generalizing p leaf with
   | nil => rfl
   | cons x xs ih =>
@@ -116,15 +120,16 @@ def ancestor (p : Location) : Nat → Location
   | n+1 => ancestor ⟨p.depth-1, p.index/2⟩ n
 
 theorem fold_append (seed : Node) (p : Location) (leaf : Node) (a b : List Node) :
-    foldPath sha256 seed p leaf (a ++ b) =
-    foldPath sha256 seed (ancestor p a.length)
-      (foldPath sha256 seed p leaf a) b := by
+    foldPath evalHash seed p leaf (a ++ b) =
+    foldPath evalHash seed (ancestor p a.length)
+      (foldPath evalHash seed p leaf a) b := by
   induction a generalizing p leaf with
   | nil => rfl
   | cons x xs ih =>
     simp only [List.cons_append, foldPath, bind, List.length_cons]
     split <;> apply ih
 
+omit [HashSemantics] in
 private theorem ancestor_last (p : Location) (n : Nat) :
     ancestor p (n+1) = ⟨(ancestor p n).depth-1, (ancestor p n).index/2⟩ := by
   induction n generalizing p with
@@ -135,7 +140,7 @@ theorem opening_correct (shape : TreeShape) (leaf : Location → Node) (seed : N
     (target p : Location) (fuel : Nat) (path : List Node)
     (h : opening shape leaf seed target p fuel = some path) :
     target.depth = p.depth + path.length ∧ ancestor target path.length = p ∧
-    foldPath sha256 seed target (leaf target) path = value shape leaf seed p fuel := by
+    foldPath evalHash seed target (leaf target) path = value shape leaf seed p fuel := by
   induction fuel generalizing p path with
   | zero =>
     simp only [opening] at h

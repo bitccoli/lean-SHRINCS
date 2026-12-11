@@ -1,6 +1,8 @@
 import Proofs.OpeningSources
 
 namespace Shrincs.Security
+
+variable [HashSemantics]
 open WotsC
 
 def stepInput (seed : Node) (k : WotsKey) (c j : Nat) (v : Node) : Bytes :=

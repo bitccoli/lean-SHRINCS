@@ -3,6 +3,8 @@ import Model.HashGames
 
 namespace Shrincs.Security
 
+variable [HashSemantics]
+
 private theorem checked_facts {pk x o} (h : checked pk x = some o) :
     opening pk x = some o ∧ (o.tree.eval pk.seed).value = o.header.root pk := by
   simp [checked,Option.filter_eq_some_iff] at h
@@ -15,6 +17,7 @@ private theorem record_facts {pk t r} (h : r ∈ records pk t) :
   subst r
   exact ⟨hx,ho⟩
 
+omit [HashSemantics] in
 private theorem root_exposed (h : Header) (pk : StatefulPublicKey) (rs : List Call) :
     Exposed [pk.sfRoot,pk.slRoot] rs (h.root pk) := by cases h <;> simp [Exposed,Header.root]
 

@@ -3,6 +3,8 @@ import Proofs.TranscriptBinding
 
 namespace Shrincs.Security
 
+variable [HashSemantics]
+
 structure Record where
   triple : Triple
   opening : Opening
@@ -55,6 +57,7 @@ noncomputable def hashEvent (b : Budget) (kind : Risk) (k : StatefulSecretKey)
 
 def samples (coins : Nat) := 2^384 * coins
 
+omit [HashSemantics] in
 theorem sample_count (coins : Nat) : (tapes coins).length = samples coins := by
   have productLength {α β : Type} (xs : List α) (ys : List β) :
       (xs.flatMap fun x => ys.map (x,·)).length = xs.length * ys.length := by

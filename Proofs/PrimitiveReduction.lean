@@ -4,6 +4,8 @@ import Proofs.ForgeryBound
 
 namespace Shrincs.Security
 
+variable [HashSemantics]
+
 /-- Serialized SHA inputs from a public verifier gate, including every
     intermediate WOTS step that the compressed gate representation omits. -/
 def Call.rawInputs (seed : Node) (c : Call) : List Bytes :=
@@ -16,7 +18,7 @@ def publicInputs (pk : StatefulPublicKey) (t : Transcript) (x : Triple) (o : Ope
     (((o.tree.eval pk.seed).calls ++ book pk t).flatMap (Call.rawInputs pk.seed))
 
 def SelectorCollision (bs : List Bytes) :=
-  ∃ a ∈ bs, ∃ b ∈ bs, a ≠ b ∧ ForestCoverage.firstAddress (sha256 a) = ForestCoverage.firstAddress (sha256 b)
+  ∃ a ∈ bs, ∃ b ∈ bs, a ≠ b ∧ ForestCoverage.firstAddress (evalHash a) = ForestCoverage.firstAddress (evalHash b)
 
 /-- Candidate gate has a previously unlogged compressed input, or the candidate
     supplies the step immediately preceding a logged WOTS disclosure. -/
@@ -32,9 +34,10 @@ def OpeningPreimage (pk : StatefulPublicKey) (t : Transcript) (o : Opening) (inp
 
 /-- All three alternatives are raw SHA input games. They inspect queries and
     public disclosures without testing the candidate's final root equality. -/
-theorem primitive_reduction {b pk t x} (h : wins b pk t x = true) {inputs : List Bytes}
-    (capture : ∀ o, opening pk x = some o → publicInputs pk t x o ⊆ inputs) :
-    PrefixCollision inputs ∨ SelectorCollision inputs ∨
+theorem primitive_reduction_by {F : Prop} {b pk t x} (h : wins b pk t x = true) {inputs : List Bytes}
+    (capture : ∀ o, opening pk x = some o → publicInputs pk t x o ⊆ inputs)
+    (forest : ∀ o, opening pk x = some o → witness pk t x o .forestCoverage → PrefixCollision inputs ∨ F) :
+    PrefixCollision inputs ∨ F ∨
       ∃ o, opening pk x = some o ∧ OpeningPreimage pk t o inputs := by
   obtain ⟨o,op,risk,bad⟩ := extract_witness h
   have incl := capture o op
@@ -71,10 +74,20 @@ theorem primitive_reduction {b pk t x} (h : wins b pk t x = true) {inputs : List
     obtain ⟨rec,hr,a,ha,b,hb,col⟩ := stateful_digest_collision op bad
     exact Or.inl ⟨a,can ha,b,log hr hb,col⟩
   | forestCoverage =>
-    obtain ⟨rec,hr,a,ha,b,hb,ne,same⟩ := ForestCoverage.coverage_collision op bad
-    rcases same with prefixEq | addr
-    · exact Or.inl ⟨a,can ha,b,log hr hb,ne,prefixEq⟩
-    · exact Or.inr (Or.inl ⟨a,can ha,b,log hr hb,ne,addr⟩)
+    rcases forest o op bad with col | covered
+    · exact Or.inl col
+    · exact Or.inr (Or.inl covered)
+
+theorem primitive_reduction {b pk t x} (h : wins b pk t x = true) {inputs : List Bytes}
+    (capture : ∀ o, opening pk x = some o → publicInputs pk t x o ⊆ inputs) :
+    PrefixCollision inputs ∨ SelectorCollision inputs ∨
+      ∃ o, opening pk x = some o ∧ OpeningPreimage pk t o inputs := by
+  apply primitive_reduction_by h capture
+  intro o op bad
+  obtain ⟨rec,hr,a,ha,b,hb,ne,same⟩ := ForestCoverage.coverage_collision op bad
+  have ca := capture o op (List.mem_append_left _ (List.mem_append_left _ ha))
+  have cb := capture o op (List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨rec,hr,hb⟩)))
+  exact same.elim (fun eq => Or.inl ⟨a,ca,b,cb,ne,eq⟩) (fun eq => Or.inr ⟨a,ca,b,cb,ne,eq⟩)
 
 private theorem walk_inputs_length (seed k c j v n) :
     (walkInputs seed k c j v n).length = n := by
@@ -92,7 +105,7 @@ private theorem chain_inputs_length (seed k c ds vs) :
       have := ih (c+1) vs
       omega
 
-private theorem raw_width {ch pos c} (h : Source ch pos c) (seed) : (c.rawInputs seed).length ≤ 526 := by
+theorem raw_width {ch pos c} (h : Source ch pos c) (seed) : (c.rawInputs seed).length ≤ 526 := by
   cases c with
   | raw => simp [Call.rawInputs]
   | chains k w vs =>
@@ -107,6 +120,7 @@ private theorem raw_width {ch pos c} (h : Source ch pos c) (seed) : (c.rawInputs
       simp [WotsKey.digits] at len
       simp [Call.rawInputs]; omega
 
+omit [HashSemantics] in
 private theorem flat_bound {α β : Type} (xs : List α) (f : α → List β) (n : Nat)
     (h : ∀ x ∈ xs, (f x).length ≤ n) : (xs.flatMap f).length ≤ n*xs.length := by
   induction xs with
@@ -121,7 +135,7 @@ private theorem descriptor_width (pk x o) : (descriptorInputs pk x o).length ≤
   split <;> split <;> simp [Binding.digestInputs]
 
 /-- Safe extra raw-call budget for independently replaying all public proofs. -/
-theorem replay_budget {l b A e r t x o} (runEq : @play coins l b A e r = some (t,x))
+theorem replay_budget {l b A e r t x o} (runEq : @play _ coins l b A e r = some (t,x))
     (charged : within b (keyFromTape l e).publicKey t x = true)
     (op : opening (keyFromTape l e).publicKey x = some o) :
     (publicInputs (keyFromTape l e).publicKey t x o).length ≤ 134659*(1+b.stateful+b.stateless) := by

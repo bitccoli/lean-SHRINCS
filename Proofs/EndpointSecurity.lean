@@ -1,6 +1,8 @@
 import Model.HashTranscript
 
 namespace Shrincs.Security
+
+variable [HashSemantics]
 open Stateless
 
 /-- Big-endian positional value of a digit list. -/
@@ -8,6 +10,7 @@ def radixValue (base : Nat) : List Nat → Nat
   | [] => 0
   | d::ds => base^ds.length*d + radixValue base ds
 
+omit [HashSemantics] in
 theorem radix_digits (x bits n : Nat) :
     radixValue (2^bits) (digits x bits n) = x % (2^bits)^n := by
   induction n with
@@ -17,6 +20,7 @@ theorem radix_digits (x bits n : Nat) :
       simp [digits,List.range_succ]
     rw [cons,radixValue,digits_length,ih,Nat.pow_succ,Nat.mod_mul,Nat.shiftRight_eq_div_pow,Nat.pow_mul,Nat.add_comm]
 
+omit [HashSemantics] in
 private theorem radix_mono (base : Nat) (xs ys : List Nat) (sz : xs.length = ys.length)
     (le : ∀ z ∈ xs.zip ys, z.1 ≤ z.2) : radixValue base xs ≤ radixValue base ys := by
   induction xs generalizing ys with
@@ -30,6 +34,7 @@ private theorem radix_mono (base : Nat) (xs ys : List Nat) (sz : xs.length = ys.
       exact Nat.add_le_add (Nat.mul_le_mul_left _ (le (x,y) (by simp)))
         (ih _ hl (fun z hz => le z (by simp [hz])))
 
+omit [HashSemantics] in
 private theorem msg_sum (x) : (digits x 4 32).sum ≤ 480 := by
   have aux (xs : List Nat) (h : ∀ d ∈ xs, d ≤ 15) : xs.sum ≤ 15*xs.length := by
     induction xs with

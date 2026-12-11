@@ -3,6 +3,8 @@ import Proofs.Wallet
 
 namespace Shrincs.Security
 
+variable [HashSemantics]
+
 @[ext] structure Triple where
   context : Bytes
   message : Bytes
@@ -44,7 +46,7 @@ def run (k : StatefulSecretKey) (limit : Budget) : Nat → Transcript → Progra
   | _+1, t, .finish x => some (t,x)
   | fuel+1, t, .hash bs next =>
     let used := t.direct + Cost.blocks bs.length
-    if used ≤ limit.hash then run k limit fuel {t with direct := used} (next (sha256 bs)) else none
+    if used ≤ limit.hash then run k limit fuel {t with direct := used} (next (evalHash bs)) else none
   | fuel+1, t, .sign req next =>
     let reservation := if req.reserve then Wallet.reserve k.layout t.wallet else (t.wallet,none)
     let sf := t.stateful + reservation.2.isSome.toNat

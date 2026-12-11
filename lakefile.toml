@@ -9,7 +9,7 @@ globs = ["Shrincs", "Scheme.+", "Model.+", "Proofs.+", "Statements.+", "ThirdPar
 
 [[lean_lib]]
 name = "Checks"
-roots = ["Tests.Phase1", "Tests.Phase2", "Tests.Phase3", "Tests.Phase4", "Tests.Phase5", "Tests.Phase6", "Tests.Phase7"]
+roots = ["Tests.Phase1", "Tests.Phase2", "Tests.Phase3", "Tests.Phase4", "Tests.Phase5", "Tests.Phase6", "Tests.Phase7", "Tests.Phase8", "Tests.Phase9"]
 globs = ["Tests.+"]
 leanOptions = { warningAsError = true }
 
@@ -20,3 +20,11 @@ root = "Tests.Interop"
 [[lean_exe]]
 name = "phase5Costs"
 root = "Tests.CostInterop"
+
+[[lean_exe]]
+name = "bitcoinShrincs"
+root = "Integration.Bitcoin"
+
+[[lean_exe]]
+name = "pythonBase2b"
+root = "Integration.PythonBase2b"

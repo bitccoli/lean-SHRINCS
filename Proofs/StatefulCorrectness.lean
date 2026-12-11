@@ -4,6 +4,8 @@ import Proofs.Opening
 
 namespace Shrincs
 
+variable [HashSemantics]
+
 /-- The BIP signer consumes a secret key whose stored FXMSS root agrees with
     its seeds and layout. The stateless root may be any 16 bytes for this theorem. -/
 theorem signStateful_verifies (k : StatefulSecretKey) (message ctx sig : Bytes) (q : UInt64)
@@ -23,7 +25,7 @@ theorem signStateful_verifies (k : StatefulSecretKey) (message ctx sig : Bytes) 
       let p := loc.position
       let pk := k.publicKey
       let r := k.randomizer p framed
-      let m := Id.run (messageHash sha256 r pk.seed pk.sfRoot p framed)
+      let m := Id.run (messageHash evalHash r pk.seed pk.sfRoot p framed)
       cases hg : WotsC.grind (WotsC.digitsAt pk.seed p m) 0 65536 with
       | none => simp [p, pk, r, m, Id.run] at hg; simp [hg, throw] at signed
       | some g =>
@@ -62,7 +64,7 @@ theorem signStateful_verifies (k : StatefulSecretKey) (message ctx sig : Bytes) 
           st, bind, pure]
         dsimp only [pk, p, m, r, Id.run] at recovers
         rw [recovers]
-        change (rootFromPath sha256 pk.seed p (WotsC.publicLeaf k loc) path).val == pk.sfRoot.val
+        change (rootFromPath evalHash pk.seed p (WotsC.publicLeaf k loc) path).val == pk.sfRoot.val
         rw [Fxmss.wire_fold _ _ _ _ (by rw [posRound]; omega)]
         rw [posRound, folds]
         exact beq_iff_eq.mpr (congrArg Subtype.val keyValid)

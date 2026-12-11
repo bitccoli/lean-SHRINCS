@@ -2,6 +2,8 @@ import Scheme.WotsC
 
 namespace Shrincs
 
+variable [HashSemantics]
+
 structure StatefulSignature where
   position : Position
   randomizer : Node
@@ -66,6 +68,6 @@ def verifyStatefulWith [Monad m] (hash : Hash m) (message sig ctx pk : Bytes) : 
   return (← rootFromPath hash key.seed s.position leaf s.path).val == key.sfRoot.val
 
 def verifyStateful (message sig ctx pk : Bytes) : Bool :=
-  Id.run (verifyStatefulWith sha256 message sig ctx pk)
+  Id.run (verifyStatefulWith evalHash message sig ctx pk)
 
 end Shrincs

@@ -2,6 +2,8 @@ import Scheme.StatefulHash
 
 namespace Shrincs
 
+variable [HashSemantics]
+
 inductive TreeShape where
   | ux | bx
   deriving Repr, DecidableEq
@@ -55,7 +57,7 @@ def value (shape : TreeShape) (leaf : Location → Node) (seed : Node) (p : Loca
   | 0 => leaf p
   | fuel + 1 =>
     if shape = .ux ∧ p.index = 1 then leaf p else
-    parentHash sha256 seed p.position (value shape leaf seed (child p 0) fuel)
+    parentHash evalHash seed p.position (value shape leaf seed (child p 0) fuel)
       (value shape leaf seed (child p 1) fuel)
 
 /-- Follow the target's index bits from the root. Only sibling subtrees need hashing.

@@ -2,7 +2,9 @@ import Proofs.StatefulCost
 import Proofs.StatelessCost
 
 namespace Shrincs.Cost
-attribute [local irreducible] sha256
+
+variable [HashSemantics]
+attribute [local irreducible] evalHash
 
 /-- Classification of every execution, including rejected encodings and root mismatches. -/
 inductive Outcome (mode : SeedMode) (framed : Nat) : Bool → Bool → Nat → Prop where
@@ -13,6 +15,7 @@ inductive Outcome (mode : SeedMode) (framed : Nat) : Bool → Bool → Nat → P
   | slh (steps : Nat) (lo : 225 ≤ steps) (hi : steps ≤ 2550) (result) :
       Outcome mode framed true result (slWork mode framed steps)
 
+omit [HashSemantics] in
 private theorem frame_length {ctx root msg framed} (h : boundMessage ctx root msg = .ok framed) :
     framed.length = 18+ctx.length+msg.length := by
   unfold boundMessage at h

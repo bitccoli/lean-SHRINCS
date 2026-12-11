@@ -2,7 +2,9 @@ import Scheme.Hybrid
 
 namespace Shrincs.Binding
 
-abbrev Hash16 (bs : Bytes) := truncate16 (sha256 bs)
+variable [HashSemantics]
+
+abbrev Hash16 (bs : Bytes) := truncate16 (evalHash bs)
 
 /-- Both witnesses carry the actual, complete inputs to the truncated hash. -/
 def Collision (a b : Bytes) := a ≠ b ∧ Hash16 a = Hash16 b
@@ -14,6 +16,7 @@ private def fold {P : Type} (advance : P → P) (left : P → Bool) (hash : P �
     let q := advance p
     fold advance left hash q (if left p then hash q leaf x else hash q x leaf) xs
 
+omit [HashSemantics] in
 private theorem fork {P : Type} (next : P → P) (left : P → Bool) (H : P → Node → Node → Node)
     (p a b xs ys) (diff : a ≠ b) (depth : xs.length = ys.length)
     (same : fold next left H p a xs = fold next left H p b ys) :
@@ -33,6 +36,7 @@ private theorem fork {P : Type} (next : P → P) (left : P → Bool) (H : P → 
         · exact ⟨_,_,_,_,_, fun h => diff (congrArg Prod.fst h), join⟩
         · exact ih _ _ _ _ join (by simpa using depth) same
 
+omit [HashSemantics] in
 private theorem distinct_pair (pre : Bytes) (a b x y : Node) (d : (a,b) ≠ (x,y)) :
     pre ++ (a.val ++ b.val) ≠ pre ++ (x.val ++ y.val) := by
   intro h
@@ -43,8 +47,8 @@ private theorem distinct_pair (pre : Bytes) (a b x y : Node) (d : (a,b) ≠ (x,y
 private def up (p : Position) : Position := ⟨p.height+1,p.index >>> 1⟩
 private def even (p : Position) := p.index &&& 1 == 0
 
-private theorem sf_fold (seed p v xs) : rootFromPath sha256 seed p v xs =
-    fold up even (parentHash sha256 seed) p v xs := by
+private theorem sf_fold (seed p v xs) : rootFromPath evalHash seed p v xs =
+    fold up even (parentHash evalHash seed) p v xs := by
   induction xs generalizing p v with
   | nil => rfl
   | cons x xs ih =>
@@ -53,7 +57,7 @@ private theorem sf_fold (seed p v xs) : rootFromPath sha256 seed p v xs =
 
 /-- A fork in two FXMSS openings at one wire position yields a same-address collision. -/
 theorem fxmss_binding (seed p a b xs ys) (diff : a ≠ b) (depth : xs.length = ys.length)
-    (same : rootFromPath sha256 seed p a xs = rootFromPath sha256 seed p b ys) :
+    (same : rootFromPath evalHash seed p a xs = rootFromPath evalHash seed p b ys) :
     ∃ (q : Position) (l r l' r' : Node), let pre := paddedSeed seed ++ addressBytes q .tree
       Collision (pre ++ (l.val ++ r.val)) (pre ++ (l'.val ++ r'.val)) := by
   rw [sf_fold, sf_fold] at same
@@ -61,6 +65,7 @@ theorem fxmss_binding (seed p a b xs ys) (diff : a ≠ b) (depth : xs.length = y
   exact ⟨q,l,r,l',r',distinct_pair _ _ _ _ _ d,e⟩
 
 private def ascend (p : Nat × Nat) := (p.1+1,p.2/2)
+omit [HashSemantics] in
 private theorem sl_fold (H : Merkle.Branch) (h i v xs) : Merkle.climb H h i v xs =
     fold ascend (fun p => p.2%2 == 0) (fun p => H p.1 p.2) (h,i) v xs := by
   induction xs generalizing h i v with
