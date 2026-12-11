@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.SignDispatchSource
+import Proofs.GameSignSegments
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -78,7 +78,10 @@ run_elab
       ``sign_layers_at_height_sourced,``signLayersAtHeight_pinned,
       ``pinned_sign_layers_sourced,``stateless_tail_sourced,
       ``sl_sign_sourced,``sampled_sl_sign_sourced,
-      ``sign_dispatch_sourced,``sampled_sign_dispatch_sourced] do
+      ``sign_dispatch_sourced,``sampled_sign_dispatch_sourced,
+      ``sampled_sign_prefix_in_bind,
+      ``interact_sign_branch_shape,
+      ``sampled_interact_sign_prefix_sourced] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
