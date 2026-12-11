@@ -241,6 +241,8 @@ theorem sampled_game_byte_dags
     exact embedded_byte_dag_of_selected key tr segment.1 segment.2
       source suffix embedded
 
+variable [HashSemantics]
+
 /-- An edge is replayable from its producer's input when that input was
     public at the consumer's chronological prefix. This is only one source
     of disclosure: a public root or a signature can reveal an output prefix

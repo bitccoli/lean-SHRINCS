@@ -3,6 +3,7 @@ import Proofs.OriginByteSources
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
 attribute [local irreducible] released
+variable [HashSemantics]
 
 /-- A successful signing response cannot retract a previously released hash
     input as more calls are appended to the chronological trace. -/

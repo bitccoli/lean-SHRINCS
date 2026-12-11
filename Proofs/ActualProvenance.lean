@@ -130,6 +130,8 @@ def parents (tr : Trace) (i : Nat) : List Nat :=
       (tr[i]?).any fun consumer =>
         containsBytes consumer.input (truncate16 producer.output).val
 
+variable [HashSemantics]
+
 def firstVisibleAt (pk : StatefulPublicKey) (events : Schedule)
     (tr : Trace) (i : Nat) (a : Bytes) : Option Nat :=
   (List.range (i+1)).find? fun n =>
@@ -189,9 +191,11 @@ theorem row_replay {pk events seeds tr i node}
     cases h
     rfl
 
+omit [HashSemantics] in
 theorem parent_precedes {tr i j} (h : j ∈ parents tr i) : j < i := by
   exact List.mem_range.mp (List.mem_filter.mp h).1
 
+omit [HashSemantics] in
 theorem parent_has_matching_bytes {tr i j} (h : j ∈ parents tr i) :
     ∃ producer consumer, tr[j]? = some producer ∧ tr[i]? = some consumer ∧
       containsBytes consumer.input (truncate16 producer.output).val = true := by
@@ -237,6 +241,7 @@ theorem replay_has_prior {pk events seeds tr i node}
     cases h
     simpa [List.any_eq_true, beq_iff_eq] using replay
 
+omit [HashSemantics] in
 theorem no_replay_of_unique {tr : Trace} {i : Nat}
     (unique : (tr.map Entry.input).Nodup) (hi : i < tr.length) :
     ((tr.take i).any fun old => old.input == tr[i].input) = false := by

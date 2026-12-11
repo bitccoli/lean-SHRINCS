@@ -2,6 +2,7 @@ import Proofs.OriginDisclosureEdges
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
+set_option exponentiation.threshold 512
 
 /-- A 128-bit digest prefix is explicitly present in the public key, after
     key generation completes, or in a successful signing response already
@@ -17,6 +18,62 @@ def publishedPrefix (pk : StatefulPublicKey)
           (signed event).any (fun response =>
             containsBytes response.signature node.val)
 
+section Clock
+variable [HashSemantics]
+
+/-- Response clocks never precede the prefix clock at which the public
+    adversary program starts. -/
+theorem responses_clock_ge (k : StatefulSecretKey) (b : Budget)
+    (fuel : Nat) (t : Transcript) (program : Program) (clock : Nat) :
+    ∀ event ∈ responses k b fuel t program clock, clock ≤ event.1 := by
+  induction fuel generalizing t program clock with
+  | zero =>
+      intro event member
+      simp [responses] at member
+  | succ fuel ih =>
+      cases program with
+      | finish _ =>
+          intro event member
+          simp [responses] at member
+      | hash input next =>
+          intro event member
+          simp only [responses] at member
+          split at member
+          · rcases List.mem_cons.mp member with rfl | tail
+            · omega
+            · exact Nat.le_trans (by omega)
+                (ih _ _ (clock+1) event tail)
+          · contradiction
+      | sign request next =>
+          intro event member
+          simp only [responses] at member
+          generalize er :
+            (if request.reserve then Wallet.reserve k.layout t.wallet
+              else (t.wallet,none)) = reservation at member
+          split at member
+          · contradiction
+          · rcases List.mem_cons.mp member with rfl | tail
+            · omega
+            · exact Nat.le_trans (by omega)
+                (ih _ _ _ event tail)
+
+/-- In the actual Bitcoin experiment, every response is delivered at or
+    after the complete key-generation trace. -/
+theorem bitcoin_schedule_after_keygen (l : Layout) (b : Budget)
+    (A : Adversary n) (e : Fin (2^384)) (r : Fin n) :
+    let key := keyFromTape l e
+    let gen := Oracle.generateKey (query .keygen)
+      key.skSeed key.skPrf key.publicKey.seed l
+    ∀ event ∈ bitcoinSchedule l b A e r,
+      (gen.audit evalHash).2.length ≤ event.1 := by
+  intro key gen event member
+  exact responses_clock_ge key b
+    (b.stateful+b.stateless+b.hash+1) {}
+    (A r key.publicKey.bytes) (gen.audit evalHash).2.length
+    event member
+
+end Clock
+
 theorem published_prefix_iff (pk : StatefulPublicKey)
     (events : Schedule) (keygenEnd clock : Nat) (node : Node) :
     publishedPrefix pk events keygenEnd clock node = true ↔
@@ -27,6 +84,47 @@ theorem published_prefix_iff (pk : StatefulPublicKey)
             containsBytes response.signature node.val = true := by
   simp [publishedPrefix,List.any_eq_true,Option.any_eq_true,
     Bool.and_eq_true,decide_eq_true_eq,or_assoc]
+
+/-- If all signing responses occur after key generation, no public root or
+    signature prefix is published during key generation itself. -/
+theorem published_prefix_before_keygen (pk : StatefulPublicKey)
+    (events : Schedule) (keygenEnd clock : Nat) (node : Node)
+    (after : ∀ event ∈ events, keygenEnd ≤ event.1)
+    (early : clock < keygenEnd) :
+    publishedPrefix pk events keygenEnd clock node = false := by
+  cases known : publishedPrefix pk events keygenEnd clock node with
+  | false => rfl
+  | true =>
+      exfalso
+      rcases (published_prefix_iff pk events keygenEnd clock node).mp known with
+        ⟨ready,_⟩ | ⟨ready,_⟩ |
+          ⟨event,member,issued,_,_,_⟩
+      · omega
+      · omega
+      · have lower := after event member
+        omega
+
+section ActualClock
+variable [HashSemantics]
+
+theorem bitcoin_prefix_before_keygen (l : Layout) (b : Budget)
+    (A : Adversary n) (e : Fin (2^384)) (r : Fin n)
+    (clock : Nat) (node : Node)
+    (early :
+      clock <
+        ((Oracle.generateKey (query .keygen)
+          (keyFromTape l e).skSeed (keyFromTape l e).skPrf
+          (keyFromTape l e).publicKey.seed l).audit evalHash).2.length) :
+    publishedPrefix (keyFromTape l e).publicKey
+      (bitcoinSchedule l b A e r)
+      ((Oracle.generateKey (query .keygen)
+        (keyFromTape l e).skSeed (keyFromTape l e).skPrf
+        (keyFromTape l e).publicKey.seed l).audit evalHash).2.length
+      clock node = false := by
+  exact published_prefix_before_keygen _ _ _ clock node
+    (bitcoin_schedule_after_keygen l b A e r) early
+
+end ActualClock
 
 theorem public_sf_root (pk : StatefulPublicKey)
     (events : Schedule) (keygenEnd clock : Nat)
@@ -80,6 +178,8 @@ theorem ByteEdge.knownByPublication_iff
   | some producer =>
       simp [ByteEdge.knownByPublication,found,
         Bool.and_eq_true,decide_eq_true_eq]
+
+variable [HashSemantics]
 
 /-- The two explicit ways a reply byte is publicly reproducible at a
     consumer call: its full input was public, or its 128-bit output prefix
