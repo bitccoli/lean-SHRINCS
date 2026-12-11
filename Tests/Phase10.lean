@@ -1,6 +1,6 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
-import Proofs.StrongStatefulSigner
+import Proofs.StrongForsTree
 
 namespace Shrincs.Tests.Phase10
 open Security Shared ROM FirstHidden
@@ -123,7 +123,12 @@ run_elab
       ``active_grind_hash,``active_stateful_grind,
       ``active_fx_opening,``active_sf_chain_length,
       ``active_sf_chains,``active_sf_sign_tail,
-      ``active_sf_sign,``sampled_active_sf_sign] do
+      ``active_sf_sign,``sampled_active_sf_sign,
+      ``active_fors_secret,``active_fors_hash_from_node,
+      ``active_fors_leaf,``active_fors_parent,
+      ``active_fors_tree,``active_fors_path,
+      ``active_fors_open_at_height,``active_fors_open,
+      ``active_fors_open_batch] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
