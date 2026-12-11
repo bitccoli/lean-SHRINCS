@@ -3,6 +3,7 @@ import Lean.Util.CollectAxioms
 import Proofs.OriginXmssPath
 import Proofs.OriginXmssRoot
 import Proofs.OriginXmssRecover
+import Proofs.OriginXmssLayer
 import Proofs.OriginStatelessForsPrefix
 
 namespace Shrincs.Tests.Phase10
@@ -352,7 +353,11 @@ run_elab
       ``xmss_root_from_tips_origin_erases,
       ``xmss_origin_sound,
       ``xmss_origin_allDone,
-      ``xmss_origin_erases] do
+      ``xmss_origin_erases,
+      ``allValidOriginNodes_join,
+      ``xmss_layer_origin_sound,
+      ``xmss_layer_origin_allDone,
+      ``xmss_layer_origin_erases] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
