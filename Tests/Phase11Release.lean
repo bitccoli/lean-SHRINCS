@@ -8,7 +8,13 @@ run_elab
   let allowed := [`propext, `Quot.sound, `Classical.choice]
   for name in [
       ``Security.Work.first_leaf_predigit_not_replayed,
-      ``Security.Work.first_leaf_predigit_unreleased] do
+      ``Security.Work.first_leaf_predigit_unreleased,
+      ``Security.ROM.FirstHidden.run_sign_counts_within,
+      ``Security.ROM.FirstHidden.one_sign_schedule_length,
+      ``Security.ROM.FirstHidden.one_sign_schedule_unique,
+      ``Security.ROM.FirstHidden.bitcoinSchedule_unique,
+      ``Security.ROM.FirstHidden.bitcoinSchedule_only,
+      ``Security.Work.first_leaf_predigit_unreleased_bitcoin] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
