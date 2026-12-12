@@ -21,7 +21,8 @@ theorem fresh_prequery_honest_input
     (fresh : FreshPrequery pk t x tr last)
     (noConflict : ¬ TraceConflict truncate16 tr) :
     letI : HashSemantics := world last
-    ∃ a, HonestInput (keyProgram l e) t a ∧
+    ∃ o a y, opening pk x = some o ∧ y ∈ exposedTargets pk t ∧
+      Eligible pk t o a y ∧ HonestInput (keyProgram l e) t a ∧
       ∃ before entry after, tr = before ++ entry::after ∧
         ordinary entry.phase = true ∧ entry.input = a ∧
         a ∉ before.map Entry.input := by
@@ -53,7 +54,8 @@ theorem fresh_prequery_honest_input
     apply Classical.byContradiction
     intro ne
     exact noConflict ⟨row,rowMem,entry,entryMem,ne,rowOutput.trans outputMatch.symm⟩
-  refine ⟨a,?_,before,entry,after,split,role,input,freshBefore⟩
+  refine ⟨o,a,y,opened,target,eligible,?_,before,entry,after,
+    split,role,input,freshBefore⟩
   have va : v = a := rowInput.symm.trans (same.trans input)
   simpa [va] using source
 
@@ -168,18 +170,21 @@ theorem fresh_prequery_postkey_origin
     (fresh : FreshPrequery pk t x tr last)
     (noConflict : ¬ TraceConflict truncate16 tr) :
     letI : HashSemantics := world last
-    ∃ a, (∃ z ∈ t.issued, ∃ q rand,
+    ∃ o a y, opening pk x = some o ∧
+      y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
+      ((∃ z ∈ t.issued, ∃ q rand,
       let k := (keyProgram l e).read evalHash
       let p := Oracle.sign (query .signing) z.message z.context k q rand
       p.read evalHash = .ok z.signature ∧ a ∈ inputs evalHash p) ∨
       a ∈ inputs evalHash
-        (inspectAll ((keyProgram l e).read evalHash).publicKey t.issued) := by
+        (inspectAll ((keyProgram l e).read evalHash).publicKey t.issued)) := by
   letI : HashSemantics := world last
-  obtain ⟨a,source,before,entry,after,split,role,input,freshBefore⟩ :=
+  obtain ⟨o,a,y,opened,target,eligible,source,before,entry,after,
+    split,role,input,freshBefore⟩ :=
     fresh_prequery_honest_input run fresh noConflict
   have notKeygen := first_public_not_keygen run split role freshBefore
   rcases source with keygen | postkey
   · exact False.elim (notKeygen keygen)
-  · exact ⟨a,postkey⟩
+  · exact ⟨o,a,y,opened,target,eligible,postkey⟩
 
 end Shrincs.Security.ROM.FirstHidden
