@@ -92,6 +92,124 @@ def jointPublicQueries (release : Disclosure) : Query α → Table → Trace →
         let rest := jointPublicQueries release (next d) u (⟨role,a,d⟩::past)
         if ordinary role then a::rest else rest
 
+/-- A completed sampled prefix can be replaced by its continuation in the
+    joint stopped execution when neither stopping condition occurs in it. -/
+theorem joint_bind_done (release : Disclosure) (p : Query α)
+    (f : α → Query β) (s mid : Table) (past tr1 : Trace) (x : α)
+    (run : p.sample s = some (x,tr1,mid))
+    (hPrefix : jointStopped release p s past =
+      .done x (tr1.reverse ++ past)) :
+    jointStopped release (p >>= f) s past =
+      jointStopped release (f x) mid (tr1.reverse ++ past) := by
+  induction p generalizing s mid past tr1 x with
+  | done value =>
+      cases run
+      rfl
+  | ask role a next ih =>
+      simp only [Query.sample,Option.bind_eq_bind,Option.bind_eq_some_iff] at run
+      obtain ⟨⟨d,u⟩,answer,⟨v,es,finalTable⟩,sub,eq⟩ := run
+      cases eq
+      have noHit : hidden release past s role a = false := by
+        by_cases hit : hidden release past s role a = true
+        · simp [jointStopped,hit] at hPrefix
+        · exact Bool.eq_false_iff.mpr hit
+      have noReuse : prequeryReuse past role a = false := by
+        by_cases hit : prequeryReuse past role a = true
+        · simp [jointStopped,noHit,hit] at hPrefix
+        · exact Bool.eq_false_iff.mpr hit
+      have tailPrefix : jointStopped release (next d) u (⟨role,a,d⟩::past) =
+          .done v (es.reverse ++ ⟨role,a,d⟩::past) := by
+        simpa only [jointStopped,noHit,noReuse,Bool.false_eq_true,ite_false,
+          answer,List.reverse_cons,List.append_assoc,List.singleton_append]
+          using hPrefix
+      have tail := ih d u finalTable (⟨role,a,d⟩::past) es v sub tailPrefix
+      change jointStopped release
+        (Query.ask role a (fun d => next d >>= f)) s past = _
+      simp only [jointStopped,noHit,noReuse,Bool.false_eq_true,ite_false,
+        answer]
+      simpa only [List.reverse_cons,List.append_assoc,List.singleton_append]
+        using tail
+
+theorem jointPublicQueries_bind_done (release : Disclosure) (p : Query α)
+    (f : α → Query β) (s mid : Table) (past tr1 : Trace) (x : α)
+    (run : p.sample s = some (x,tr1,mid))
+    (hPrefix : jointStopped release p s past =
+      .done x (tr1.reverse ++ past)) :
+    jointPublicQueries release (p >>= f) s past =
+      (tr1.filter fun entry => ordinary entry.phase).map Entry.input ++
+      jointPublicQueries release (f x) mid (tr1.reverse ++ past) := by
+  induction p generalizing s mid past tr1 x with
+  | done value =>
+      cases run
+      rfl
+  | ask role a next ih =>
+      simp only [Query.sample,Option.bind_eq_bind,Option.bind_eq_some_iff] at run
+      obtain ⟨⟨d,u⟩,answer,⟨v,es,finalTable⟩,sub,eq⟩ := run
+      cases eq
+      have noHit : hidden release past s role a = false := by
+        by_cases hit : hidden release past s role a = true
+        · simp [jointStopped,hit] at hPrefix
+        · exact Bool.eq_false_iff.mpr hit
+      have noReuse : prequeryReuse past role a = false := by
+        by_cases hit : prequeryReuse past role a = true
+        · simp [jointStopped,noHit,hit] at hPrefix
+        · exact Bool.eq_false_iff.mpr hit
+      have tailPrefix : jointStopped release (next d) u (⟨role,a,d⟩::past) =
+          .done v (es.reverse ++ ⟨role,a,d⟩::past) := by
+        simpa only [jointStopped,noHit,noReuse,Bool.false_eq_true,ite_false,
+          answer,List.reverse_cons,List.append_assoc,List.singleton_append]
+          using hPrefix
+      have tail := ih d u finalTable (⟨role,a,d⟩::past) es v sub tailPrefix
+      change jointPublicQueries release
+        (Query.ask role a (fun d => next d >>= f)) s past = _
+      simp only [jointPublicQueries,noHit,noReuse,Bool.false_eq_true,
+        ite_false,answer,List.filter_cons,
+        List.reverse_cons,List.append_assoc,List.singleton_append]
+      cases ordinary role <;> simp [tail]
+
+theorem joint_sample_stop_or_done (release : Disclosure)
+    {p : Query α} {s last : Table} {x : α} {tr : Trace}
+    (run : p.sample s = some (x,tr,last)) (past : Trace) :
+    (jointStopped release p s past).isStop = true ∨
+      jointStopped release p s past =
+        .done x (tr.reverse ++ past) := by
+  induction p generalizing s last x tr past with
+  | done value =>
+      cases run
+      exact Or.inr rfl
+  | ask role a next ih =>
+      simp only [Query.sample,Option.bind_eq_bind,Option.bind_eq_some_iff] at run
+      obtain ⟨⟨d,u⟩,answer,⟨v,es,finalTable⟩,sub,eq⟩ := run
+      cases eq
+      by_cases hh : hidden release past s role a = true
+      · exact Or.inl (by simp [jointStopped,JointOutcome.isStop,hh])
+      by_cases reuse : prequeryReuse past role a = true
+      · exact Or.inl (by simp [jointStopped,JointOutcome.isStop,hh,reuse])
+      rcases ih d sub (⟨role,a,d⟩::past) with stop | done
+      · exact Or.inl (by simpa [jointStopped,hh,reuse,answer]
+          using stop)
+      · exact Or.inr (by
+          simp only [jointStopped,hh,reuse,Bool.false_eq_true,ite_false,
+            answer]
+          simpa only [List.reverse_cons,List.append_assoc,List.singleton_append]
+            using done)
+
+/-- If a successful bind stops, but its continuation is known to finish,
+    the stop occurred inside the prefix. -/
+theorem joint_bind_stop_in_prefix (release : Disclosure)
+    (p : Query α) (f : α → Query β) (s mid : Table)
+    (past tr1 : Trace) (x : α)
+    (run : p.sample s = some (x,tr1,mid))
+    (suffixDone : (jointStopped release (f x) mid
+      (tr1.reverse ++ past)).isStop = false)
+    (fullStop : (jointStopped release (p >>= f) s past).isStop = true) :
+    (jointStopped release p s past).isStop = true := by
+  rcases joint_sample_stop_or_done release run past with stop | done
+  · exact stop
+  · rw [joint_bind_done release p f s mid past tr1 x run done] at fullStop
+    rw [suffixDone] at fullStop
+    cases fullStop
+
 /-- A first-hidden-query hit is caught by the joint stop, possibly earlier
     as a public-prequery reuse. -/
 theorem stopped_hit_implies_joint_stop
