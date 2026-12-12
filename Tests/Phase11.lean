@@ -84,6 +84,11 @@ run_elab
       ``Replay.slStep_eq_query,
       ``Replay.sfTips_eq_oracle,
       ``Replay.slTips_eq_oracle,
+      ``Replay.sfParent_query,
+      ``Replay.sfPath_tree_eq_rootFromPath,
+      ``Replay.forest_inputs_pure,
+      ``Replay.sfChainTree_query,
+      ``Replay.slChainTree_query,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
