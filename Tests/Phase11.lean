@@ -7,6 +7,7 @@ import Proofs.FiberSplit
 import Proofs.PrivatePrequeryAlias
 import Proofs.ReleasedReplayStop
 import Proofs.InspectAllOmit
+import Proofs.JointStopped
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -47,6 +48,10 @@ run_elab
       ``prequery_alias_stopped_results_differ,
       ``stopped_done_of_released_trace,
       ``stopped_bind_done,
+      ``joint_reuse_nonempty_past_counterexample,
+      ``stopped_hit_implies_joint_stop,
+      ``joint_stop_input_seen,
+      ``joint_stop_mem_publicQueries,
       ``issued_replay_input_released,
       ``issued_replay_stopped_done,
       ``responses_clock_le_interact,
