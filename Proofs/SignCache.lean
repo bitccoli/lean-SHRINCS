@@ -32,7 +32,7 @@ private theorem same_walk {H : Bytes → Digest} {f g : Nat → Node → Query N
   | zero => exact ⟨rfl,rfl⟩
   | succ n ih => exact same_bind (same j v) (fun _ => ih _ _)
 
-private theorem same_leaf (H : Bytes → Digest) (r q : Phase) (k : StatefulSecretKey) (p : Location) :
+theorem same_leaf (H : Bytes → Digest) (r q : Phase) (k : StatefulSecretKey) (p : Location) :
     SameInputs H (sfLeaf (query r) k p) (sfLeaf (query q) k p) := by
   unfold sfLeaf
   apply same_bind

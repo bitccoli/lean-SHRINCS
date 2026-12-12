@@ -15,6 +15,7 @@ import Proofs.JointBindCoupling
 import Proofs.SeedCoupling
 import Proofs.SeedSignerCache
 import Proofs.SeedSignerOpening
+import Proofs.BxSignCache
 import Proofs.AdaptiveSignCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
@@ -154,6 +155,14 @@ run_elab
       ``fxOpening_read_seed_pair,
       ``depth8_seed_opening_cached_pair,
       ``ux_seed_first_chains_cached_pair,
+      ``Work.bxChildPath_position,
+      ``Work.bxPathValue_surjective,
+      ``Work.bx_leaf_has_path,
+      ``Work.bx_selected_has_path,
+      ``Work.bx_leaf_reuses_tree,
+      ``Work.bx_chains_reuse_tree,
+      ``Work.bx_selected_chains_reuse_tree,
+      ``bx_seed_selected_chains_cached_pair,
       ``SignRel.fresh_private_unseenL,
       ``SignRel.fresh_private_unseenR,
       ``SignRel.private_fresh_pair,
