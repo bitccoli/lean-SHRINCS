@@ -21,6 +21,7 @@ import Proofs.SeedHmacCoupling
 import Proofs.StatefulPhaseASeparation
 import Proofs.PairedPrivateCache
 import Proofs.StatefulHmacFresh
+import Proofs.AttemptedWallet
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -184,6 +185,9 @@ run_elab
       ``paired_private_cached_pair,
       ``sf_hmac_inner_position_injective,
       ``sf_hmac_inner_collision_of_equal_reply,
+      ``attemptHistoryInv_empty,
+      ``attempt_history_reserve_step,
+      ``run_failed_stateful_burns,
       ``hmac_two_fresh_seed_pair,
       ``stateful_hmac_inner_block,
       ``stateful_hmac_outer_block,
