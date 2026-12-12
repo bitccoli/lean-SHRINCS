@@ -18,6 +18,7 @@ import Proofs.SeedSignerOpening
 import Proofs.BxSignCache
 import Proofs.AdaptiveSignCoupling
 import Proofs.SeedHmacCoupling
+import Proofs.StatefulPhaseASeparation
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -175,6 +176,11 @@ run_elab
       ``SignRel.ordinary_pair,
       ``depth8_seed_initial_signRel,
       ``hmac_two_fresh_seed_pair,
+      ``stateful_hmac_inner_block,
+      ``stateful_hmac_outer_block,
+      ``msg_inner_not_hmac_block,
+      ``msg_outer_not_hmac_block,
+      ``grind_not_hmac_block,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
