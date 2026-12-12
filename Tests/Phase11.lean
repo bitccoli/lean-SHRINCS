@@ -9,6 +9,8 @@ import Proofs.ReleasedReplayStop
 import Proofs.InspectAllOmit
 import Proofs.JointStopped
 import Proofs.VerifyInspectInputs
+import Proofs.VerifiedReplayDedup
+import Proofs.GameJointCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -112,6 +114,11 @@ run_elab
       ``Replay.stateful_inspect_inputs_eq_verify,
       ``Replay.stateful_inspect_inputs_eq_verify_of_success,
       ``Replay.inspect_inputs_eq_verify_of_success,
+      ``verified_inspection_inputs_subset,
+      ``verified_inspection_no_extra_cost,
+      ``verified_inspection_no_extra_chunks,
+      ``TableAway.private_fresh_pair,
+      ``TableAway.private_cached_pair,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
