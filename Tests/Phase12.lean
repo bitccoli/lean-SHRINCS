@@ -11,6 +11,7 @@ import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 import Proofs.FreshOrigin
 import Proofs.FreshInspectSeparation
+import Proofs.FutureDrawFiber
 
 namespace Shrincs.Tests.Phase12
 
@@ -87,6 +88,16 @@ run_elab
       ``Security.ROM.FirstHidden.eligible_not_book_raw,
       ``Security.ROM.FirstHidden.eligible_not_issued_inspect,
       ``Security.ROM.FirstHidden.fresh_prequery_signer_origin,
+      ``Security.ROM.FirstHidden.alignedPayloadChunks_length_le,
+      ``Security.ROM.FirstHidden.alignedPayloadChunks_fiber,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_set,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_keys,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_public_distinct_le,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_aligned_fiber,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_fiber_le_index,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_sound,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_sample_row,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_fiber_le_budget,
       ``Security.ROM.FirstHidden.bitcoin_profile_released_closed,
       ``Security.ROM.FirstHidden.selected_fors_buckets,
       ``Security.ROM.FirstHidden.honest_fors_word_fixed,
