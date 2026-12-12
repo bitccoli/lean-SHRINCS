@@ -42,7 +42,7 @@ Reviewed 2026-12-12 against the current source and a successful `lake build`. Th
 
 ## Latest Phase 11 bridge
 
-Seed resampling now proves equal address-indexed keygen caches across different private seeds for both depth-eight layouts. With that cache, corresponding FXMSS node outputs, every WOTS+C chain value, and the complete chain-value list agree despite different raw private hash inputs. This closes the value-alignment part of stateful signer Phase B. Sampled cache replay, the authentication-path list, Phase A HMAC/grinding, and adaptive game preservation remain open. [Seed cache alignment](Proofs/SeedCoupling.lean) · [Stateful signer cache values](Proofs/SeedSignerCache.lean)
+Seed resampling now proves equal address-indexed keygen caches across different private seeds for both depth-eight layouts. With that cache, corresponding FXMSS node outputs, every WOTS+C chain value, and the complete chain-value list agree despite different raw private hash inputs. A pure path model proves the entire FXMSS authentication-path list agrees. The actual sampled signers replay those paths from their own keygen caches without consuming fresh tape; the first UXMSS leaf's shortened WOTS+C chains have the same sampled replay theorem. Phase A HMAC/grinding, later BXMSS leaves, stateless signing, and preservation through adaptive game requests remain open. [Seed cache alignment](Proofs/SeedCoupling.lean) · [Stateful signer cache values](Proofs/SeedSignerCache.lean) · [Sampled signer replay](Proofs/SeedSignerOpening.lean)
 
 ## Reuse from libshrincs
 

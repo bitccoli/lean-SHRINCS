@@ -129,7 +129,7 @@ theorem depth8_seed_addressWorld_same
     depth8_seed_addressCache_same sk₁ sk₂ prf₁ prf₂ seed layout
       depth length run₁ run₂]
 
-private theorem depth8_keygen_address_unique
+theorem depth8_keygen_address_unique
     (sk prf seed : Node) (layout : Layout)
     (depth : layout.depth = 8)
     {ds : List Digest} {k : StatefulSecretKey}
