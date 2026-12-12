@@ -170,6 +170,8 @@ run_elab
       ``SignRel.no_reuse_of_missR,
       ``SignRel.private_fresh_pair,
       ``SignRel.private_cached_pair,
+      ``SignRel.private_same_pair,
+      ``SignRel.private_same_joint_pair,
       ``SignRel.ordinary_pair,
       ``depth8_seed_initial_signRel,
       ``hmac_two_fresh_seed_pair,

@@ -212,6 +212,66 @@ theorem SignRel.private_cached_pair {forbidden : List Bytes}
   · intro a member
     simpa [priv] using related.forbiddenUnseenR a member
 
+/-- A common private input outside the divergent cache keys has the same
+    answer on both sides, whether it is cached or consumes a fresh draw. -/
+theorem SignRel.private_same_pair {forbidden : List Bytes}
+    {sL sR : Table} {pastL pastR : Trace}
+    (related : SignRel forbidden sL sR pastL pastR)
+    (role : Phase) (priv : ordinary role = false)
+    (a : Bytes) (outside : a ∉ forbidden) :
+    (sL.answer a = none ∧ sR.answer a = none) ∨
+    ∃ d nextL nextR,
+      sL.answer a = some (d,nextL) ∧
+      sR.answer a = some (d,nextR) ∧
+      SignRel forbidden nextL nextR
+        (⟨role,a,d⟩::pastL) (⟨role,a,d⟩::pastR) := by
+  rcases TableAway.answer forbidden related.away a outside with empty | paired
+  · exact Or.inl empty
+  · obtain ⟨d,nextL,nextR,ansL,ansR,awayNext⟩ := paired
+    have keepL := answer_keeps_lookup ansL
+    have keepR := answer_keeps_lookup ansR
+    refine Or.inr ⟨d,nextL,nextR,ansL,ansR,
+      ⟨awayNext,?_,?_,?_,?_,?_,?_⟩⟩
+    · simp [related.sameLength]
+    · simpa [priv] using related.sameOrd
+    · intro e member ordE
+      rcases List.mem_cons.mp member with first | later
+      · subst e; simp [priv] at ordE
+      · exact keepL.2 _ _ (related.publicCachedL e later ordE)
+    · intro e member ordE
+      rcases List.mem_cons.mp member with first | later
+      · subst e; simp [priv] at ordE
+      · exact keepR.2 _ _ (related.publicCachedR e later ordE)
+    · intro b member
+      simpa [priv] using related.forbiddenUnseenL b member
+    · intro b member
+      simpa [priv] using related.forbiddenUnseenR b member
+
+theorem SignRel.private_same_joint_pair {forbidden : List Bytes}
+    {sL sR : Table} {pastL pastR : Trace}
+    (related : SignRel forbidden sL sR pastL pastR)
+    (releaseL releaseR : Disclosure)
+    (role : Phase) (priv : ordinary role = false)
+    (a : Bytes) (outside : a ∉ forbidden)
+    (reuseL : prequeryReuse pastL role a = false)
+    (reuseR : prequeryReuse pastR role a = false) :
+    (jointStopped releaseL (query role a) sL pastL = .exhausted pastL ∧
+      jointStopped releaseR (query role a) sR pastR = .exhausted pastR) ∨
+    ∃ d nextL nextR,
+      jointStopped releaseL (query role a) sL pastL =
+        .done d (⟨role,a,d⟩::pastL) ∧
+      jointStopped releaseR (query role a) sR pastR =
+        .done d (⟨role,a,d⟩::pastR) ∧
+      SignRel forbidden nextL nextR
+        (⟨role,a,d⟩::pastL) (⟨role,a,d⟩::pastR) := by
+  rcases related.private_same_pair role priv a outside with empty | paired
+  · exact Or.inl ⟨by simp [query,jointStopped,hidden,priv,reuseL,empty.1],
+      by simp [query,jointStopped,hidden,priv,reuseR,empty.2]⟩
+  · obtain ⟨d,nextL,nextR,answerL,answerR,nextRel⟩ := paired
+    exact Or.inr ⟨d,nextL,nextR,
+      by simp [query,jointStopped,hidden,priv,reuseL,answerL],
+      by simp [query,jointStopped,hidden,priv,reuseR,answerR],nextRel⟩
+
 /-- A common ordinary query outside the forbidden set either exhausts both
     tapes or extends the adaptive relation with the same public row. -/
 theorem SignRel.ordinary_pair {forbidden : List Bytes}
