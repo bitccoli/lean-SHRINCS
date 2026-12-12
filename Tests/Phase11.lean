@@ -107,6 +107,11 @@ run_elab
       ``Replay.stateless_inspect_eq_verifier_map,
       ``Replay.stateless_inspect_inputs_eq_verify,
       ``Replay.stateless_inspect_inputs_eq_verify_of_success,
+      ``Replay.query_endpoints_read_length,
+      ``Replay.query_endpoints_sized,
+      ``Replay.stateful_inspect_inputs_eq_verify,
+      ``Replay.stateful_inspect_inputs_eq_verify_of_success,
+      ``Replay.inspect_inputs_eq_verify_of_success,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do

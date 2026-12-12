@@ -40,6 +40,11 @@ def wotsPkHash (hash : Hash m) (seed : Node) (p : Position)
     (tips : SizedBytes Params.chainBytes) : m Node :=
   tweaked hash seed p .wotsPk tips.val
 
+theorem wotsPkHash_eq (hash : Hash m) (seed : Node) (p : Position)
+    (tips : SizedBytes Params.chainBytes) :
+    wotsPkHash hash seed p tips =
+      truncate16 <$> hash (paddedSeed seed ++ addressBytes p .wotsPk ++ tips.val) := rfl
+
 def parentHash (hash : Hash m) (seed : Node) (parent : Position) (left right : Node) : m Node :=
   tweaked hash seed parent .tree (left.val ++ right.val)
 
