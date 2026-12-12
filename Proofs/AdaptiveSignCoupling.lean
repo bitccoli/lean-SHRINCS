@@ -80,6 +80,44 @@ theorem SignRel.fresh_private_unseenR {forbidden : List Bytes}
   rw [eq,miss] at cached
   cases cached
 
+/-- Cache coverage turns a private miss into a proof that the joint game does
+    not stop for reuse of an earlier public prequery at this call. -/
+theorem SignRel.no_reuse_of_missL {forbidden : List Bytes}
+    {sL sR : Table} {pastL pastR : Trace}
+    (related : SignRel forbidden sL sR pastL pastR)
+    (role : Phase) {a : Bytes}
+    (miss : sL.answers.lookup a = none) :
+    prequeryReuse pastL role a = false := by
+  have unseen := related.fresh_private_unseenL miss
+  have noPublic : pastL.any (fun e => ordinary e.phase && e.input == a) = false := by
+    by_cases h : pastL.any (fun e => ordinary e.phase && e.input == a) = true
+    · obtain ⟨e,member,condition⟩ := List.any_eq_true.mp h
+      simp only [Bool.and_eq_true,beq_iff_eq] at condition
+      obtain ⟨ord,eq⟩ := condition
+      apply False.elim (unseen (List.mem_map.mpr
+        ⟨e,List.mem_filter.mpr ⟨member,ord⟩,eq⟩))
+    · cases value : pastL.any (fun e => ordinary e.phase && e.input == a) <;>
+        simp_all
+  simp [prequeryReuse,publicBeforePrivate,noPublic]
+
+theorem SignRel.no_reuse_of_missR {forbidden : List Bytes}
+    {sL sR : Table} {pastL pastR : Trace}
+    (related : SignRel forbidden sL sR pastL pastR)
+    (role : Phase) {a : Bytes}
+    (miss : sR.answers.lookup a = none) :
+    prequeryReuse pastR role a = false := by
+  have unseen := related.fresh_private_unseenR miss
+  have noPublic : pastR.any (fun e => ordinary e.phase && e.input == a) = false := by
+    by_cases h : pastR.any (fun e => ordinary e.phase && e.input == a) = true
+    · obtain ⟨e,member,condition⟩ := List.any_eq_true.mp h
+      simp only [Bool.and_eq_true,beq_iff_eq] at condition
+      obtain ⟨ord,eq⟩ := condition
+      apply False.elim (unseen (List.mem_map.mpr
+        ⟨e,List.mem_filter.mpr ⟨member,ord⟩,eq⟩))
+    · cases value : pastR.any (fun e => ordinary e.phase && e.input == a) <;>
+        simp_all
+  simp [prequeryReuse,publicBeforePrivate,noPublic]
+
 /-- Paired private misses preserve the full adaptive relation. The earlier
     public-cache clauses discharge the new forbidden-input side condition. -/
 theorem SignRel.private_fresh_pair {forbidden : List Bytes}

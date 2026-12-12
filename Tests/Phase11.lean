@@ -17,6 +17,7 @@ import Proofs.SeedSignerCache
 import Proofs.SeedSignerOpening
 import Proofs.BxSignCache
 import Proofs.AdaptiveSignCoupling
+import Proofs.SeedHmacCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -165,10 +166,13 @@ run_elab
       ``bx_seed_selected_chains_cached_pair,
       ``SignRel.fresh_private_unseenL,
       ``SignRel.fresh_private_unseenR,
+      ``SignRel.no_reuse_of_missL,
+      ``SignRel.no_reuse_of_missR,
       ``SignRel.private_fresh_pair,
       ``SignRel.private_cached_pair,
       ``SignRel.ordinary_pair,
       ``depth8_seed_initial_signRel,
+      ``hmac_two_fresh_seed_pair,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
