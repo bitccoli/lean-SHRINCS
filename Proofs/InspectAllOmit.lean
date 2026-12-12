@@ -1,5 +1,8 @@
 import Proofs.ReleasedReplayStop
 import Proofs.SampledScheduleIssued
+import Proofs.KeygenSource
+import Proofs.OriginAdaptiveSegments
+import Proofs.JointStopped
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
@@ -96,6 +99,57 @@ theorem bitcoin_schedule_clock_le_interaction
     (A r key.publicKey.bytes) (gen.audit evalHash).2.length event member
 
 end Clock
+
+private theorem sample_bind_some
+    {p : Query α} {f : α → Query β} {s last : Table}
+    {out : β} {tr : Trace}
+    (run : (p >>= f).sample s = some (out,tr,last)) :
+    ∃ x front mid back,
+      p.sample s = some (x,front,mid) ∧
+      (f x).sample mid = some (out,back,last) ∧
+      tr = front ++ back := by
+  rw [sample_bind_trace] at run
+  cases first : p.sample s with
+  | none => simp [first] at run
+  | some row =>
+      obtain ⟨x,front,mid⟩ := row
+      cases second : (f x).sample mid with
+      | none => simp [first,second] at run
+      | some row =>
+          obtain ⟨result,back,finishTable⟩ := row
+          simp [first,second] at run
+          obtain ⟨rfl,rfl,rfl⟩ := run
+          exact ⟨x,front,mid,back,rfl,second,rfl⟩
+
+/-- A successful finish has a candidate-inspection prefix followed by the
+    issued-signature replay, with the exact table at their boundary. -/
+theorem finish_issued_replay_split
+    (pk : StatefulPublicKey) (t : Transcript) (x : Triple)
+    (start : Table) {out : Output} {tr : Trace} {last : Table}
+    (run : (finish pk (some (t,x,true))).sample start =
+      some (out,tr,last)) :
+    ∃ candidateTrace mid issuedTrace,
+      (inspect pk x).sample start = some ((),candidateTrace,mid) ∧
+      (inspectAll pk t.issued).sample mid = some ((),issuedTrace,last) ∧
+      tr = candidateTrace ++ issuedTrace ∧
+      out = (pk,some (t,x,true)) := by
+  have shape :
+      finish pk (some (t,x,true)) =
+        (inspect pk x >>= fun _ =>
+          inspectAll pk t.issued >>= fun _ =>
+            pure (pk,some (t,x,true))) := by
+    simp [finish,inspectAll]
+  rw [shape] at run
+  obtain ⟨_,candidateTrace,mid,back,first,rest,traceEq⟩ :=
+    sample_bind_some run
+  obtain ⟨_,issuedTrace,afterIssued,tail,issued,pureRun,backEq⟩ :=
+    sample_bind_some rest
+  change some ((pk,some (t,x,true)),[],afterIssued) =
+    some (out,tail,last) at pureRun
+  simp only [Option.some.injEq,Prod.mk.injEq] at pureRun
+  rcases pureRun with ⟨rfl,rfl,rfl⟩
+  exact ⟨candidateTrace,mid,issuedTrace,first,issued,
+    by simpa [backEq] using traceEq,rfl⟩
 
 /-- Every scheduled response in a completed sampled game has been delivered
     by the end of its full trace. The sharper replay-start clock will use the
@@ -202,5 +256,106 @@ theorem sampled_game_issued_before_replay_clock
   obtain ⟨event,memEvent,signedZ⟩ := sampled_game_issued_in_schedule run issued
   have bound := bitcoin_schedule_clock_le_interaction l b A e r event memEvent
   exact ⟨event,memEvent,Nat.le_trans bound after,signedZ⟩
+
+/-- The issued-signature suffix of a successful sampled Bitcoin game is
+    reached after all issued response clocks and cannot cause a hidden hit. -/
+theorem sampled_game_issued_replay_no_hidden_hit
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last)) :
+    letI : HashSemantics := world last
+    ∃ prefixTrace replayTrace beforeReplay,
+      tr = prefixTrace ++ replayTrace ∧
+      (inspectAll pk t.issued).sample beforeReplay =
+        some ((),replayTrace,last) ∧
+      stopped true (released pk (bitcoinSchedule l b A e r))
+        (inspectAll pk t.issued) beforeReplay prefixTrace.reverse =
+          .done () (replayTrace.reverse ++ prefixTrace.reverse) ∧
+      jointStopped (released pk (bitcoinSchedule l b A e r))
+        (inspectAll pk t.issued) beforeReplay prefixTrace.reverse =
+          .done () (replayTrace.reverse ++ prefixTrace.reverse) ∧
+      jointPublicQueries (released pk (bitcoinSchedule l b A e r))
+        (inspectAll pk t.issued) beforeReplay prefixTrace.reverse =
+          replayTrace.map Entry.input := by
+  letI : HashSemantics := world last
+  obtain ⟨key,keyTrace,afterKey,interTrace,afterInter,result,finalTrace,
+    genRun,interRun,finishRun,traceEq,_⟩ :=
+    sampled_game_sign_segments run
+  have finished := sampled_audit finishRun
+  have finishedValue : (key.publicKey,result) = (pk,some (t,x,true)) := by
+    have h := congrArg Prod.fst finished
+    rw [audit_read] at h
+    change (finish key.publicKey result).read evalHash =
+      (pk,some (t,x,true)) at h
+    simpa only [ROM.finish_read] using h
+  obtain ⟨keyPk,resultEq⟩ := Prod.mk.inj finishedValue
+  rw [keyPk,resultEq] at finishRun
+  obtain ⟨candidateTrace,beforeReplay,replayTrace,candidateRun,replayRun,
+    finishTraceEq,_⟩ :=
+    finish_issued_replay_split pk t x afterInter finishRun
+  let prefixTrace := keyTrace ++ interTrace ++ candidateTrace
+  have fullTrace : tr = prefixTrace ++ replayTrace := by
+    rw [traceEq,finishTraceEq]
+    simp [prefixTrace,List.append_assoc]
+  let keyProgram := Oracle.generateKey (query .keygen)
+    (⟨beBytes 16 (e.val/2^256),beBytes_length ..⟩ : Node)
+    (⟨beBytes 16 (e.val/2^128),beBytes_length ..⟩ : Node)
+    (⟨beBytes 16 e.val,beBytes_length ..⟩ : Node) l
+  have agrees (entry : Entry) (member : entry ∈ tr) :
+      evalHash entry.input = entry.output := by
+    change (last.answers.lookup entry.input).getD _ = entry.output
+    rw [(sample_lookup run).1 entry member]
+    rfl
+  have keyAudit : keyProgram.audit evalHash = (key,keyTrace) :=
+    audit_of_sample genRun evalHash (fun entry member =>
+      agrees entry (by rw [fullTrace]; simp [prefixTrace,member]))
+  have actAudit : (interact key b (b.stateful+b.stateless+b.hash+1) {}
+      (A r key.publicKey.bytes)).audit evalHash =
+      (some (t,x,true),interTrace) := by
+    rw [resultEq] at interRun
+    exact audit_of_sample interRun evalHash (fun entry member =>
+      agrees entry (by rw [fullTrace]; simp [prefixTrace,member]))
+  have keyEq : key = keyFromTape l e := by
+    have h := congrArg Prod.fst keyAudit
+    rw [audit_read,Shared.read_generateKey,Oracle.generateKey_sha256] at h
+    exact h.symm
+  have afterClock : (let key := keyFromTape l e
+      let gen := Oracle.generateKey (query .keygen)
+        key.skSeed key.skPrf key.publicKey.seed l
+      let act := interact key b (b.stateful+b.stateless+b.hash+1) {}
+        (A r key.publicKey.bytes)
+      (gen.audit evalHash).2.length + (act.audit evalHash).2.length ≤
+        prefixTrace.reverse.length) := by
+    simp only [List.length_reverse,prefixTrace,List.length_append]
+    rw [← keyEq]
+    have sameGen :
+        Oracle.generateKey (query .keygen)
+          key.skSeed key.skPrf key.publicKey.seed l = keyProgram := by
+      subst key
+      rfl
+    rw [sameGen,keyAudit,actAudit]
+    simp only
+    omega
+  have issuedBefore : ∀ z ∈ t.issued, ∃ event ∈ bitcoinSchedule l b A e r,
+      event.1 ≤ prefixTrace.reverse.length ∧ signed event = some z := by
+    intro z member
+    exact sampled_game_issued_before_replay_clock run prefixTrace.reverse afterClock member
+  have ord : OrdOnly (inspectAll pk t.issued) := by
+    have h := ordOnly_finish pk (some (t,x,true))
+    have shape : finish pk (some (t,x,true)) =
+        (inspect pk x >>= fun _ =>
+          inspectAll pk t.issued >>= fun _ =>
+            pure (pk,some (t,x,true))) := by
+      simp [finish,inspectAll]
+    rw [shape] at h
+    exact OrdOnly.bind_head (OrdOnly.bind_unit_tail h)
+  refine ⟨prefixTrace,replayTrace,beforeReplay,fullTrace,replayRun,?_,?_⟩
+  · exact issued_replay_stopped_done pk (bitcoinSchedule l b A e r)
+      t.issued beforeReplay prefixTrace.reverse replayRun issuedBefore
+  · exact issued_replay_joint_done pk (bitcoinSchedule l b A e r)
+      t.issued beforeReplay prefixTrace.reverse replayRun ord issuedBefore
 
 end Shrincs.Security.ROM.FirstHidden

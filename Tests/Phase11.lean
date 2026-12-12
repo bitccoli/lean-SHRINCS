@@ -52,6 +52,11 @@ run_elab
       ``stopped_hit_implies_joint_stop,
       ``joint_stop_input_seen,
       ``joint_stop_mem_publicQueries,
+      ``OrdOnly.bind_head,
+      ``OrdOnly.bind_unit_tail,
+      ``OrdOnly.sample_ordinary,
+      ``joint_done_of_released_ordinary_trace,
+      ``issued_replay_joint_done,
       ``issued_replay_input_released,
       ``issued_replay_stopped_done,
       ``responses_clock_le_interact,
@@ -59,6 +64,8 @@ run_elab
       ``sampled_game_schedule_clock_le_trace,
       ``sampled_game_issued_in_schedule,
       ``sampled_game_issued_before_replay_clock,
+      ``finish_issued_replay_split,
+      ``sampled_game_issued_replay_no_hidden_hit,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do

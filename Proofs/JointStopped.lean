@@ -1,7 +1,47 @@
 import Proofs.ReleasedReplayStop
+import Proofs.StoppedCoupling
+import Proofs.PublicReplay
 
 namespace Shrincs.Security.ROM.FirstHidden
-open Shared
+open Shared Replay
+
+theorem OrdOnly.bind_head {p : Query α} {f : α → Query β}
+    (h : OrdOnly (p >>= f)) : OrdOnly p := by
+  induction p with
+  | done x => exact .done x
+  | ask role a next ih =>
+      cases h with
+      | ask ord rest => exact .ask ord (fun d => ih d (rest d))
+
+theorem OrdOnly.bind_unit_tail {p : Query Unit} {q : Query β}
+    (h : OrdOnly (p >>= fun _ => q)) : OrdOnly q := by
+  induction p with
+  | done x =>
+      change OrdOnly q at h
+      exact h
+  | ask role a next ih =>
+      cases h with
+      | ask _ rest =>
+          let d : Digest := ⟨List.replicate 32 0,by simp⟩
+          exact ih d (rest d)
+
+theorem OrdOnly.sample_ordinary {p : Query α} {s last : Table}
+    {x : α} {tr : Trace} (h : OrdOnly p)
+    (run : p.sample s = some (x,tr,last)) :
+    ∀ entry ∈ tr, ordinary entry.phase = true := by
+  induction h generalizing s last x tr with
+  | done _ =>
+      cases run
+      simp
+  | ask ord rest ih =>
+      simp only [Query.sample,Option.bind_eq_bind,Option.bind_eq_some_iff] at run
+      obtain ⟨⟨d,u⟩,answer,⟨v,es,finalTable⟩,sub,eq⟩ := run
+      cases eq
+      intro entry member
+      rcases List.mem_cons.mp member with first | later
+      · subst entry
+        exact ord
+      · exact ih d sub entry later
 
 /-- The input was first introduced by an ordinary call. The trace is stored
     newest first, but order is immaterial while there has been no private use. -/
@@ -137,6 +177,80 @@ theorem joint_stop_mem_publicQueries
   rcases joint_stop_input_seen release p s [] stop with hit | prior
   · exact hit
   · simp at prior
+
+/-- An all-ordinary sampled suffix whose inputs are already released cannot
+    trigger either joint stop. Its public-query list is its sampled input list. -/
+theorem joint_done_of_released_ordinary_trace
+    (release : Disclosure) {p : Query α} {s last : Table}
+    {x : α} {tr : Trace} (run : p.sample s = some (x,tr,last))
+    (past : Trace)
+    (released : ∀ a ∈ tr.map Entry.input, ∀ later : Trace,
+      past.length ≤ later.length → release later a = true)
+    (ordinaryTrace : ∀ entry ∈ tr, ordinary entry.phase = true) :
+    jointStopped release p s past = .done x (tr.reverse ++ past) ∧
+    jointPublicQueries release p s past = tr.map Entry.input := by
+  induction p generalizing s last x tr past with
+  | done _ =>
+      cases run
+      exact ⟨rfl,rfl⟩
+  | ask role a next ih =>
+      simp only [Query.sample,Option.bind_eq_bind,Option.bind_eq_some_iff] at run
+      obtain ⟨⟨d,u⟩,answer,⟨v,es,finalTable⟩,sub,eq⟩ := run
+      cases eq
+      have ord : ordinary role = true := ordinaryTrace ⟨role,a,d⟩ (by simp)
+      have rel : release past a = true :=
+        released a (by simp) past (Nat.le_refl _)
+      have noHit : hidden release past s role a = false := by
+        simp [hidden,visible,rel]
+      have noReuse : prequeryReuse past role a = false := by
+        simp [prequeryReuse,ord]
+      have tailRel : ∀ z ∈ es.map Entry.input, ∀ later : Trace,
+          (⟨role,a,d⟩::past).length ≤ later.length → release later z = true := by
+        intro z hz later hlater
+        exact released z (by simp [hz]) later (by
+          simp only [List.length_cons] at hlater
+          omega)
+      have tailOrd : ∀ entry ∈ es, ordinary entry.phase = true := by
+        intro entry member
+        exact ordinaryTrace entry (by simp [member])
+      obtain ⟨tailDone,tailQueries⟩ := ih d sub
+        (⟨role,a,d⟩::past) tailRel tailOrd
+      constructor
+      · simp only [jointStopped,noHit,Bool.false_eq_true,ite_false,
+          noReuse,answer]
+        simpa only [List.reverse_cons,List.append_assoc,List.singleton_append]
+          using tailDone
+      · simp only [jointPublicQueries,noHit,Bool.false_eq_true,ite_false,
+          noReuse,answer,ord,ite_true,List.map_cons]
+        exact congrArg (List.cons a) tailQueries
+
+theorem issued_replay_joint_done
+    (pk : StatefulPublicKey) (events : Schedule) (xs : List Triple)
+    (s : Table) (past : Trace) {tr : Trace} {last : Table}
+    (run : (inspectAll pk xs).sample s = some ((),tr,last))
+    (ord : OrdOnly (inspectAll pk xs))
+    (issued : ∀ z ∈ xs, ∃ event ∈ events,
+      event.1 ≤ past.length ∧ signed event = some z) :
+    letI : HashSemantics := world last
+    jointStopped (released pk events) (inspectAll pk xs) s past =
+      .done () (tr.reverse ++ past) ∧
+    jointPublicQueries (released pk events) (inspectAll pk xs) s past =
+      tr.map Entry.input := by
+  letI : HashSemantics := world last
+  have audited := sampled_audit run
+  have traceEq : inputs evalHash (inspectAll pk xs) = tr.map Entry.input :=
+    congrArg (List.map Entry.input ∘ Prod.snd) audited
+  apply joint_done_of_released_ordinary_trace (released pk events) run past
+  · intro a member later hlater
+    have memberInput : a ∈ inputs evalHash (inspectAll pk xs) := by
+      rw [traceEq]
+      exact member
+    apply issued_replay_input_released pk events later xs
+      (fun z hz => by
+        obtain ⟨event,memEvent,clock,signedZ⟩ := issued z hz
+        exact ⟨event,memEvent,by omega,signedZ⟩)
+      memberInput
+  · exact OrdOnly.sample_ordinary ord run
 
 private def exampleDigest : Digest := ⟨List.replicate 32 0,by simp⟩
 private def examplePast : Trace := [⟨.direct,[1],exampleDigest⟩]
