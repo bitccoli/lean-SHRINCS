@@ -46,6 +46,7 @@ run_elab
       ``prequery_alias_no_hidden_hit,
       ``prequery_alias_stopped_results_differ,
       ``stopped_done_of_released_trace,
+      ``stopped_bind_done,
       ``issued_replay_input_released,
       ``issued_replay_stopped_done,
       ``responses_clock_le_interact,

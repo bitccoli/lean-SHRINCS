@@ -3,6 +3,38 @@ import Proofs.HiddenMass
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
 
+/-- A completed prefix of a bind can be replaced by its continuation in the
+    stopped experiment, provided the prefix itself does not stop early. -/
+theorem stopped_bind_done (release : Disclosure) (p : Query α)
+    (f : α → Query β) (s mid : Table) (past tr1 : Trace) (x : α)
+    (run : p.sample s = some (x,tr1,mid))
+    (hPrefix : stopped true release p s past =
+      .done x (tr1.reverse ++ past)) :
+    stopped true release (p >>= f) s past =
+      stopped true release (f x) mid (tr1.reverse ++ past) := by
+  simp only [agreement] at hPrefix ⊢
+  induction p generalizing s mid past tr1 x with
+  | done value =>
+      cases run
+      rfl
+  | ask role a next ih =>
+      simp only [Query.sample,Option.bind_eq_bind,Option.bind_eq_some_iff] at run
+      obtain ⟨⟨d,u⟩,answer,⟨v,es,finalTable⟩,sub,eq⟩ := run
+      cases eq
+      have noHit : hidden release past s role a = false := by
+        by_cases hit : hidden release past s role a = true
+        · simp [stopped,hit] at hPrefix
+        · exact Bool.eq_false_iff.mpr hit
+      have tailPrefix : stopped false release (next d) u (⟨role,a,d⟩::past) =
+          .done v (es.reverse ++ ⟨role,a,d⟩::past) := by
+        simpa only [stopped,noHit,Bool.false_and,Bool.false_eq_true,ite_false,answer,
+          List.reverse_cons,List.append_assoc,List.singleton_append] using hPrefix
+      have tail := ih d u finalTable (⟨role,a,d⟩::past) es v sub tailPrefix
+      change stopped false release
+        (Query.ask role a (fun d => next d >>= f)) s past = _
+      simp only [stopped,noHit,Bool.false_and,Bool.false_eq_true,ite_false,answer]
+      simpa only [List.reverse_cons,List.append_assoc,List.singleton_append] using tail
+
 /-- A sampled query whose inputs were already released at its starting clock
     completes without a first-hidden-query stop. The release hypothesis is
     phrased for every later trace length so it can cover a whole replay. -/
