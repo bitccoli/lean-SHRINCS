@@ -4,6 +4,7 @@ import Proofs.KeygenSource
 import Proofs.OriginAdaptiveSegments
 import Proofs.JointStopped
 import Proofs.HiddenExposure
+import Statements.HiddenBudget
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
@@ -524,5 +525,27 @@ theorem actual_hit_joint_stop_before_issued
   obtain ⟨_,_,_,prefixStop⟩ :=
     sampled_game_joint_stop_before_issued run fullStop
   exact prefixStop
+
+/-- The first-hit term used by the profile bounds counts winning runs. On
+    those runs the candidate budget premise is already available. -/
+theorem winning_hit_prefix_admitted
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (win : won l b A e r ds = true)
+    (hit : actualHit l b A e r ds = true) :
+    letI : HashSemantics := world last
+    within b pk t x = true ∧
+    (jointStopped (released pk (bitcoinSchedule l b A e r))
+      (gameBeforeIssued l b A e r) ⟨[],ds⟩ []).isStop = true := by
+  letI : HashSemantics := world last
+  have admitted : within b pk t x = true := by
+    simp only [won,onTape,run,Option.any_some,accepted,
+      Bool.and_eq_true] at win
+    exact win.1
+  exact ⟨admitted,actual_hit_joint_stop_before_issued run hit⟩
 
 end Shrincs.Security.ROM.FirstHidden

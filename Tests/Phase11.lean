@@ -75,6 +75,7 @@ run_elab
       ``sampled_game_issued_replay_no_hidden_hit,
       ``sampled_game_joint_stop_before_issued,
       ``actual_hit_joint_stop_before_issued,
+      ``winning_hit_prefix_admitted,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
