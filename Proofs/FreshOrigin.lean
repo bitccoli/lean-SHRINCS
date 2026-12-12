@@ -8,9 +8,9 @@ set_option exponentiation.threshold 512
 set_option maxHeartbeats 1000000
 attribute [local irreducible] game keyFromTape
 
-/-- Without a charged prefix collision, the target of a fresh public operand
-    query must have been produced by an honest invocation of that same raw
-    input. This includes targets created by later adaptive signatures. -/
+/-- The target of a fresh public operand query must have been produced by an
+    honest invocation of that same raw input. The fresh witness retains the
+    unique-producer property from the actual operand event. -/
 theorem fresh_prequery_honest_input
     {l : Layout} {b : Budget} {A : Adversary n}
     {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
@@ -18,8 +18,7 @@ theorem fresh_prequery_honest_input
     {tr : Trace} {last : Table}
     (run : (game l b A e r).sample ⟨[],ds⟩ =
       some ((pk,some (t,x,true)),tr,last))
-    (fresh : FreshPrequery pk t x tr last)
-    (noConflict : ¬ TraceConflict truncate16 tr) :
+    (fresh : FreshPrequery pk t x tr last) :
     letI : HashSemantics := world last
     ∃ o a y, opening pk x = some o ∧ y ∈ exposedTargets pk t ∧
       Eligible pk t o a y ∧ HonestInput (keyProgram l e) t a ∧
@@ -27,7 +26,7 @@ theorem fresh_prequery_honest_input
         ordinary entry.phase = true ∧ entry.input = a ∧
         a ∉ before.map Entry.input := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,
+  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,unique,
     split,outputMatch,role,input,freshBefore⟩ := fresh
   have audited := sampled_audit run
   have result : (game l b A e r).read evalHash =
@@ -47,16 +46,12 @@ theorem fresh_prequery_honest_input
     change truncate16 (evalHash v) = y at targetEq
     rw [← rowInput] at targetEq
     exact consistent ▸ targetEq
-  have entryMem : entry ∈ tr := by
-    rw [split]
-    simp
-  have same : row.input = entry.input := by
-    apply Classical.byContradiction
-    intro ne
-    exact noConflict ⟨row,rowMem,entry,entryMem,ne,rowOutput.trans outputMatch.symm⟩
+  have rowProducer : row ∈ produces tr y :=
+    List.mem_filter.mpr ⟨rowMem,decide_eq_true rowOutput⟩
+  have same : row.input = a := unique row rowProducer
   refine ⟨o,a,y,opened,target,eligible,?_,before,entry,after,
     split,role,input,freshBefore⟩
-  have va : v = a := rowInput.symm.trans (same.trans input)
+  have va : v = a := rowInput.symm.trans same
   simpa [va] using source
 
 /-- A private prefix lies before the first public row in a trace. -/
@@ -152,12 +147,12 @@ theorem fresh_prequery_not_keygen
       entry.input = a ∧ a ∉ before.map Entry.input ∧
       a ∉ inputs evalHash (keyProgram l e) := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,
+  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,_,
     split,outputMatch,role,input,freshBefore⟩ := fresh
   exact ⟨a,before,entry,after,split,role,input,freshBefore,
     first_public_not_keygen run split role freshBefore⟩
 
-/-- In a no-collision fresh residual, the target's honest source is either a
+/-- In a fresh residual, the target's honest source is either a
     signing call or an inspection of an issued signature. Key generation is
     excluded by the actual execution order. -/
 theorem fresh_prequery_postkey_origin
@@ -167,8 +162,7 @@ theorem fresh_prequery_postkey_origin
     {tr : Trace} {last : Table}
     (run : (game l b A e r).sample ⟨[],ds⟩ =
       some ((pk,some (t,x,true)),tr,last))
-    (fresh : FreshPrequery pk t x tr last)
-    (noConflict : ¬ TraceConflict truncate16 tr) :
+    (fresh : FreshPrequery pk t x tr last) :
     letI : HashSemantics := world last
     ∃ o a y, opening pk x = some o ∧
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
@@ -181,7 +175,7 @@ theorem fresh_prequery_postkey_origin
   letI : HashSemantics := world last
   obtain ⟨o,a,y,opened,target,eligible,source,before,entry,after,
     split,role,input,freshBefore⟩ :=
-    fresh_prequery_honest_input run fresh noConflict
+    fresh_prequery_honest_input run fresh
   have notKeygen := first_public_not_keygen run split role freshBefore
   rcases source with keygen | postkey
   · exact False.elim (notKeygen keygen)

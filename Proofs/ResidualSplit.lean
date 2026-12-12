@@ -14,6 +14,7 @@ def FreshPrequery (pk : StatefulPublicKey) (t : Transcript)
   ∃ o a y before entry after, opening pk x = some o ∧
     y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
     (∃ producer ∈ produces tr y, producer.input = a) ∧
+    (∀ producer ∈ produces tr y, producer.input = a) ∧
     tr = before ++ entry::after ∧ truncate16 entry.output = y ∧
     ordinary entry.phase = true ∧
     entry.input = a ∧ a ∉ before.map Entry.input
@@ -79,14 +80,14 @@ theorem no_hit_residual_split (l : Layout) (b : Budget)
               have operandTrue : operand (pk,some (t,x,true)) tr last = true := by
                 simpa only [onTape,run,Option.any_some] using op
               rcases no_hit_operand_origin run operandTrue no with
-                ⟨o,a,y,before,entry,after,opened,target,eligible,producer,split,outputMatch,role,eq,branch⟩
+                ⟨o,a,y,before,entry,after,opened,target,eligible,producer,unique,split,outputMatch,role,eq,branch⟩
               rcases branch with fresh | released
               · left
                 simp only [freshResidual,noHitOperand,op,no,Bool.not_false,
                   Bool.true_and,run,Option.any_some,
                   decide_eq_true_eq]
                 exact ⟨o,a,y,before,entry,after,opened,target,eligible,
-                  producer,split,outputMatch,role,eq,fresh⟩
+                  producer,unique,split,outputMatch,role,eq,fresh⟩
               · right
                 letI : HashSemantics := world last
                 have witness : ReleasedOperand pk t x tr last

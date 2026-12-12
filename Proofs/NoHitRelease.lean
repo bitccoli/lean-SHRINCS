@@ -23,7 +23,7 @@ theorem no_hit_release_witness {l b} {A : Adversary n}
           ∃ z, signed ev = some z ∧
             (a ∈ inputs evalHash (inspect pk z) ∨ publicGrind pk z a = true)) := by
   letI := world last
-  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,split,outputMatch,role,eq,origin⟩ :=
+  obtain ⟨o,a,y,before,entry,after,opened,target,eligible,producer,_,split,outputMatch,role,eq,origin⟩ :=
     no_hit_operand_origin run op no
   refine ⟨o,a,y,before,entry,after,opened,target,eligible,producer,split,outputMatch,role,eq,?_⟩
   rcases origin with fresh | seen

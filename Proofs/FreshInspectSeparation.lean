@@ -84,7 +84,7 @@ private theorem inspectAll_input_origin [HashSemantics]
     · obtain ⟨v,hv,raw⟩ := ih tail
       exact ⟨v,List.mem_cons_of_mem _ hv,raw⟩
 
-/-- At nonzero public seed, a collision-free fresh residual can only have
+/-- At nonzero public seed, a fresh residual can only have
     its target produced by a signing invocation. The issued-signature
     inspection alternative is impossible regardless of its trace clock. -/
 theorem fresh_prequery_signer_origin
@@ -95,7 +95,6 @@ theorem fresh_prequery_signer_origin
     (run : (game l b A e r).sample ⟨[],ds⟩ =
       some ((pk,some (t,x,true)),tr,last))
     (fresh : FreshPrequery pk t x tr last)
-    (noConflict : ¬ TraceConflict truncate16 tr)
     (nonzero : pk.seed.val ≠ List.replicate 16 0) :
     letI : HashSemantics := world last
     ∃ o a y, opening pk x = some o ∧
@@ -106,7 +105,7 @@ theorem fresh_prequery_signer_origin
         p.read evalHash = .ok z.signature ∧ a ∈ inputs evalHash p := by
   letI : HashSemantics := world last
   obtain ⟨o,a,y,opened,target,eligible,signer | replay⟩ :=
-    fresh_prequery_postkey_origin run fresh noConflict
+    fresh_prequery_postkey_origin run fresh
   · exact ⟨o,a,y,opened,target,eligible,signer⟩
   · have pkEq : ((keyProgram l e).read evalHash).publicKey = pk := by
       rw [keyProgram_read]

@@ -47,6 +47,7 @@ theorem no_hit_operand_origin {l b} {A : Adversary n} {e r ds pk t x tr last}
     let release := released pk (bitcoinSchedule l b A e r)
     ∃ o a y before entry after, opening pk x = some o ∧ y ∈ exposedTargets pk t ∧
     Eligible pk t o a y ∧ (∃ producer ∈ produces tr y, producer.input = a) ∧
+      (∀ producer ∈ produces tr y, producer.input = a) ∧
       tr = before ++ entry::after ∧ truncate16 entry.output = y ∧
       ordinary entry.phase = true ∧
       entry.input = a ∧ (a ∉ before.map Entry.input ∨ release before.reverse a = true) := by
@@ -62,7 +63,7 @@ theorem no_hit_operand_origin {l b} {A : Adversary n} {e r ds pk t x tr last}
     · rw [hit] at no
       contradiction
   have clean := (clear_iff_no_hit release run (past := []) (by simp)).mpr done
-  obtain ⟨o,opened,y,target,z,producer,eligible,_⟩ : OperandMatch pk t x tr := by
+  obtain ⟨o,opened,y,target,z,producer,eligible,unique⟩ : OperandMatch pk t x tr := by
     simpa [operand] using op
   have member := eligible_input opened eligible
   obtain ⟨prior,here,after,splitTrace,role,eq,first⟩ :=
@@ -76,6 +77,7 @@ theorem no_hit_operand_origin {l b} {A : Adversary n} {e r ds pk t x tr last}
     rw [sameOutput]
     exact of_decide_eq_true (List.mem_filter.mp producer).2
   exact ⟨o,z.input,y,prior,here,after,opened,target,eligible,
-    ⟨z,producer,rfl⟩,splitTrace,outputMatch,role,eq,by simpa [eq] using choice⟩
+    ⟨z,producer,rfl⟩,fun v hv => unique v hv,splitTrace,outputMatch,role,eq,
+    by simpa [eq] using choice⟩
 
 end Shrincs.Security.ROM.FirstHidden
