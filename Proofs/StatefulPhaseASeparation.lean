@@ -53,6 +53,52 @@ theorem msg_inner_not_hmac_block (r seed sfRoot : Node) (p : Position) (f : Byte
     simp [Position.bytes] at h48
     exact notOuter h48
 
+theorem selected_depth_le (layout : Layout) (counter : Nat) (loc : Location)
+    (selected : layout.select counter = some loc) :
+    loc.depth ≤ layout.depth := by
+  unfold Layout.select at selected
+  split at selected
+  · rename_i usable
+    cases shape : layout.shape with
+    | ux =>
+        simp only [shape,Layout.capacity] at usable selected
+        split at selected <;> cases selected <;> simp_all <;> omega
+    | bx =>
+        simp only [shape] at selected
+        cases selected
+        exact Nat.le_refl _
+  · cases selected
+
+theorem selected_height_not_hmac_pad (layout : Layout)
+    (maxDepth : layout.depth ≤ 8) (counter : Nat) (loc : Location)
+    (selected : layout.select counter = some loc) :
+    loc.position.height ≠ 201 ∧ loc.position.height ≠ 163 := by
+  have depthBound := selected_depth_le layout counter loc selected
+  have nearTop : 247 ≤ 255 - loc.depth ∧ 255 - loc.depth < 256 := by omega
+  constructor
+  · intro eq
+    have natEq := congrArg UInt8.toNat eq
+    simp only [Location.position,UInt8.toNat_ofNat',Nat.mod_eq_of_lt nearTop.2] at natEq
+    have numeral : (201 : UInt8).toNat = 201 := by decide
+    rw [numeral] at natEq
+    omega
+  · intro eq
+    have natEq := congrArg UInt8.toNat eq
+    simp only [Location.position,UInt8.toNat_ofNat',Nat.mod_eq_of_lt nearTop.2] at natEq
+    have numeral : (163 : UInt8).toNat = 163 := by decide
+    rw [numeral] at natEq
+    omega
+
+theorem selected_msg_inner_not_hmac_block (layout : Layout)
+    (maxDepth : layout.depth ≤ 8) (counter : Nat) (loc : Location)
+    (selected : layout.select counter = some loc)
+    (r seed sfRoot : Node) (f : Bytes) :
+    ¬ StatefulHmacBlock
+      (r.val ++ seed.val ++ sfRoot.val ++ loc.position.bytes ++ f) := by
+  obtain ⟨inner,outer⟩ := selected_height_not_hmac_pad layout
+    maxDepth counter loc selected
+  exact msg_inner_not_hmac_block r seed sfRoot loc.position f inner outer
+
 theorem msg_outer_not_hmac_block (r seed : Node) (inner : Digest) (p : Position) :
     ¬ StatefulHmacBlock (r.val ++ seed.val ++ inner.val ++ p.bytes) := by
   intro ⟨long,_⟩
