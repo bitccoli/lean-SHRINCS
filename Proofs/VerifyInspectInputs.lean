@@ -111,6 +111,17 @@ theorem forest_inputs_pure (seed : Node) (xs : List Node) :
       rw [ih]
       rfl
 
+theorem forest_base_inputs (seed : Node) (base : Tree Node)
+    (xs : List Node) :
+    forest seed (Forest.ofList (base :: xs.map Tree.input)) =
+      (tree seed base >>= fun value => pure (value :: xs)) := by
+  change (do
+    let value ← tree seed base
+    let rest ← forest seed (Forest.ofList (xs.map Tree.input))
+    pure (value :: rest)) = _
+  rw [forest_inputs_pure]
+  simp
+
 theorem sfChainTree_query (seed : Node) (p : Position)
     (word : Node) (vs : List Node) :
     tree seed (chainTree (.sf p) (.input word) vs) =
@@ -139,5 +150,245 @@ theorem slChainTree_query (seed : Node) (p : Position) (i : UInt32)
     Op.call,WotsKey.digits,WotsKey.address,Block.bytes,slTips_eq_oracle]
   rw [← List.map_cons,forest_inputs_pure]
   simp
+
+/-- A packed raw Merkle parent performs exactly one verifier hash after its
+    child tree, with the side bit controlling the payload order. -/
+theorem rawParent_query (seed : Node) (addr : RawAddress)
+    (side : Bool) (base : Tree Node) (sibling : Node) :
+    tree seed (packed (.hash addr side) [base,.input sibling]) =
+      (tree seed base >>= fun v =>
+        truncate16 <$> query .verification
+          (paddedSeed seed ++ addr.val.val ++
+            if side then sibling.val ++ v.val else v.val ++ sibling.val)) := by
+  cases side <;>
+    simp [tree,forest,gate,makeBlock,packed,Forest.ofList,
+      Op.call,Block.bytes,List.append_assoc]
+
+/-- The generic stateless authentication path executes the verifier's
+    addressed Merkle climb, including the same branch order. -/
+theorem addPath_tree_eq_climb (seed : Node)
+    (addr : Nat → Nat → RawAddress)
+    (branch : Nat → Nat → Node → Node → Query Node)
+    (hstep : ∀ h i l r,
+      branch h i l r = truncate16 <$> query .verification
+        (paddedSeed seed ++ (addr h i).val.val ++ (l.val ++ r.val)))
+    (h i : Nat) (base : Tree Node) (path : List Node) :
+    tree seed (addPath addr h i base path) =
+      (tree seed base >>= fun v => Oracle.climb branch h i v path) := by
+  induction path generalizing h i base with
+  | nil => simp [addPath,Oracle.climb]
+  | cons sibling rest ih =>
+      simp only [addPath,Oracle.climb]
+      rw [ih,rawParent_query,bind_assoc]
+      congr 1
+      funext v
+      by_cases side : i % 2 = 0
+      · simp [side,hstep]
+      · have odd : i % 2 = 1 := by omega
+        simp [odd,hstep]
+
+theorem forsLeaf_query (seed : Node) (site : Stateless.Site)
+    (i : Nat) (secret : Node) :
+    tree seed (packed (.hash (forsAddress site 0 i)) [.input secret]) =
+      Oracle.forsHash (query .verification) seed site 0 i secret.val := by
+  simp [tree,forest,gate,makeBlock,packed,Forest.ofList,
+    Op.call,Block.bytes,Oracle.forsHash,Oracle.tweak,forsAddress,slMerkle]
+
+theorem forsParent_query (seed : Node) (site : Stateless.Site)
+    (h i : Nat) (left right : Node) :
+    Oracle.forsParent (query .verification) seed site h i left right =
+      truncate16 <$> query .verification
+        (paddedSeed seed ++ (forsAddress site h i).val.val ++
+          (left.val ++ right.val)) := by
+  simp [Oracle.forsParent,Oracle.forsHash,Oracle.tweak,forsAddress,slMerkle]
+
+theorem forestTrees_eq_oracle (seed : Node) (site : Stateless.Site)
+    (indices : List Nat) (sig : List Node) :
+    forest seed (Forest.ofList (forestTrees site indices sig)) =
+      Oracle.forest (query .verification) seed site indices sig := by
+  induction indices generalizing sig with
+  | nil =>
+      cases sig <;> rfl
+  | cons index rest ih =>
+      cases sig with
+      | nil => rfl
+      | cons secret tail =>
+          change (do
+            let root ← tree seed
+              (addPath (forsAddress site) 0 index
+                (packed (.hash (forsAddress site 0 index)) [.input secret])
+                (tail.take Params.forsHeight))
+            let roots ← forest seed
+              (Forest.ofList (forestTrees site rest (tail.drop Params.forsHeight)))
+            pure (root :: roots)) = _
+          rw [addPath_tree_eq_climb seed (forsAddress site)
+            (Oracle.forsParent (query .verification) seed site)
+            (forsParent_query seed site)]
+          rw [forsLeaf_query]
+          rw [ih]
+          simp [Oracle.forest,bind_assoc]
+
+theorem forsRoot_tree_eq_recoverForest (seed : Node)
+    (sel : Stateless.Selection) (sig : List Node) :
+    tree seed (packed (.hash
+      (slMerkle sel.bottom.position
+        (.forsRoots sel.bottom.keypair.toUInt32) (by simp)))
+      (forestTrees sel.bottom sel.indices sig)) =
+      Oracle.recoverForest (query .verification) seed sel sig := by
+  simp only [tree,gate,makeBlock,packed,Op.call,Block.bytes]
+  rw [forestTrees_eq_oracle]
+  simp [Oracle.recoverForest,Oracle.tweak,slMerkle]
+
+theorem slChainTree_query_base (seed : Node) (p : Position) (i : UInt32)
+    (base : Tree Node) (vs : List Node) :
+    tree seed (chainTree (.sl p i) base vs) =
+      (tree seed base >>= fun word => do
+        let tips ← WotsC.endpoints
+          (Oracle.slStep (query .verification) seed ⟨p,i.toNat⟩)
+          0 (Stateless.twDigits word) vs
+        truncate16 <$> query .verification
+          (paddedSeed seed ++ statelessAddressBytes p (.wotsPk i) ++
+            tips.flatMap Subtype.val)) := by
+  simp only [tree,gate,makeBlock,chainTree,packed,
+    Op.call,WotsKey.digits,WotsKey.address,Block.bytes,slTips_eq_oracle]
+  rw [forest_base_inputs]
+  simp
+
+theorem slParent_query (seed : Node) (p : Position)
+    (h i : Nat) (left right : Node) :
+    Oracle.slParent (query .verification) seed p h i left right =
+      truncate16 <$> query .verification
+        (paddedSeed seed ++
+          (slMerkle p (.xmss h.toUInt32 i.toUInt32) (by simp)).val.val ++
+          (left.val ++ right.val)) := by
+  simp [Oracle.slParent,Oracle.tweak,slMerkle]
+
+theorem xmssLayer_tree_eq_oracle (seed : Node) (site : Stateless.Site)
+    (base : Tree Node) (sig : List Node)
+    (keypairBound : site.keypair < 2^32) :
+    tree seed (addPath
+      (fun h i => slMerkle site.position (.xmss h.toUInt32 i.toUInt32) (by simp))
+      0 site.keypair
+      (chainTree (.sl site.position site.keypair.toUInt32) base (sig.take 35))
+      (sig.drop 35)) =
+      (tree seed base >>= fun msg =>
+        Oracle.xmss (query .verification) seed site msg sig) := by
+  rw [addPath_tree_eq_climb seed
+    (fun h i => slMerkle site.position (.xmss h.toUInt32 i.toUInt32) (by simp))
+    (Oracle.slParent (query .verification) seed site.position)
+    (slParent_query seed site.position)]
+  rw [slChainTree_query_base]
+  rw [bind_assoc]
+  congr 1
+  funext msg
+  have keypairEq : site.keypair.toUInt32.toNat = site.keypair := by
+    simp [Nat.mod_eq_of_lt keypairBound]
+  simp [Oracle.xmss,Oracle.tweak,keypairEq,bind_assoc]
+
+theorem hypertree_eq_layers (seed : Node) (base : Tree Node)
+    (vs : List Node) (sites : List Stateless.Site)
+    (keypairBound : ∀ site ∈ sites, site.keypair < 2^32) :
+    tree seed (hypertree base vs sites) =
+      (tree seed base >>= fun msg =>
+        Oracle.layers (query .verification) seed msg vs sites) := by
+  induction sites generalizing base vs with
+  | nil => simp [hypertree,Oracle.layers]
+  | cons site rest ih =>
+      have first : site.keypair < 2^32 :=
+        keypairBound site List.mem_cons_self
+      have later : ∀ s ∈ rest, s.keypair < 2^32 := by
+        intro s member
+        exact keypairBound s (List.mem_cons_of_mem _ member)
+      simp only [hypertree,Oracle.layers]
+      rw [ih _ _ later]
+      rw [xmssLayer_tree_eq_oracle seed site base (vs.take 44) first]
+      simp [bind_assoc]
+
+theorem slTree_query_eq (seed : Node) (sel : Stateless.Selection)
+    (fors ht : List Node)
+    (keypairBound : ∀ site ∈ sel.sites, site.keypair < 2^32) :
+    tree seed (slTree sel fors ht) =
+      (Oracle.recoverForest (query .verification) seed sel fors >>= fun root =>
+        Oracle.layers (query .verification) seed root ht sel.sites) := by
+  simp only [slTree]
+  rw [hypertree_eq_layers seed _ ht sel.sites keypairBound]
+  rw [forsRoot_tree_eq_recoverForest]
+
+theorem selection_sites_keypair_bound (sel : Stateless.Selection) :
+    ∀ site ∈ sel.sites, site.keypair < 2^32 := by
+  intro site member
+  obtain ⟨layer,_,rfl⟩ := List.mem_map.mp member
+  have small : (Stateless.layerSite sel.tree sel.leaf layer).keypair < 512 := by
+    simp only [Stateless.layerSite]
+    exact Nat.mod_lt _ (by decide)
+  omega
+
+theorem slTree_query_eq_all (seed : Node) (sel : Stateless.Selection)
+    (fors ht : List Node) :
+    tree seed (slTree sel fors ht) =
+      (Oracle.recoverForest (query .verification) seed sel fors >>= fun root =>
+        Oracle.layers (query .verification) seed root ht sel.sites) :=
+  slTree_query_eq seed sel fors ht (selection_sites_keypair_bound sel)
+
+theorem selection_query_eq (pk : StatefulPublicKey) (r : Node)
+    (f : Bytes) :
+    Oracle.selection (query .verification) pk r f =
+      (do
+        let inner ← query .verification (ForestCoverage.inner pk r f)
+        let d ← query .verification
+          (r.val ++ pk.seed.val ++ inner.val ++ [0,0,0,0])
+        pure (Stateless.selectDigest d)) := by
+  simp [Oracle.selection,ForestCoverage.inner,List.append_assoc]
+
+theorem stateless_inspect_eq_verifier_map
+    (pk : StatefulPublicKey) (x : Triple) (body : Bytes)
+    (s : Stateless.Signature) (f : Bytes)
+    (wire : x.signature = 255 :: body)
+    (parsed : parseStatelessBody body = some s)
+    (frame : boundMessage x.context pk.sfRoot x.message = .ok f) :
+    inspect pk x =
+      (fun _ : Bool => ()) <$>
+        Oracle.verify (query .verification)
+          x.message x.signature x.context pk.bytes := by
+  simp [inspect,Oracle.verify,wire,decodeSignature,parsed,frame,
+    parse_publicKey]
+  rw [selection_query_eq]
+  simp only [slTree_query_eq_all]
+  simp [bind_assoc,List.append_assoc]
+
+theorem stateless_inspect_inputs_eq_verify [HashSemantics]
+    (pk : StatefulPublicKey) (x : Triple) (body : Bytes)
+    (s : Stateless.Signature) (f : Bytes)
+    (wire : x.signature = 255 :: body)
+    (parsed : parseStatelessBody body = some s)
+    (frame : boundMessage x.context pk.sfRoot x.message = .ok f) :
+    inputs evalHash (inspect pk x) =
+      inputs evalHash (Oracle.verify (query .verification)
+        x.message x.signature x.context pk.bytes) := by
+  rw [stateless_inspect_eq_verifier_map pk x body s f wire parsed frame]
+  exact inputs_map evalHash _ _
+
+theorem stateless_inspect_inputs_eq_verify_of_success [HashSemantics]
+    (pk : StatefulPublicKey) (x : Triple) (body : Bytes)
+    (wire : x.signature = 255 :: body)
+    (ok : (Oracle.verify (query .verification)
+      x.message x.signature x.context pk.bytes).read evalHash = true) :
+    inputs evalHash (inspect pk x) =
+      inputs evalHash (Oracle.verify (query .verification)
+        x.message x.signature x.context pk.bytes) := by
+  cases frame : boundMessage x.context pk.sfRoot x.message with
+  | error e =>
+      simp [Oracle.verify,wire,parse_publicKey,frame] at ok
+      change false = true at ok
+      cases ok
+  | ok f =>
+      cases parsed : parseStatelessBody body with
+      | none =>
+          simp [Oracle.verify,wire,parse_publicKey,frame,parsed] at ok
+          change false = true at ok
+          cases ok
+      | some s =>
+          exact stateless_inspect_inputs_eq_verify pk x body s f
+            wire parsed frame
 
 end Shrincs.Security.Replay
