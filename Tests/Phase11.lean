@@ -6,6 +6,7 @@ import Proofs.UxGameStoppedCoupling
 import Proofs.FiberSplit
 import Proofs.PrivatePrequeryAlias
 import Proofs.ReleasedReplayStop
+import Proofs.InspectAllOmit
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -47,6 +48,7 @@ run_elab
       ``stopped_done_of_released_trace,
       ``issued_replay_input_released,
       ``issued_replay_stopped_done,
+      ``responses_clock_le_interact,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
