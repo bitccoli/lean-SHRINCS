@@ -19,6 +19,8 @@ import Proofs.BxSignCache
 import Proofs.AdaptiveSignCoupling
 import Proofs.SeedHmacCoupling
 import Proofs.StatefulPhaseASeparation
+import Proofs.PairedPrivateCache
+import Proofs.StatefulHmacFresh
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -175,6 +177,13 @@ run_elab
       ``SignRel.private_same_joint_pair,
       ``SignRel.ordinary_pair,
       ``depth8_seed_initial_signRel,
+      ``answer_keeps_lookup,
+      ``pairedRows_empty,
+      ``PairedRows.preserve_answers,
+      ``paired_private_fresh_pair,
+      ``paired_private_cached_pair,
+      ``sf_hmac_inner_position_injective,
+      ``sf_hmac_inner_collision_of_equal_reply,
       ``hmac_two_fresh_seed_pair,
       ``stateful_hmac_inner_block,
       ``stateful_hmac_outer_block,

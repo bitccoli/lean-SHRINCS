@@ -22,7 +22,7 @@ structure SignRel (forbidden : List Bytes) (sL sR : Table)
   forbiddenUnseenR : ∀ a ∈ forbidden,
     a ∉ (pastR.filter fun e => ordinary e.phase).map Entry.input
 
-private theorem answer_keeps_lookup {s u : Table} {a : Bytes} {d : Digest}
+theorem answer_keeps_lookup {s u : Table} {a : Bytes} {d : Digest}
     (answer : s.answer a = some (d,u)) :
     u.answers.lookup a = some d ∧
     ∀ key value, s.answers.lookup key = some value →

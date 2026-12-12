@@ -11,7 +11,7 @@ private theorem word32_inj (x y : UInt32)
   apply UInt32.toNat_inj.mp
   omega
 
-private theorem position_inj (p q : Position) (h : p.bytes = q.bytes) : p = q := by
+theorem position_inj (p q : Position) (h : p.bytes = q.bytes) : p = q := by
   cases p with | mk ph pi =>
     cases q with | mk qh qi =>
       simp [Position.bytes, LeanSVM.Sha256.u64ToBeBytes] at h
