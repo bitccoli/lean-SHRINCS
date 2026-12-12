@@ -716,6 +716,64 @@ theorem sampled_keygen_addresses_fixed (sk prf seed : Node)
   rw [ROM.sampled_audit left,ROM.sampled_audit right] at fixed
   exact fixed
 
+/-- The keygen address sequence also ignores both secret seed words. This
+    is the cross-key address alignment needed by secret-seed resampling. -/
+theorem keygen_addresses_fixed_secrets (H G : Bytes → Digest)
+    (sk₁ sk₂ prf₁ prf₂ seed : Node) (layout : Layout) :
+    addresses H (Oracle.generateKey (query .keygen) sk₁ prf₁ seed layout) =
+      addresses G (Oracle.generateKey (query .keygen) sk₂ prf₂ seed layout) := by
+  let p : Position := ⟨4,0⟩
+  let slH := Oracle.tree (slLeaf (query .keygen) seed sk₁ p)
+    (slParent (query .keygen) seed p) 9 0
+  let slG := Oracle.tree (slLeaf (query .keygen) seed sk₂ p)
+    (slParent (query .keygen) seed p) 9 0
+  let kH : StatefulSecretKey :=
+    ⟨sk₁,prf₁,layout,⟨seed,slH.read H,seed⟩⟩
+  let kG : StatefulSecretKey :=
+    ⟨sk₂,prf₂,layout,⟨seed,slG.read G,seed⟩⟩
+  have splitH :
+      addresses H (Oracle.generateKey (query .keygen) sk₁ prf₁ seed layout) =
+        addresses H slH ++
+          addresses H (fxValue (query .keygen) kH Fxmss.root layout.depth) := by
+    simp only [Oracle.generateKey,addresses_bind,addresses_pure,List.append_nil]
+    rfl
+  have splitG :
+      addresses G (Oracle.generateKey (query .keygen) sk₂ prf₂ seed layout) =
+        addresses G slG ++
+          addresses G (fxValue (query .keygen) kG Fxmss.root layout.depth) := by
+    simp only [Oracle.generateKey,addresses_bind,addresses_pure,List.append_nil]
+    rfl
+  rw [splitH,splitG,top_tree_addresses,top_tree_addresses,
+    tree_addresses,tree_addresses]
+  have sitesSame : ∀ site,
+      siteAddresses kH site = siteAddresses kG site := by
+    intro site
+    simp [siteAddresses,wotsAddresses,kH,kG]
+  have tailSame := congrArg
+    (fun f => (sites layout.shape Fxmss.root layout.depth).flatMap f)
+    (funext sitesSame)
+  exact (congrArg
+    (fun xs => (topSites 9 0).flatMap (topSiteAddresses p) ++ xs)
+    tailSame)
+
+theorem sampled_keygen_addresses_fixed_secrets
+    (sk₁ sk₂ prf₁ prf₂ seed : Node) (layout : Layout)
+    {ds₁ ds₂ : List Digest}
+    {key₁ key₂ : StatefulSecretKey} {tr₁ tr₂ : Trace}
+    {last₁ last₂ : Table}
+    (left : (Oracle.generateKey (query .keygen) sk₁ prf₁ seed layout).sample
+      ⟨[],ds₁⟩ = some (key₁,tr₁,last₁))
+    (right : (Oracle.generateKey (query .keygen) sk₂ prf₂ seed layout).sample
+      ⟨[],ds₂⟩ = some (key₂,tr₂,last₂)) :
+    tr₁.map (inputAddress ∘ Entry.input) =
+      tr₂.map (inputAddress ∘ Entry.input) := by
+  have fixed := keygen_addresses_fixed_secrets
+    (ROM.world last₁).digest (ROM.world last₂).digest
+    sk₁ sk₂ prf₁ prf₂ seed layout
+  simp only [addresses] at fixed
+  rw [ROM.sampled_audit left,ROM.sampled_audit right] at fixed
+  exact fixed
+
 
 private theorem sum_lengths (xs : List α) (k : Nat) : (xs.map (fun _ => k)).sum = xs.length*k := by
   induction xs with

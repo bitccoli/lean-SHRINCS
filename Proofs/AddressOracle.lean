@@ -14,6 +14,38 @@ def addressWorld (trace : Trace) (input : Bytes) : Digest :=
   ((addressCache trace).lookup (inputAddress input)).getD
     ⟨List.replicate 32 0,by simp⟩
 
+/-- Address order and output order determine the address-indexed cache. Raw
+    input bytes may differ between the two traces. -/
+theorem addressCache_eq_of_maps {left right : Trace}
+    (addresses : left.map (inputAddress ∘ Entry.input) =
+      right.map (inputAddress ∘ Entry.input))
+    (outputs : left.map Entry.output = right.map Entry.output) :
+    addressCache left = addressCache right := by
+  induction left generalizing right with
+  | nil =>
+      cases right with
+      | nil => rfl
+      | cons row rest => simp at addresses
+  | cons row rest ih =>
+      cases right with
+      | nil => simp at addresses
+      | cons other more =>
+          simp only [List.map_cons,List.cons.injEq] at addresses outputs
+          obtain ⟨address,tailAddress⟩ := addresses
+          obtain ⟨output,tailOutput⟩ := outputs
+          change inputAddress row.input = inputAddress other.input at address
+          simp only [addressCache,List.map_cons,List.cons.injEq,
+            Prod.mk.injEq]
+          exact ⟨⟨address,output⟩,ih tailAddress tailOutput⟩
+
+theorem addressWorld_eq_of_maps {left right : Trace}
+    (addresses : left.map (inputAddress ∘ Entry.input) =
+      right.map (inputAddress ∘ Entry.input))
+    (outputs : left.map Entry.output = right.map Entry.output)
+    (input : Bytes) :
+    addressWorld left input = addressWorld right input := by
+  simp [addressWorld,addressCache_eq_of_maps addresses outputs]
+
 theorem addressCache_row {trace : Trace}
     (distinct : (trace.map (inputAddress ∘ Entry.input)).Nodup)
     {row : Entry} (member : row ∈ trace) :
