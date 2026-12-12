@@ -11,6 +11,7 @@ import Proofs.JointStopped
 import Proofs.VerifyInspectInputs
 import Proofs.VerifiedReplayDedup
 import Proofs.GameJointCoupling
+import Proofs.JointBindCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -122,6 +123,14 @@ run_elab
       ``joint_ordinary_query_pair,
       ``joint_private_fresh_query_pair,
       ``joint_private_cached_query_pair,
+      ``jointPublicQueries_bind_not_done,
+      ``jointPublicQueries_done_eq_trace,
+      ``jointPublicQueries_bind_completed,
+      ``jointPublicQueries_eq_stopped_of_ordinary,
+      ``joint_ordinary_prefix_comparable,
+      ``jointPublicQueries_priv_nil,
+      ``jointPublicQueries_priv_bind_completed,
+      ``jointPublicQueries_priv_bind_not_done,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
