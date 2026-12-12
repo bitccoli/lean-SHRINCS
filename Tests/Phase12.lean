@@ -12,6 +12,7 @@ import Statements.ZeroSeedProfile
 import Proofs.FreshOrigin
 import Proofs.FreshInspectSeparation
 import Proofs.FutureDrawFiber
+import Proofs.CostChunkCounterexample
 
 namespace Shrincs.Tests.Phase12
 
@@ -98,6 +99,7 @@ run_elab
       ``Security.ROM.FirstHidden.beforeFreshDraw_sound,
       ``Security.ROM.FirstHidden.beforeFreshDraw_sample_row,
       ``Security.ROM.FirstHidden.beforeFreshDraw_fiber_le_budget,
+      ``Security.ROM.FirstHidden.untyped_chunk_ratio_exceeds_three_point_two,
       ``Security.ROM.FirstHidden.bitcoin_profile_released_closed,
       ``Security.ROM.FirstHidden.selected_fors_buckets,
       ``Security.ROM.FirstHidden.honest_fors_word_fixed,
