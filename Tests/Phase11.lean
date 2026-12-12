@@ -13,6 +13,7 @@ import Proofs.VerifiedReplayDedup
 import Proofs.GameJointCoupling
 import Proofs.JointBindCoupling
 import Proofs.SeedCoupling
+import Proofs.AdaptiveSignCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -136,6 +137,12 @@ run_elab
       ``jointPublicQueries_priv_bind_completed,
       ``jointPublicQueries_priv_bind_not_done,
       ``depth8_seed_keygen_coupled,
+      ``SignRel.fresh_private_unseenL,
+      ``SignRel.fresh_private_unseenR,
+      ``SignRel.private_fresh_pair,
+      ``SignRel.private_cached_pair,
+      ``SignRel.ordinary_pair,
+      ``depth8_seed_initial_signRel,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
