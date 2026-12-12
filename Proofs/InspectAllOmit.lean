@@ -3,6 +3,7 @@ import Proofs.SampledScheduleIssued
 import Proofs.KeygenSource
 import Proofs.OriginAdaptiveSegments
 import Proofs.JointStopped
+import Proofs.HiddenExposure
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
@@ -120,6 +121,89 @@ private theorem sample_bind_some
           simp [first,second] at run
           obtain ⟨rfl,rfl,rfl⟩ := run
           exact ⟨x,front,mid,back,rfl,second,rfl⟩
+
+/-- The sampled Bitcoin game through candidate inspection, before replaying
+    previously issued signatures. -/
+def gameBeforeIssued (l : Layout) (b : Budget) (A : Adversary n)
+    (e : Fin (2^384)) (r : Fin n) : Query Output := do
+  let node := fun v => (⟨beBytes 16 v,beBytes_length ..⟩ : Node)
+  let k ← Oracle.generateKey (query .keygen)
+    (node (e.val/2^256)) (node (e.val/2^128)) (node e.val) l
+  let out ← interact k b (b.stateful+b.stateless+b.hash+1) {}
+    (A r k.publicKey.bytes)
+  if let some (_,x,true) := out then
+    inspect k.publicKey x
+  return (k.publicKey,out)
+
+/-- The final verifier replay, selected by the prefix's output. -/
+def issuedReplayAfter (out : Output) : Query Output := do
+  if let (pk,some (t,_,true)) := out then
+    inspectAll pk t.issued
+  return out
+
+theorem game_eq_before_issued_bind (l : Layout) (b : Budget)
+    (A : Adversary n) (e : Fin (2^384)) (r : Fin n) :
+    game l b A e r =
+      gameBeforeIssued l b A e r >>= issuedReplayAfter := by
+  simp only [game,gameBeforeIssued]
+  rw [bind_assoc]
+  congr 1
+  funext k
+  rw [bind_assoc]
+  congr 1
+  funext out
+  cases out with
+  | none => rfl
+  | some v =>
+      obtain ⟨t,x,ok⟩ := v
+      cases ok
+      · rfl
+      · simp [finish,issuedReplayAfter,inspectAll]
+
+theorem issuedReplayAfter_read (out : Output) (H : Bytes → Digest) :
+    (issuedReplayAfter out).read H = out := by
+  obtain ⟨pk,rest⟩ := out
+  cases rest with
+  | none => rfl
+  | some row =>
+      obtain ⟨t,x,ok⟩ := row
+      cases ok <;> simp [issuedReplayAfter,read_map,read_pure]
+
+theorem sampled_game_before_issued_replay_split
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last)) :
+    ∃ prefixTrace beforeReplay replayTrace,
+      (gameBeforeIssued l b A e r).sample ⟨[],ds⟩ =
+        some ((pk,some (t,x,true)),prefixTrace,beforeReplay) ∧
+      (inspectAll pk t.issued).sample beforeReplay =
+        some ((),replayTrace,last) ∧
+      tr = prefixTrace ++ replayTrace := by
+  rw [game_eq_before_issued_bind] at run
+  obtain ⟨out,prefixTrace,beforeReplay,replayTrace,prefixRun,
+    suffixRun,traceEq⟩ := sample_bind_some run
+  have audited := sampled_audit suffixRun
+  have outputEq : out = (pk,some (t,x,true)) := by
+    have h := congrArg Prod.fst audited
+    rw [audit_read,issuedReplayAfter_read] at h
+    exact h
+  subst out
+  have suffixShape : issuedReplayAfter (pk,some (t,x,true)) =
+      (inspectAll pk t.issued >>= fun _ =>
+        pure (pk,some (t,x,true))) := by
+    rfl
+  rw [suffixShape] at suffixRun
+  obtain ⟨_,replayTrace',afterReplay,pureTrace,replayRun,pureRun,
+    suffixTraceEq⟩ := sample_bind_some suffixRun
+  change some ((pk,some (t,x,true)),[],afterReplay) =
+    some ((pk,some (t,x,true)),pureTrace,last) at pureRun
+  simp only [Option.some.injEq,Prod.mk.injEq] at pureRun
+  rcases pureRun with ⟨_,rfl,rfl⟩
+  exact ⟨prefixTrace,beforeReplay,replayTrace',prefixRun,replayRun,
+    by simpa [suffixTraceEq] using traceEq⟩
 
 /-- A successful finish has a candidate-inspection prefix followed by the
     issued-signature replay, with the exact table at their boundary. -/
@@ -269,6 +353,8 @@ theorem sampled_game_issued_replay_no_hidden_hit
     letI : HashSemantics := world last
     ∃ prefixTrace replayTrace beforeReplay,
       tr = prefixTrace ++ replayTrace ∧
+      (gameBeforeIssued l b A e r).sample ⟨[],ds⟩ =
+        some ((pk,some (t,x,true)),prefixTrace,beforeReplay) ∧
       (inspectAll pk t.issued).sample beforeReplay =
         some ((),replayTrace,last) ∧
       stopped true (released pk (bitcoinSchedule l b A e r))
@@ -299,6 +385,20 @@ theorem sampled_game_issued_replay_no_hidden_hit
   let prefixTrace := keyTrace ++ interTrace ++ candidateTrace
   have fullTrace : tr = prefixTrace ++ replayTrace := by
     rw [traceEq,finishTraceEq]
+    simp [prefixTrace,List.append_assoc]
+  have prefixRun : (gameBeforeIssued l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),prefixTrace,beforeReplay) := by
+    simp only [gameBeforeIssued,sample_bind_trace]
+    rw [genRun]
+    dsimp
+    rw [interRun,resultEq,keyPk]
+    dsimp
+    rw [sample_bind_trace]
+    rw [candidateRun]
+    dsimp
+    have hpure : (pure (pk,some (t,x,true)) : Query Output).sample beforeReplay =
+        some ((pk,some (t,x,true)),[],beforeReplay) := rfl
+    rw [hpure]
     simp [prefixTrace,List.append_assoc]
   let keyProgram := Oracle.generateKey (query .keygen)
     (⟨beBytes 16 (e.val/2^256),beBytes_length ..⟩ : Node)
@@ -352,10 +452,77 @@ theorem sampled_game_issued_replay_no_hidden_hit
       simp [finish,inspectAll]
     rw [shape] at h
     exact OrdOnly.bind_head (OrdOnly.bind_unit_tail h)
-  refine ⟨prefixTrace,replayTrace,beforeReplay,fullTrace,replayRun,?_,?_⟩
+  refine ⟨prefixTrace,replayTrace,beforeReplay,fullTrace,prefixRun,replayRun,?_,?_⟩
   · exact issued_replay_stopped_done pk (bitcoinSchedule l b A e r)
       t.issued beforeReplay prefixTrace.reverse replayRun issuedBefore
   · exact issued_replay_joint_done pk (bitcoinSchedule l b A e r)
       t.issued beforeReplay prefixTrace.reverse replayRun ord issuedBefore
+
+/-- On a successful sampled game, a joint stop cannot be introduced by the
+    final replay of issued signatures. -/
+theorem sampled_game_joint_stop_before_issued
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (fullStop : letI : HashSemantics := world last
+      (jointStopped (released pk (bitcoinSchedule l b A e r))
+        (game l b A e r) ⟨[],ds⟩ []).isStop = true) :
+    letI : HashSemantics := world last
+    ∃ prefixTrace beforeReplay,
+      (gameBeforeIssued l b A e r).sample ⟨[],ds⟩ =
+        some ((pk,some (t,x,true)),prefixTrace,beforeReplay) ∧
+      (jointStopped (released pk (bitcoinSchedule l b A e r))
+        (gameBeforeIssued l b A e r) ⟨[],ds⟩ []).isStop = true := by
+  letI : HashSemantics := world last
+  obtain ⟨prefixTrace,replayTrace,beforeReplay,_,prefixRun,replayRun,_,
+    jointDone,_⟩ := sampled_game_issued_replay_no_hidden_hit run
+  let release := released pk (bitcoinSchedule l b A e r)
+  have suffixNoStop :
+      (jointStopped release (issuedReplayAfter (pk,some (t,x,true)))
+        beforeReplay prefixTrace.reverse).isStop = false := by
+    change (jointStopped release
+      (inspectAll pk t.issued >>= fun _ => pure (pk,some (t,x,true)))
+      beforeReplay prefixTrace.reverse).isStop = false
+    rw [joint_bind_done release (inspectAll pk t.issued)
+      (fun _ => pure (pk,some (t,x,true))) beforeReplay last
+      prefixTrace.reverse replayTrace () replayRun jointDone]
+    rfl
+  refine ⟨prefixTrace,beforeReplay,prefixRun,?_⟩
+  rw [game_eq_before_issued_bind] at fullStop
+  have suffixNoStop' :
+      (jointStopped release (issuedReplayAfter (pk,some (t,x,true)))
+        beforeReplay (prefixTrace.reverse ++ [])).isStop = false := by
+    simpa using suffixNoStop
+  exact joint_bind_stop_in_prefix release (gameBeforeIssued l b A e r)
+    issuedReplayAfter ⟨[],ds⟩ beforeReplay [] prefixTrace
+    (pk,some (t,x,true)) prefixRun suffixNoStop' fullStop
+
+theorem actual_hit_joint_stop_before_issued
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {pk : StatefulPublicKey} {t : Transcript} {x : Triple}
+    {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ =
+      some ((pk,some (t,x,true)),tr,last))
+    (hit : actualHit l b A e r ds = true) :
+    letI : HashSemantics := world last
+    (jointStopped (released pk (bitcoinSchedule l b A e r))
+      (gameBeforeIssued l b A e r) ⟨[],ds⟩ []).isStop = true := by
+  letI : HashSemantics := world last
+  have stoppedHit : isHit (stopped false
+      (released pk (bitcoinSchedule l b A e r))
+      (game l b A e r) ⟨[],ds⟩ []) = true := by
+    simp only [actualHit,run,Option.any_some] at hit
+    rw [← agreement]
+    exact hit
+  have fullStop := stopped_hit_implies_joint_stop
+    (released pk (bitcoinSchedule l b A e r))
+    (game l b A e r) ⟨[],ds⟩ [] stoppedHit
+  obtain ⟨_,_,_,prefixStop⟩ :=
+    sampled_game_joint_stop_before_issued run fullStop
+  exact prefixStop
 
 end Shrincs.Security.ROM.FirstHidden

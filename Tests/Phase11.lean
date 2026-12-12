@@ -69,7 +69,12 @@ run_elab
       ``sampled_game_issued_in_schedule,
       ``sampled_game_issued_before_replay_clock,
       ``finish_issued_replay_split,
+      ``game_eq_before_issued_bind,
+      ``issuedReplayAfter_read,
+      ``sampled_game_before_issued_replay_split,
       ``sampled_game_issued_replay_no_hidden_hit,
+      ``sampled_game_joint_stop_before_issued,
+      ``actual_hit_joint_stop_before_issued,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
