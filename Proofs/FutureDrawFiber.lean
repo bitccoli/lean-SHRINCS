@@ -134,7 +134,7 @@ theorem beforeFreshDraw_keys
           · intro input member
             exact initial (List.mem_cons_of_mem _ member)
 
-private theorem eraseDups_nodup_bytes : (xs : List Bytes) → xs.eraseDups.Nodup
+theorem eraseDups_nodup_bytes : (xs : List Bytes) → xs.eraseDups.Nodup
   | [] => by simp
   | a::xs => by
       rw [List.eraseDups_cons,List.nodup_cons]
