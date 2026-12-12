@@ -119,6 +119,9 @@ run_elab
       ``verified_inspection_no_extra_chunks,
       ``TableAway.private_fresh_pair,
       ``TableAway.private_cached_pair,
+      ``joint_ordinary_query_pair,
+      ``joint_private_fresh_query_pair,
+      ``joint_private_cached_query_pair,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
