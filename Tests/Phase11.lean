@@ -13,6 +13,7 @@ import Proofs.VerifiedReplayDedup
 import Proofs.GameJointCoupling
 import Proofs.JointBindCoupling
 import Proofs.SeedCoupling
+import Proofs.SeedSignerCache
 import Proofs.AdaptiveSignCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
@@ -141,8 +142,12 @@ run_elab
       ``jointPublicQueries_priv_bind_completed,
       ``jointPublicQueries_priv_bind_not_done,
       ``depth8_seed_keygen_coupled,
+      ``depth8_seed_addressCache_same,
       ``depth8_seed_addressWorld_same,
       ``depth8_seed_keygen_cached_address_same,
+      ``fxValue_read_seed_pair,
+      ``chain_read_seed_pair,
+      ``chains_read_seed_pair,
       ``SignRel.fresh_private_unseenL,
       ``SignRel.fresh_private_unseenR,
       ``SignRel.private_fresh_pair,

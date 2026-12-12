@@ -77,9 +77,9 @@ theorem depth8_seed_keygen_coupled
       cases run
       exact ⟨samePk,len₁.trans len₂.symm,TableAway.ofDivergences sameFresh⟩
 
-/-- The address-indexed keygen oracles coincide under secret-seed
-    resampling, even when corresponding raw cache keys differ. -/
-theorem depth8_seed_addressWorld_same
+/-- The address-indexed keygen caches coincide under secret-seed resampling,
+    even when corresponding raw cache keys differ. -/
+theorem depth8_seed_addressCache_same
     (sk₁ sk₂ prf₁ prf₂ seed : Node) (layout : Layout)
     (depth : layout.depth = 8)
     {ds : List Digest} (length : Work.bxKeygenDraws ≤ ds.length)
@@ -87,9 +87,8 @@ theorem depth8_seed_addressWorld_same
     (run₁ : (Oracle.generateKey (query .keygen) sk₁ prf₁ seed layout).sample
       ⟨[],ds⟩ = some (k₁,tr₁,t₁))
     (run₂ : (Oracle.generateKey (query .keygen) sk₂ prf₂ seed layout).sample
-      ⟨[],ds⟩ = some (k₂,tr₂,t₂))
-    (input : Bytes) :
-    Work.addressWorld tr₁ input = Work.addressWorld tr₂ input := by
+      ⟨[],ds⟩ = some (k₂,tr₂,t₂)) :
+    Work.addressCache tr₁ = Work.addressCache tr₂ := by
   have aligned := Work.sampled_keygen_addresses_fixed_secrets
     sk₁ sk₂ prf₁ prf₂ seed layout run₁ run₂
   have outputs : tr₁.map Entry.output = tr₂.map Entry.output := by
@@ -113,7 +112,22 @@ theorem depth8_seed_addressWorld_same
         rw [run₂] at run
         cases run
         exact first.trans second.symm
-  exact Work.addressWorld_eq_of_maps aligned outputs input
+  exact Work.addressCache_eq_of_maps aligned outputs
+
+theorem depth8_seed_addressWorld_same
+    (sk₁ sk₂ prf₁ prf₂ seed : Node) (layout : Layout)
+    (depth : layout.depth = 8)
+    {ds : List Digest} (length : Work.bxKeygenDraws ≤ ds.length)
+    {k₁ k₂ : StatefulSecretKey} {tr₁ tr₂ : Trace} {t₁ t₂ : Table}
+    (run₁ : (Oracle.generateKey (query .keygen) sk₁ prf₁ seed layout).sample
+      ⟨[],ds⟩ = some (k₁,tr₁,t₁))
+    (run₂ : (Oracle.generateKey (query .keygen) sk₂ prf₂ seed layout).sample
+      ⟨[],ds⟩ = some (k₂,tr₂,t₂))
+    (input : Bytes) :
+    Work.addressWorld tr₁ input = Work.addressWorld tr₂ input := by
+  simp [Work.addressWorld,
+    depth8_seed_addressCache_same sk₁ sk₂ prf₁ prf₂ seed layout
+      depth length run₁ run₂]
 
 private theorem depth8_keygen_address_unique
     (sk prf seed : Node) (layout : Layout)
