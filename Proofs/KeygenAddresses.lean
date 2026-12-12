@@ -989,5 +989,125 @@ theorem ux_public_same {sk₁ sk₂ prf₁ prf₂ seed : Node} {l : Layout}
   rw [left,right,b] at a
   exact (Option.some.inj a).symm
 
+/-- The depth-eight BXMSS public roots also occupy two fixed tape slots,
+    independently of the secret seed words and all preceding hash outputs. -/
+theorem bx_roots_from_tape (sk prf seed : Node) (layout : Layout)
+    (shape : layout.shape = .bx) (depth : layout.depth = 8)
+    (ds : List Digest) (length : bxKeygenDraws ≤ ds.length) :
+    ∃ k tr last, (Oracle.generateKey (query .keygen) sk prf seed layout).sample ⟨[],ds⟩ =
+        some (k,tr,last) ∧
+      (ds[287742]?.map truncate16) = some k.publicKey.slRoot ∧
+      (ds[419325]?.map truncate16) = some k.publicKey.sfRoot := by
+  obtain ⟨k,tr,_,last,run,len,_,labels⟩ :=
+    bx_keygen_tape sk prf seed layout shape depth ds length
+  let H := (ROM.world last).digest
+  let p : Position := ⟨4,0⟩
+  let sl := Oracle.tree (slLeaf (query .keygen) seed sk p)
+    (slParent (query .keygen) seed p) 9 0
+  let base : StatefulSecretKey := ⟨sk,prf,layout,⟨seed,sl.read H,seed⟩⟩
+  let sf := fxValue (query .keygen) base Fxmss.root 8
+  have au := ROM.sampled_audit run
+  have value := congrArg Prod.fst au
+  have trace := congrArg Prod.snd au
+  change ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).1 = _ at value
+  change ((Oracle.generateKey (query .keygen) sk prf seed layout).audit H).2 = _ at trace
+  rw [audit_read] at value
+  simp only [Oracle.generateKey,read_bind,read_pure,depth] at value
+  simp only [Oracle.generateKey,audit_bind,depth] at trace
+  change (sl.audit H).2 ++ ((sf.audit H).2 ++ []) = tr at trace
+  rw [List.append_nil] at trace
+  have ls : (sl.audit H).2.length = 287743 := by
+    have size := top_size p 9 0
+    rw [← top_tree_addresses H .keygen seed sk] at size
+    simp only [addresses,List.length_map] at size
+    change (sl.audit H).2.length + 1 = 287744 at size
+    omega
+  have fs : (sf.audit H).2.length = 131583 := by
+    have sz := bx_size base Fxmss.root 8
+    rw [← shape,← tree_addresses H .keygen] at sz
+    simp only [addresses,List.length_map] at sz
+    change (sf.audit H).2.length + 1 = 131584 at sz
+    omega
+  have getSL := top_last H seed sk p
+  have getSF := ux_last H base
+  change ((sl.audit H).2.getLast?.map fun e => truncate16 e.output) =
+    some (sl.read H) at getSL
+  change ((sf.audit H).2.getLast?.map fun e => truncate16 e.output) =
+    some (sf.read H) at getSF
+  rw [List.getLast?_eq_getElem?,ls] at getSL
+  rw [List.getLast?_eq_getElem?,fs] at getSF
+  change { base with publicKey := ⟨seed,sl.read H,sf.read H⟩ } = k at value
+  have slRoot : sl.read H = k.publicKey.slRoot :=
+    congrArg (·.publicKey.slRoot) value
+  have sfRoot : sf.read H = k.publicKey.sfRoot :=
+    congrArg (·.publicKey.sfRoot) value
+  refine ⟨k,tr,last,run,?_,?_⟩
+  · have byte : (ds.take bxKeygenDraws)[287742]? = ds[287742]? := by
+      rw [List.getElem?_take]; rfl
+    rw [← byte,← labels,← trace,List.map_append,
+      List.getElem?_append_left (by simp [ls] : 287742 < _),
+      List.getElem?_map,Option.map_map]
+    change _ = some k.publicKey.slRoot
+    exact getSL.trans (congrArg some slRoot)
+  · have byte : (ds.take bxKeygenDraws)[419325]? = ds[419325]? := by
+      rw [List.getElem?_take]; rfl
+    rw [← byte,← labels,← trace,List.map_append,
+      List.getElem?_append_right
+        (by simp [ls] : ((sl.audit H).2.map Entry.output).length ≤ 419325),
+      List.length_map,ls,List.getElem?_map,Option.map_map]
+    change _ = some k.publicKey.sfRoot
+    exact getSF.trans (congrArg some sfRoot)
+
+def bxTapePublic (seed : Node) (ds : List Digest) : Option StatefulPublicKey := do
+  let left ← ds[287742]?
+  let right ← ds[419325]?
+  return ⟨seed,truncate16 left,truncate16 right⟩
+
+theorem bx_keygen_public {sk prf seed : Node} {layout : Layout}
+    (shape : layout.shape = .bx) (depth : layout.depth = 8)
+    {ds : List Digest} (length : bxKeygenDraws ≤ ds.length) {k tr last}
+    (run : (Oracle.generateKey (query .keygen) sk prf seed layout).sample ⟨[],ds⟩ =
+      some (k,tr,last)) :
+    bxTapePublic seed ds = some k.publicKey := by
+  obtain ⟨ko,_,_,runs,left,right⟩ :=
+    bx_roots_from_tape sk prf seed layout shape depth ds length
+  rw [run] at runs
+  cases runs
+  have au := congrArg Prod.fst (ROM.sampled_audit run)
+  rw [audit_read] at au
+  change (Oracle.generateKey (query .keygen) sk prf seed layout).read
+    (ROM.world last).digest = k at au
+  have pub : k.publicKey.seed = seed := by
+    rw [← au]
+    simp only [Oracle.generateKey,read_bind,read_pure]
+  unfold bxTapePublic
+  cases hl : ds[287742]? with
+  | none => simp [hl] at left
+  | some dl =>
+    cases hr : ds[419325]? with
+    | none => simp [hr] at right
+    | some dr =>
+      simp only [hl,hr,Option.map_some,Option.some.injEq] at left right
+      cases hk : k.publicKey with
+      | mk s l r => simp_all
+
+theorem bx_public_same {sk₁ sk₂ prf₁ prf₂ seed : Node} {l : Layout}
+    (shape : l.shape = .bx) (depth : l.depth = 8)
+    {d₁ d₂ : List Digest}
+    (len₁ : bxKeygenDraws ≤ d₁.length) (len₂ : bxKeygenDraws ≤ d₂.length)
+    (left : d₁[287742]? = d₂[287742]?)
+    (right : d₁[419325]? = d₂[419325]?)
+    {k₁ k₂ t₁ t₂ h₁ h₂}
+    (p₁ : (Oracle.generateKey (query .keygen) sk₁ prf₁ seed l).sample
+      ⟨[],d₁⟩ = some (k₁,t₁,h₁))
+    (p₂ : (Oracle.generateKey (query .keygen) sk₂ prf₂ seed l).sample
+      ⟨[],d₂⟩ = some (k₂,t₂,h₂)) :
+    k₁.publicKey = k₂.publicKey := by
+  have a := bx_keygen_public shape depth len₁ p₁
+  have b := bx_keygen_public shape depth len₂ p₂
+  unfold bxTapePublic at a b
+  rw [left,right,b] at a
+  exact (Option.some.inj a).symm
+
 
 end Shrincs.Security.Work

@@ -12,6 +12,7 @@ import Proofs.VerifyInspectInputs
 import Proofs.VerifiedReplayDedup
 import Proofs.GameJointCoupling
 import Proofs.JointBindCoupling
+import Proofs.SeedCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -30,6 +31,9 @@ run_elab
       ``Work.chain_read_addressWorld,
       ``Work.chains_read_addressWorld_eq,
       ``Work.ux_sfSign_resampling,
+      ``Work.bx_roots_from_tape,
+      ``Work.bx_keygen_public,
+      ``Work.bx_public_same,
       ``stopped_hit_mem_publicQueries,
       ``stoppedPublicQueries_length_le,
       ``canonical_fiber_bound,
@@ -131,6 +135,7 @@ run_elab
       ``jointPublicQueries_priv_nil,
       ``jointPublicQueries_priv_bind_completed,
       ``jointPublicQueries_priv_bind_not_done,
+      ``depth8_seed_keygen_coupled,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
