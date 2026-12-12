@@ -49,6 +49,10 @@ run_elab
       ``issued_replay_input_released,
       ``issued_replay_stopped_done,
       ``responses_clock_le_interact,
+      ``bitcoin_schedule_clock_le_interaction,
+      ``sampled_game_schedule_clock_le_trace,
+      ``sampled_game_issued_in_schedule,
+      ``sampled_game_issued_before_replay_clock,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
