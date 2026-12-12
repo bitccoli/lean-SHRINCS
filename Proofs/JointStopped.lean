@@ -342,6 +342,49 @@ theorem joint_done_of_released_ordinary_trace
           noReuse,answer,ord,ite_true,List.map_cons]
         exact congrArg (List.cons a) tailQueries
 
+/-- A later ordinary pass over inputs already queried publicly cannot cause
+    either joint stop, regardless of the release schedule. -/
+theorem joint_done_of_seen_ordinary_trace
+    (release : Disclosure) {p : Query α} {s last : Table}
+    {x : α} {tr : Trace} (run : p.sample s = some (x,tr,last))
+    (past : Trace)
+    (seen : ∀ a ∈ tr.map Entry.input,
+      a ∈ (past.filter fun entry => ordinary entry.phase).map Entry.input)
+    (ordinaryTrace : ∀ entry ∈ tr, ordinary entry.phase = true) :
+    jointStopped release p s past = .done x (tr.reverse ++ past) := by
+  induction p generalizing s last x tr past with
+  | done _ =>
+      cases run
+      rfl
+  | ask role a next ih =>
+      simp only [Query.sample,Option.bind_eq_bind,Option.bind_eq_some_iff] at run
+      obtain ⟨⟨d,u⟩,answer,⟨v,es,finalTable⟩,sub,eq⟩ := run
+      cases eq
+      have ord : ordinary role = true := ordinaryTrace ⟨role,a,d⟩ (by simp)
+      have aSeen := seen a (by simp)
+      obtain ⟨entry,filtered,inputEq⟩ := List.mem_map.mp aSeen
+      obtain ⟨inPast,entryOrd⟩ := List.mem_filter.mp filtered
+      have pastAny : past.any (fun entry => ordinary entry.phase && entry.input == a) = true :=
+        List.any_eq_true.mpr ⟨entry,inPast,by simp [entryOrd,inputEq]⟩
+      have noHit : hidden release past s role a = false := by
+        simp [hidden,visible,pastAny]
+      have noReuse : prequeryReuse past role a = false := by
+        simp [prequeryReuse,ord]
+      have tailSeen : ∀ z ∈ es.map Entry.input,
+          z ∈ ((⟨role,a,d⟩::past).filter fun entry =>
+            ordinary entry.phase).map Entry.input := by
+        intro z hz
+        have old := seen z (by simp [hz])
+        simpa [List.filter_cons,ord] using List.mem_cons_of_mem a old
+      have tailOrd : ∀ entry ∈ es, ordinary entry.phase = true := by
+        intro entry member
+        exact ordinaryTrace entry (by simp [member])
+      have tail := ih d sub (⟨role,a,d⟩::past) tailSeen tailOrd
+      simp only [jointStopped,noHit,noReuse,Bool.false_eq_true,ite_false,
+        answer]
+      simpa only [List.reverse_cons,List.append_assoc,List.singleton_append]
+        using tail
+
 theorem issued_replay_joint_done
     (pk : StatefulPublicKey) (events : Schedule) (xs : List Triple)
     (s : Table) (past : Trace) {tr : Trace} {last : Table}

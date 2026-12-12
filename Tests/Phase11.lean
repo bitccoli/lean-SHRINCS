@@ -8,6 +8,7 @@ import Proofs.PrivatePrequeryAlias
 import Proofs.ReleasedReplayStop
 import Proofs.InspectAllOmit
 import Proofs.JointStopped
+import Proofs.VerifyInspectInputs
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -56,6 +57,7 @@ run_elab
       ``OrdOnly.bind_unit_tail,
       ``OrdOnly.sample_ordinary,
       ``joint_done_of_released_ordinary_trace,
+      ``joint_done_of_seen_ordinary_trace,
       ``issued_replay_joint_done,
       ``joint_bind_done,
       ``jointPublicQueries_bind_done,
@@ -76,6 +78,12 @@ run_elab
       ``sampled_game_joint_stop_before_issued,
       ``actual_hit_joint_stop_before_issued,
       ``winning_hit_prefix_admitted,
+      ``Replay.walk_eq_wots_query,
+      ``Replay.tips_eq_endpoints_query,
+      ``Replay.sfStep_eq_query,
+      ``Replay.slStep_eq_query,
+      ``Replay.sfTips_eq_oracle,
+      ``Replay.slTips_eq_oracle,
       ``profile_stopped_bound_direct,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
