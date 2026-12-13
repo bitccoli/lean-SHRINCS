@@ -195,6 +195,7 @@ run_elab
       ``Security.ROM.FirstHidden.stateless_randomizer_eq_of_bytes,
       ``Security.ROM.FirstHidden.stateless_signer_tail_eq_of_bytes,
       ``Security.ROM.FirstHidden.stateless_tail_same_issued_wire,
+      ``Security.ROM.FirstHidden.fresh_prequery_tail_all_honest_witnesses,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
