@@ -189,6 +189,7 @@ run_elab
       ``Security.ROM.FirstHidden.beforeFreshDraw_of_first_occurrence,
       ``Security.ROM.FirstHidden.beforeFreshDraw_of_first_occurrence_index,
       ``Security.ROM.FirstHidden.fresh_prequery_stateless_tail,
+      ``Security.ROM.FirstHidden.fresh_prequery_stateless_tail_schedule,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
