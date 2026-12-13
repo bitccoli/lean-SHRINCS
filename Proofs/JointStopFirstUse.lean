@@ -227,6 +227,30 @@ theorem joint_stop_sample_prior_row (release : Disclosure)
   have reversed := List.mem_reverse.mpr member
   simpa only [List.reverse_append,List.reverse_reverse] using reversed
 
+/-- With an initially empty cache, a hidden stop points back to a private
+    producer row earlier in the same sampled trace. -/
+theorem joint_hidden_sample_prior_private (release : Disclosure)
+    {p : Query α} {last : Table} {value : α}
+    {ds : List Digest} {tr stopPast : Trace}
+    {role : Phase} {a : Bytes}
+    (run : p.sample ⟨[],ds⟩ = some (value,tr,last))
+    (hit : jointStopped release p ⟨[],ds⟩ [] =
+      .hiddenHit stopPast role a) :
+    ∃ before row after earlier,
+      tr = before ++ row :: after ∧
+      earlier ∈ before ∧
+      earlier.input = a ∧ ordinary earlier.phase = false ∧
+      row.input = a ∧ ordinary row.phase = true := by
+  obtain ⟨before,row,after,split,pastEq,rowRole,rowInput⟩ :=
+    joint_stop_sample_row release run (Or.inl hit)
+  obtain ⟨earlier,member,input,privateRole⟩ :=
+    joint_hidden_prior_row release (cacheTraceExact_empty ds) hit
+  obtain ⟨ord,_⟩ := joint_hidden_no_prior_public release hit
+  refine ⟨before,row,after,earlier,split,?_,input,privateRole,
+    rowInput,by simpa [rowRole] using ord⟩
+  rw [pastEq] at member
+  simpa only [List.append_nil,List.mem_reverse] using member
+
 /-- An input that appears in a finite trace has a first occurrence. If all
     occurrences in that trace are ordinary, its first occurrence is ordinary. -/
 private theorem first_ordinary_in_trace (xs : Trace) (a : Bytes)

@@ -14,6 +14,7 @@ import Proofs.WinningJointPublicCost
 import Proofs.WinningJointSeedQueries
 import Proofs.JointStopFirstUse
 import Proofs.GameSigningRowCoverage
+import Proofs.FirstPublicClock
 import Proofs.DescriptorSourceChunks
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
@@ -254,6 +255,7 @@ run_elab
       ``Security.ROM.FirstHidden.joint_hidden_prior_row,
       ``Security.ROM.FirstHidden.joint_hidden_no_prior_public,
       ``Security.ROM.FirstHidden.joint_hidden_first_public_use,
+      ``Security.ROM.FirstHidden.joint_hidden_sample_prior_private,
       ``Security.ROM.FirstHidden.prequery_reuse_prior_public,
       ``Security.ROM.FirstHidden.joint_prequery_prior_public,
       ``Security.ROM.FirstHidden.joint_stop_prior_input,
@@ -267,6 +269,8 @@ run_elab
       ``Security.ROM.FirstHidden.sampled_interact_signing_row_selected,
       ``Security.ROM.FirstHidden.sampled_game_signing_row_in_interaction,
       ``Security.ROM.FirstHidden.sampled_game_signing_row_selected,
+      ``Security.ROM.FirstHidden.FirstPublicUse.release_clock,
+      ``Security.ROM.FirstHidden.joint_stop_release_clock,
       ``Security.ROM.FirstHidden.sf_msg_first_descriptor_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_randomizer_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_inner_chunk,
