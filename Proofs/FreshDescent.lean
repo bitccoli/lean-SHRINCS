@@ -50,9 +50,11 @@ theorem fresh_prequery_stateless_tail
         ((keyProgram l e).read evalHash).publicKey.sfRoot z.message = .ok f ∧
       z.signature =
         (Stateless.sign ((keyProgram l e).read evalHash) f rand).bytes ∧
-      StatelessSignerTail ((keyProgram l e).read evalHash) f rand a := by
+      StatelessSignerTail ((keyProgram l e).read evalHash) f rand a ∧
+      FirstOrdinaryOperand tr a := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,f,rand,framed,wireEq,member⟩ :=
+  obtain ⟨o,a,y,opened,target,eligible,notKeygen,
+    ⟨z,issued,f,rand,framed,wireEq,member⟩,firstOrd⟩ :=
     fresh_prequery_slSign_origin run depth nonzero fresh
   have pkEq := sampled_game_public_key run
   have keyEq : ((keyProgram l e).read evalHash).publicKey = pk := by
@@ -65,7 +67,7 @@ theorem fresh_prequery_stateless_tail
     rw [keyEq]
     exact eligible
   exact ⟨o,a,y,z,f,rand,opened,target,eligible,notKeygen,issued,framed,wireEq,
-    eligible_stateless_signer_tail _ f rand eligibleK seedNonzero member⟩
+    eligible_stateless_signer_tail _ f rand eligibleK seedNonzero member,firstOrd⟩
 
 /-- The honest stateless donor also appears at an actual response clock in
     the game's disclosure schedule. -/
@@ -88,12 +90,14 @@ theorem fresh_prequery_stateless_tail_schedule
         ((keyProgram l e).read evalHash).publicKey.sfRoot z.message = .ok f ∧
       z.signature =
         (Stateless.sign ((keyProgram l e).read evalHash) f rand).bytes ∧
-      StatelessSignerTail ((keyProgram l e).read evalHash) f rand a := by
+      StatelessSignerTail ((keyProgram l e).read evalHash) f rand a ∧
+      FirstOrdinaryOperand tr a := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,z,f,rand,opened,target,eligible,notKeygen,issued,framed,wireEq,tail⟩ :=
+  obtain ⟨o,a,y,z,f,rand,opened,target,eligible,notKeygen,issued,
+    framed,wireEq,tail,firstOrd⟩ :=
     fresh_prequery_stateless_tail run depth nonzero fresh
   obtain ⟨event,mem,signedZ⟩ := sampled_game_issued_in_schedule run issued
   exact ⟨o,a,y,z,f,rand,event,opened,target,eligible,notKeygen,mem,signedZ,
-    framed,wireEq,tail⟩
+    framed,wireEq,tail,firstOrd⟩
 
 end Shrincs.Security.ROM.FirstHidden

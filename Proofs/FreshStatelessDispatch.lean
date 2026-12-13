@@ -89,16 +89,17 @@ theorem fresh_prequery_slSign_origin
     ∃ o a y, opening pk x = some o ∧
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
       a ∉ inputs evalHash (keyProgram l e) ∧
-      ∃ z ∈ t.issued, ∃ f rand,
+      (∃ z ∈ t.issued, ∃ f rand,
         boundMessage z.context ((keyProgram l e).read evalHash).publicKey.sfRoot
           z.message = .ok f ∧
         z.signature = (Stateless.sign ((keyProgram l e).read evalHash) f rand).bytes ∧
         a ∈ inputs evalHash
           (Oracle.slSign (query .signing)
-            ((keyProgram l e).read evalHash) f rand) := by
+            ((keyProgram l e).read evalHash) f rand)) ∧
+      FirstOrdinaryOperand tr a := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,tag,
-    q,rand,signed,input⟩ :=
+  obtain ⟨o,a,y,opened,target,eligible,notKeygen,
+    ⟨z,issued,tag,q,rand,signed,input⟩,firstOrd⟩ :=
       fresh_prequery_stateless_signer_origin run depth nonzero fresh
   obtain ⟨f,_,framed,wireEq,sameInputs⟩ := successful_stateless_dispatch
     ((keyProgram l e).read evalHash) z.message z.context q rand
@@ -106,7 +107,7 @@ theorem fresh_prequery_slSign_origin
   have slInput : a ∈ inputs evalHash
       (Oracle.slSign (query .signing) ((keyProgram l e).read evalHash) f rand) := by
     exact (congrArg (fun xs : List Bytes => a ∈ xs) sameInputs).mp input
-  exact ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,
-    f,rand,framed,wireEq,slInput⟩
+  exact ⟨o,a,y,opened,target,eligible,notKeygen,
+    ⟨z,issued,f,rand,framed,wireEq,slInput⟩,firstOrd⟩
 
 end Shrincs.Security.ROM.FirstHidden

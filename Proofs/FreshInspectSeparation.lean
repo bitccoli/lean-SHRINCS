@@ -100,14 +100,15 @@ theorem fresh_prequery_signer_origin
     ∃ o a y, opening pk x = some o ∧
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
       a ∉ inputs evalHash (keyProgram l e) ∧
-      ∃ z ∈ t.issued, ∃ q rand,
+      (∃ z ∈ t.issued, ∃ q rand,
         let k := (keyProgram l e).read evalHash
         let p := Oracle.sign (query .signing) z.message z.context k q rand
-        p.read evalHash = .ok z.signature ∧ a ∈ inputs evalHash p := by
+        p.read evalHash = .ok z.signature ∧ a ∈ inputs evalHash p) ∧
+      FirstOrdinaryOperand tr a := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,opened,target,eligible,notKeygen,signer | replay⟩ :=
+  obtain ⟨o,a,y,opened,target,eligible,notKeygen,signer | replay,firstOrd⟩ :=
     fresh_prequery_postkey_origin run fresh
-  · exact ⟨o,a,y,opened,target,eligible,notKeygen,signer⟩
+  · exact ⟨o,a,y,opened,target,eligible,notKeygen,signer,firstOrd⟩
   · have pkEq : ((keyProgram l e).read evalHash).publicKey = pk := by
       rw [keyProgram_read]
       exact (sampled_game_public_key run).symm

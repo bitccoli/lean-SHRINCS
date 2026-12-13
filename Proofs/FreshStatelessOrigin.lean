@@ -20,13 +20,15 @@ theorem fresh_prequery_stateless_signer_origin
     ∃ o a y, opening pk x = some o ∧
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
       a ∉ inputs evalHash (keyProgram l e) ∧
-      ∃ z ∈ t.issued, z.signature.head? = some 255 ∧
+      (∃ z ∈ t.issued, z.signature.head? = some 255 ∧
         ∃ q rand,
           let k := (keyProgram l e).read evalHash
           let p := Oracle.sign (query .signing) z.message z.context k q rand
-          p.read evalHash = .ok z.signature ∧ a ∈ inputs evalHash p := by
+          p.read evalHash = .ok z.signature ∧ a ∈ inputs evalHash p) ∧
+      FirstOrdinaryOperand tr a := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,q,rand,signed,input⟩ :=
+  obtain ⟨o,a,y,opened,target,eligible,notKeygen,
+    ⟨z,issued,q,rand,signed,input⟩,firstOrd⟩ :=
     fresh_prequery_signer_origin run fresh nonzero
   let k := keyFromTape l e
   have pkEq : pk = k.publicKey := sampled_game_public_key run
@@ -57,7 +59,7 @@ theorem fresh_prequery_stateless_signer_origin
           exact False.elim ((eligible_not_bx_dispatch _ _ _ l k skEq
             layoutEq seedEq shapeK z.message z.context q rand
             z.signature signed tag eligible nonzero notKeygen) input)
-  exact ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,tag,
-    q,rand,signed,input⟩
+  exact ⟨o,a,y,opened,target,eligible,notKeygen,
+    ⟨z,issued,tag,q,rand,signed,input⟩,firstOrd⟩
 
 end Shrincs.Security.ROM.FirstHidden

@@ -33,11 +33,13 @@ theorem fresh_prequery_actual_sign_segment
     (fresh : FreshPrequery pk t x tr last) :
     letI : HashSemantics := world last
     ∃ (a : Bytes) (z : Triple), ∃ segment : Trace × Trace,
+      FirstOrdinaryOperand tr a ∧
       SignedSegment (keyFromTape l e) z segment ∧
       a ∈ segment.2.map Entry.input ∧
       ∃ suffix, tr = segment.1 ++ segment.2 ++ suffix := by
   letI : HashSemantics := world last
-  obtain ⟨_,a,_,z,f,rand,event,_,_,_,_,eventMem,signedZ,framed,wire,tail⟩ :=
+  obtain ⟨_,a,_,z,f,rand,event,_,_,_,_,eventMem,signedZ,
+    framed,wire,tail,firstOrd⟩ :=
     fresh_prequery_stateless_tail_schedule run depth nonzero fresh
   obtain ⟨segment,source,suffix,embedded⟩ :=
     sampled_scheduled_signed_segment run eventMem signedZ
@@ -68,7 +70,7 @@ theorem fresh_prequery_actual_sign_segment
       (Oracle.sign (query .signing) z.message z.context k counter rand') := by
     rw [sameInputs]
     exact slInput
-  refine ⟨a,z,segment,source',?_,suffix,embedded⟩
+  refine ⟨a,z,segment,firstOrd,source',?_,suffix,embedded⟩
   rw [segmentEq]
   exact signerInput
 

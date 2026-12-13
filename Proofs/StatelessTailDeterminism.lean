@@ -93,7 +93,7 @@ theorem fresh_prequery_tail_all_honest_witnesses
           (Stateless.sign ((keyProgram l e).read evalHash) framed rand).bytes →
         StatelessSignerTail ((keyProgram l e).read evalHash) framed rand a := by
   letI : HashSemantics := world last
-  obtain ⟨_,a,_,z,framed,rand,event,_,_,_,_,mem,signedZ,frame,wire,tail⟩ :=
+  obtain ⟨_,a,_,z,framed,rand,event,_,_,_,_,mem,signedZ,frame,wire,tail,_⟩ :=
     fresh_prequery_stateless_tail_schedule run depth nonzero fresh
   refine ⟨z,a,event,mem,signedZ,?_⟩
   intro framed' rand' frame' wire'

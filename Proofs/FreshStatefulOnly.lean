@@ -25,7 +25,8 @@ theorem bx_stateful_only_no_fresh_prequery
     (nonzero : pk.seed.val ≠ List.replicate 16 0)
     (fresh : FreshPrequery pk t x tr last) : False := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,q,rand,signed,input⟩ :=
+  obtain ⟨o,a,y,opened,target,eligible,notKeygen,
+    ⟨z,issued,q,rand,signed,input⟩,_⟩ :=
     fresh_prequery_signer_origin run fresh nonzero
   have pkEq : pk = (keyFromTape l e).publicKey := sampled_game_public_key run
   have tag := sampled_stateful_only_issued_tag run noSl issued
@@ -61,7 +62,8 @@ theorem ux_stateful_only_no_fresh_prequery
     (nonzero : pk.seed.val ≠ List.replicate 16 0)
     (fresh : FreshPrequery pk t x tr last) : False := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,q,rand,signed,input⟩ :=
+  obtain ⟨o,a,y,opened,target,eligible,notKeygen,
+    ⟨z,issued,q,rand,signed,input⟩,_⟩ :=
     fresh_prequery_signer_origin run fresh nonzero
   have pkEq : pk = (keyFromTape l e).publicKey := sampled_game_public_key run
   have tag := sampled_stateful_only_issued_tag run noSl issued

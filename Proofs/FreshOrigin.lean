@@ -8,6 +8,12 @@ set_option exponentiation.threshold 512
 set_option maxHeartbeats 1000000
 attribute [local irreducible] game keyFromTape
 
+/-- A fixed raw operand's first trace use is an ordinary query. -/
+def FirstOrdinaryOperand (tr : Trace) (a : Bytes) : Prop :=
+  ∃ before entry after, tr = before ++ entry :: after ∧
+    ordinary entry.phase = true ∧ entry.input = a ∧
+    a ∉ before.map Entry.input
+
 /-- The target of a fresh public operand query must have been produced by an
     honest invocation of that same raw input. The fresh witness retains the
     unique-producer property from the actual operand event. -/
@@ -172,7 +178,8 @@ theorem fresh_prequery_postkey_origin
       let p := Oracle.sign (query .signing) z.message z.context k q rand
       p.read evalHash = .ok z.signature ∧ a ∈ inputs evalHash p) ∨
       a ∈ inputs evalHash
-        (inspectAll ((keyProgram l e).read evalHash).publicKey t.issued)) := by
+        (inspectAll ((keyProgram l e).read evalHash).publicKey t.issued)) ∧
+      FirstOrdinaryOperand tr a := by
   letI : HashSemantics := world last
   obtain ⟨o,a,y,opened,target,eligible,source,before,entry,after,
     split,role,input,freshBefore⟩ :=
@@ -180,6 +187,7 @@ theorem fresh_prequery_postkey_origin
   have notKeygen := first_public_not_keygen run split role freshBefore
   rcases source with keygen | postkey
   · exact False.elim (notKeygen keygen)
-  · exact ⟨o,a,y,opened,target,eligible,notKeygen,postkey⟩
+  · exact ⟨o,a,y,opened,target,eligible,notKeygen,postkey,
+      before,entry,after,split,role,input,freshBefore⟩
 
 end Shrincs.Security.ROM.FirstHidden
