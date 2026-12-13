@@ -59,6 +59,8 @@ import Proofs.SeedSwapFiber
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
+import Proofs.DrawSignerDispatch
+import Proofs.DrawSwap
 
 namespace Shrincs.Tests.Phase11
 open Security Shared ROM FirstHidden
@@ -452,6 +454,29 @@ run_elab
       ``DrawSignInv.coupled_priv_paired,
       ``DrawCoupled.priv_bind_public_prefix,
       ``DrawSignInv.interact_public_prefix,
+      ``DrawSignInv.coupled_priv_step,
+      ``DrawSignInv.coupled_priv_node_step,
+      ``DrawSignInv.coupled_priv_eq_step,
+      ``DrawCoupled.walk,
+      ``DrawCoupled.chains,
+      ``DrawCoupled.endpoints,
+      ``DrawCoupled.tree,
+      ``DrawCoupled.path,
+      ``DrawCoupled.climb,
+      ``DrawSignInv.interact_public_prefix_until_publish,
+      ``sfSign_draw_coupled,
+      ``slSign_draw_coupled,
+      ``sign_draw_coupled,
+      ``countP_badDraw_le,
+      ``swapDraw_addressed_nodes,
+      ``swapDraw_grindInput,
+      ``swapDraw_hmac_outer,
+      ``DrawClosed.queryStep,
+      ``DrawClosed.ordinary_step,
+      ``DrawClosed.private_common_step,
+      ``DrawClosed.private_anchor_step,
+      ``DrawClosed.private_paired_cached_step,
+      ``DrawClosed.private_paired_fresh_step,
       ``jointProfileBits_valid,
       ``bitcoin_profile_of_prior_prefix,
       ``bitcoin_stopped_profile_direct] do
