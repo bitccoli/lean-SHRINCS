@@ -1,6 +1,7 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
 import Proofs.UxSignResampling
+import Proofs.Depth8PatchedPublic
 import Proofs.StoppedCoupling
 import Proofs.UxGameStoppedCoupling
 import Proofs.FiberSplit
@@ -385,6 +386,9 @@ run_elab
       ``msg_outer_not_hmac_block,
       ``grind_not_hmac_block,
       ``profile_stopped_bound_direct,
+      ``bx_nonroot_draw_public,
+      ``depth8_nonroot_draw_public,
+      ``depth8_keygen_patched_output_agree,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
