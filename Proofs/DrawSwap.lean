@@ -266,6 +266,133 @@ theorem swapDraw_hmac_outer (dL dR : Digest) (prf : Node) (padByte : UInt8)
   · have hi' : inner.val ≠ dL.val := fun h => hi (Subtype.ext h)
     simp only [beq_iff_eq, hi, hi', ↓reduceIte, key]
 
+theorem swapDraw_hmac_inner (dL dR : Digest) (prf : Node) (padByte : UInt8)
+    (hpad : padByte = 0 ∨ padByte = 255) (tail : Bytes)
+    (hne1 : xorNode prf 0x36 ≠ truncate16 dL)
+    (hne2 : constNode (padByte ^^^ 0x36) ≠ truncate16 dL) :
+    swapDraw dL dR (((prf.val ++ List.replicate 48 padByte).map (· ^^^ 0x36)) ++ tail) =
+      ((prf.val ++ List.replicate 48 padByte).map (· ^^^ 0x36)) ++ tail := by
+  let key := (prf.val ++ List.replicate 48 padByte).map (· ^^^ 0x36)
+  have hkeyLen : key.length = 64 := by simp [key, prf.property]
+  have hge64 : 64 ≤ (key ++ tail).length := by simp [hkeyLen]
+  have hsp : secretPad (key ++ tail) = List.replicate 48 (padByte ^^^ 0x36) := by
+    rcases hpad with rfl | rfl
+    · exact sl_hmac_inner_pad prf tail
+    · exact sf_hmac_inner_pad prf tail
+  have hnotOut : isHmacOuterPad (key ++ tail) = false := by
+    rcases hpad with rfl | rfl
+    · simp only [isHmacOuterPad, hsp]; decide
+    · simp only [isHmacOuterPad, hsp]; decide
+  have hnotZero : secretPad (key ++ tail) ≠ List.replicate 48 0 := by
+    rw [hsp]; rcases hpad with rfl | rfl <;> decide
+  have htake16 : (key ++ tail).take 16 = (xorNode prf 0x36).val := by
+    simp [key, xorNode, List.map_append, List.append_assoc, prf.property]
+  have hmid32 : ((key ++ tail).drop 32).take 32 = List.replicate 32 (padByte ^^^ 0x36) := by
+    have h1 : ((key ++ tail).drop 32).take 32 = (secretPad (key ++ tail)).drop 16 := by
+      simp [secretPad, List.drop_take]
+    rw [h1, hsp, List.drop_replicate]
+  have hneTake : (key ++ tail).take 16 ≠ (truncate16 dL).val := by
+    rw [htake16]; exact fun h => hne1 (Subtype.ext h)
+  have hneMid : ((key ++ tail).drop 32).take 32 ≠ dL.val := by
+    intro h
+    rw [hmid32] at h
+    have h16 := congrArg (List.take 16) h
+    have ht16 : (truncate16 dL).val = dL.val.take 16 := rfl
+    simp only [List.take_replicate, ← ht16] at h16
+    exact hne2 (Subtype.ext h16)
+  have hrecon : (key ++ tail).take 16 ++ ((key ++ tail).drop 16).take 16 ++
+      ((key ++ tail).drop 32).take 32 ++ (key ++ tail).drop 64 = key ++ tail := by
+    have h1 : (key ++ tail).take 16 ++ ((key ++ tail).drop 16).take 16 = (key ++ tail).take 32 := by
+      have := List.take_append_drop 16 ((key ++ tail).take 32)
+      simpa [List.take_take, List.drop_take] using this
+    have h2 : (key ++ tail).take 32 ++ ((key ++ tail).drop 32).take 32 = (key ++ tail).take 64 := by
+      have := List.take_append_drop 32 ((key ++ tail).take 64)
+      simpa [List.take_take, List.drop_take] using this
+    rw [h1, h2, List.take_append_drop]
+  change swapDraw dL dR (key ++ tail) = key ++ tail
+  unfold swapDraw
+  simp only [hnotOut, hnotZero, hge64, and_false, false_and, ↓reduceIte,
+    beq_eq_false_iff_ne.mpr hneTake, beq_eq_false_iff_ne.mpr hneMid, Bool.false_eq_true, hrecon]
+
+/-- `swapDraw` on any `r || seed || mid32 || tail` layout (`messageHash` inner/outer
+    and `selection` inner/outer) when `seed ∉ [0^16, 92^16, 163^16]`. -/
+theorem swapDraw_r_seed_mid (dL dR : Digest) (r seed : Node) (mid : Digest) (tail : Bytes)
+    (hseed0 : seed.val ≠ List.replicate 16 0)
+    (hseed92 : seed.val ≠ List.replicate 16 92)
+    (hseed163 : seed.val ≠ List.replicate 16 163) :
+    swapDraw dL dR (r.val ++ seed.val ++ mid.val ++ tail) =
+      (if r == truncate16 dL then truncate16 dR else r).val ++
+        seed.val ++ (if mid == dL then dR else mid).val ++ tail := by
+  let a := r.val ++ seed.val ++ mid.val ++ tail
+  have haLen : 64 ≤ a.length := by simp [a, r.property, seed.property, mid.property]; omega
+  have hsp16 : (secretPad a).take 16 = seed.val := by
+    simp [secretPad, a, List.append_assoc, r.property, List.take_take, seed.property]
+  have hnotZero : secretPad a ≠ List.replicate 48 0 := by
+    intro h; have := congrArg (List.take 16) h; rw [hsp16] at this; exact hseed0 (by simpa using this)
+  have hnotOut : isHmacOuterPad a = false := by
+    unfold isHmacOuterPad
+    have h1 : secretPad a ≠ List.replicate 48 92 := by
+      intro h; have := congrArg (List.take 16) h; rw [hsp16] at this; exact hseed92 (by simpa using this)
+    have h2 : secretPad a ≠ List.replicate 48 163 := by
+      intro h; have := congrArg (List.take 16) h; rw [hsp16] at this; exact hseed163 (by simpa using this)
+    simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne]
+    exact ⟨h1, h2⟩
+  have htake16 : a.take 16 = r.val := by
+    simp [a, List.append_assoc, r.property]
+  have hdrop16 : (a.drop 16).take 16 = seed.val := by
+    simpa [secretPad, List.take_take] using hsp16
+  have hdrop32 : (a.drop 32).take 32 = mid.val := by
+    have hr32 : r.val.drop 32 = [] := List.drop_eq_nil_of_le (by rw [r.property]; omega)
+    simp [a, List.append_assoc, List.drop_append, r.property, seed.property, hr32, mid.property]
+  have hdrop64 : a.drop 64 = tail := by
+    have hr64 : r.val.drop 64 = [] := List.drop_eq_nil_of_le (by rw [r.property]; omega)
+    have hs48 : seed.val.drop 48 = [] := List.drop_eq_nil_of_le (by rw [seed.property]; omega)
+    simp [a, List.append_assoc, List.drop_append, r.property, seed.property, mid.property, hr64, hs48]
+  change swapDraw dL dR a = _
+  unfold swapDraw
+  simp only [hnotOut, hnotZero, haLen, Bool.false_eq_true, and_false, false_and, ↓reduceIte,
+    htake16, hdrop16, hdrop32, hdrop64]
+  have h1 : (if (r.val == (truncate16 dL).val) = true then (truncate16 dR).val else r.val) =
+      (if (r == truncate16 dL) = true then truncate16 dR else r).val := by
+    by_cases hr : r = truncate16 dL
+    · subst hr; simp
+    · have hr' : r.val ≠ (truncate16 dL).val := fun h => hr (Subtype.ext h)
+      simp [beq_eq_false_iff_ne.mpr hr, beq_eq_false_iff_ne.mpr hr']
+  have h2 : (if (mid.val == dL.val) = true then dR.val else mid.val) =
+      (if (mid == dL) = true then dR else mid).val := by
+    by_cases hm : mid = dL
+    · subst hm; simp
+    · have hm' : mid.val ≠ dL.val := fun h => hm (Subtype.ext h)
+      simp [beq_eq_false_iff_ne.mpr hm, beq_eq_false_iff_ne.mpr hm']
+  rw [h1, h2]
+
+/-- `swapDraw` on `r || seed || root || tail` (`messageHash` inner and `selection` inner)
+    when `seed ∉ [0^16, 92^16, 163^16]` and `root ≠ truncate16 dL`. -/
+theorem swapDraw_r_seed_root (dL dR : Digest) (r seed root : Node) (tail : Bytes)
+    (htail : 16 ≤ tail.length)
+    (hseed0 : seed.val ≠ List.replicate 16 0)
+    (hseed92 : seed.val ≠ List.replicate 16 92)
+    (hseed163 : seed.val ≠ List.replicate 16 163)
+    (hroot : root ≠ truncate16 dL) :
+    swapDraw dL dR (r.val ++ seed.val ++ root.val ++ tail) =
+      (if r == truncate16 dL then truncate16 dR else r).val ++
+        seed.val ++ root.val ++ tail := by
+  let mid : Digest := ⟨root.val ++ tail.take 16, by simp [root.property, List.length_take]; omega⟩
+  have hsplit : r.val ++ seed.val ++ root.val ++ tail =
+      r.val ++ seed.val ++ mid.val ++ tail.drop 16 := by
+    simp only [mid, List.append_assoc]
+    rw [List.take_append_drop]
+  have hmidNe : mid ≠ dL := by
+    intro h
+    have h16 := congrArg (fun d : Digest => d.val.take 16) h
+    have hm16 : mid.val.take 16 = root.val := by
+      simp [mid, root.property]
+    rw [hm16] at h16
+    exact hroot (Subtype.ext h16)
+  rw [hsplit, swapDraw_r_seed_mid dL dR r seed mid (tail.drop 16) hseed0 hseed92 hseed163]
+  simp only [beq_eq_false_iff_ne.mpr hmidNe, Bool.false_eq_true, ↓reduceIte, mid, List.append_assoc,
+    List.take_append_drop]
+
 /-! ### 4. Closure invariant `DrawClosed` implying `DrawQueryStep` -/
 
 /-- Three-clause closure invariant paired with `DrawSignInv`:

@@ -61,6 +61,7 @@ import Tests.Phase11Release
 import Tests.Phase11Causal
 import Proofs.DrawSignerDispatch
 import Proofs.DrawSwap
+import Proofs.PreOrPostDispatch
 
 namespace Shrincs.Tests.Phase11
 open Security Shared ROM FirstHidden
@@ -477,6 +478,20 @@ run_elab
       ``DrawClosed.private_anchor_step,
       ``DrawClosed.private_paired_cached_step,
       ``DrawClosed.private_paired_fresh_step,
+      ``swapDraw_hmac_inner,
+      ``swapDraw_r_seed_mid,
+      ``swapDraw_r_seed_root,
+      ``DrawFullInv.ordinary_step,
+      ``DrawFullInv.private_step,
+      ``DrawFullInv.init_at_draw,
+      ``PostDrawInv.ordinary_step,
+      ``PostDrawInv.private_step,
+      ``PreDrawInv.ordinary_step,
+      ``PreDrawInv.private_step,
+      ``PreOrPostInv.interact_public_prefix_until_publish,
+      ``sfSign_phase_coupled,
+      ``slSign_phase_coupled,
+      ``sign_prepost_coupled,
       ``jointProfileBits_valid,
       ``bitcoin_profile_of_prior_prefix,
       ``bitcoin_stopped_profile_direct] do
