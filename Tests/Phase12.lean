@@ -271,6 +271,7 @@ run_elab
       ``Security.ROM.FirstHidden.sampled_game_signing_row_selected,
       ``Security.ROM.FirstHidden.FirstPublicUse.release_clock,
       ``Security.ROM.FirstHidden.joint_stop_release_clock,
+      ``Security.ROM.FirstHidden.joint_hidden_first_public_unreleased,
       ``Security.ROM.FirstHidden.sf_msg_first_descriptor_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_randomizer_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_inner_chunk,

@@ -65,7 +65,8 @@ theorem joint_hidden_no_prior_public (release : Disclosure)
     {role : Phase} {a : Bytes}
     (hit : jointStopped release p s past = .hiddenHit stopPast role a) :
     ordinary role = true ∧
-    (stopPast.any fun e => ordinary e.phase && e.input == a) = false := by
+    (stopPast.any fun e => ordinary e.phase && e.input == a) = false ∧
+    release stopPast a = false := by
   induction p generalizing s past with
   | done _ => simp [jointStopped] at hit
   | ask headRole headInput next ih =>
@@ -80,8 +81,9 @@ theorem joint_hidden_no_prior_public (release : Disclosure)
         have invisible : visible release stopPast a = false := by
           simp only [hidden,Bool.and_eq_true] at hiddenHit
           simpa using hiddenHit.1.2
-        exact ⟨ordinaryRole,(Bool.or_eq_false_iff.mp
-          (by simpa only [visible] using invisible)).2⟩
+        obtain ⟨notReleased,noPublic⟩ := Bool.or_eq_false_iff.mp
+          (by simpa only [visible] using invisible)
+        exact ⟨ordinaryRole,noPublic,notReleased⟩
       by_cases reuse : prequeryReuse past headRole headInput = true
       · simp [jointStopped,hiddenHit,reuse] at hit
       · cases answer : s.answer headInput with
@@ -113,7 +115,7 @@ theorem joint_hidden_first_public_use (release : Disclosure)
     FirstPublicUse tr a := by
   obtain ⟨before,row,after,split,pastEq,rowRole,rowInput⟩ :=
     joint_stop_sample_row release run (Or.inl hit)
-  obtain ⟨ord,unseen⟩ := joint_hidden_no_prior_public release hit
+  obtain ⟨ord,unseen,_⟩ := joint_hidden_no_prior_public release hit
   rw [pastEq] at unseen
   simp only [List.append_nil] at unseen
   refine ⟨before,row,after,split,by simpa [rowRole] using ord,rowInput,?_⟩
@@ -245,7 +247,7 @@ theorem joint_hidden_sample_prior_private (release : Disclosure)
     joint_stop_sample_row release run (Or.inl hit)
   obtain ⟨earlier,member,input,privateRole⟩ :=
     joint_hidden_prior_row release (cacheTraceExact_empty ds) hit
-  obtain ⟨ord,_⟩ := joint_hidden_no_prior_public release hit
+  obtain ⟨ord,_,_⟩ := joint_hidden_no_prior_public release hit
   refine ⟨before,row,after,earlier,split,?_,input,privateRole,
     rowInput,by simpa [rowRole] using ord⟩
   rw [pastEq] at member
