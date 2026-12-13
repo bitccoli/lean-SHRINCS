@@ -1,4 +1,6 @@
 import Proofs.SignerPhase
+import Proofs.JointStopFirstUse
+import Init.Tactics
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
@@ -133,5 +135,84 @@ theorem sampled_game_keygen_row_selected
     exact inKey
   · rw [keyRowsEq,traceEq]
     simp only [List.append_assoc]
+
+/-- A private reuse stop cannot occur in key generation: its prior ordinary
+    query lies before the stopping row, whereas key generation is the first,
+    wholly private segment of the sampled game. -/
+theorem sampled_game_prequery_role_signing
+    {l : Layout} {b : Budget} {A : Adversary n}
+    {e : Fin (2^384)} {r : Fin n} {ds : List Digest}
+    {out : Output} {tr : Trace} {last : Table}
+    (run : (game l b A e r).sample ⟨[],ds⟩ = some (out,tr,last))
+    (release : Disclosure) {past : Trace} {role : Phase} {a : Bytes}
+    (stop : jointStopped release (game l b A e r) ⟨[],ds⟩ [] =
+      .prequeryReuse past role a) :
+    role = .signing := by
+  obtain ⟨before,row,after,split,pastEq,rowRole,_⟩ :=
+    joint_stop_sample_row release run (Or.inr stop)
+  obtain ⟨privateRole,⟨earlier,prior,ordinaryEarlier,_⟩,_⟩ :=
+    joint_prequery_prior_public release stop
+  have earlierBefore : earlier ∈ before := by
+    rw [pastEq] at prior
+    simpa only [List.append_nil,List.mem_reverse] using prior
+  obtain ⟨key,keyTrace,afterKey,interTrace,afterInter,result,finalTrace,
+    keyRows,genRun,interRun,finishRun,traceEq,_,_,_⟩ :=
+    sampled_game_all_selected run
+  let node := fun v => (⟨beBytes 16 v,beBytes_length ..⟩ : Node)
+  have keyPhase : ∀ entry ∈ keyTrace, entry.phase = .keygen :=
+    sampled_generate_key_phase .keygen
+      (node (e.val/2^256)) (node (e.val/2^128)) (node e.val)
+      l ⟨[],ds⟩ genRun
+  have keyLen : keyTrace.length ≤ before.length := by
+    by_cases hGoal : keyTrace.length ≤ before.length
+    · exact hGoal
+    exfalso
+    have h : before.length ≤ keyTrace.length := Nat.le_of_lt (Nat.lt_of_not_ge hGoal)
+    have takeBefore : tr.take before.length = before := by
+      rw [split]
+      simp
+    have takeKey : tr.take before.length = keyTrace.take before.length := by
+      rw [traceEq]
+      simp [List.take_append_of_le_length h]
+    have priorKey : earlier ∈ keyTrace := by
+      have memTake : earlier ∈ keyTrace.take before.length := by
+        rw [← takeKey,takeBefore]
+        exact earlierBefore
+      exact List.mem_of_mem_take memTake
+    rw [keyPhase earlier priorKey] at ordinaryEarlier
+    cases ordinaryEarlier
+  have rowAt : tr[before.length]? = some row := by
+    rw [split,List.getElem?_append_right (by omega)]
+    simp
+  have rowLater : row ∈ interTrace ++ finalTrace := by
+    rw [traceEq] at rowAt
+    rw [List.append_assoc] at rowAt
+    rw [List.getElem?_append_right keyLen] at rowAt
+    exact List.mem_of_getElem? rowAt
+  have interNo := sampled_interact_no_keygen interRun
+  have finishOrd : ∀ entry ∈ finalTrace,
+      ordinary entry.phase = true := by
+    intro entry mem
+    have audited := sampled_audit finishRun
+    have memAudit : entry ∈
+        ((finish key.publicKey result).audit (world last).digest).2 := by
+      rw [audited]
+      exact mem
+    exact (ordOnly_finish key.publicKey result).audit_rows_ordinary
+      (world last).digest entry memAudit
+  have notKeygen : row.phase ≠ .keygen := by
+    rcases List.mem_append.mp rowLater with inInter | inFinal
+    · exact interNo row inInter
+    · have ord := finishOrd row inFinal
+      intro eq
+      rw [eq] at ord
+      cases ord
+  have notOrdinary : ordinary row.phase = false := by
+    simpa [rowRole] using privateRole
+  cases hPhase : row.phase with
+  | keygen => exact False.elim (notKeygen hPhase)
+  | signing => exact rowRole.symm.trans hPhase
+  | direct => simp [ordinary,hPhase] at notOrdinary
+  | verification => simp [ordinary,hPhase] at notOrdinary
 
 end Shrincs.Security.ROM.FirstHidden

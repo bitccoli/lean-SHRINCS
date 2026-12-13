@@ -287,6 +287,7 @@ run_elab
       ``Security.ROM.FirstHidden.interact_no_keygen,
       ``Security.ROM.FirstHidden.sampled_interact_no_keygen,
       ``Security.ROM.FirstHidden.sampled_game_keygen_row_selected,
+      ``Security.ROM.FirstHidden.sampled_game_prequery_role_signing,
       ``Security.ROM.FirstHidden.sf_msg_first_descriptor_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_randomizer_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_inner_chunk,
