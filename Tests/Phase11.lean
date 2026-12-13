@@ -36,6 +36,7 @@ import Proofs.SeedPublicPrefix
 import Proofs.SeedKeygenPrefix
 import Proofs.SeedChunkPrefix
 import Proofs.InteractionPublicCost
+import Proofs.AdmittedPublicCost
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -315,6 +316,13 @@ run_elab
       ``interact_ordinary_inputs,
       ``candidateVerifyInputs_cost,
       ``interact_ordinary_blocks,
+      ``ordinary_dedup_cost_le,
+      ``interact_ordinary_dedup_budget,
+      ``bitcoin_interact_ordinary_dedup_budget,
+      ``candidate_inspection_dedup_after_interact,
+      ``ordOnly_inspect,
+      ``gameBeforeIssued_ordinary_inputs_of_success,
+      ``bitcoin_gameBeforeIssued_ordinary_dedup_budget,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
