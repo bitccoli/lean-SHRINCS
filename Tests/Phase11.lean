@@ -35,6 +35,7 @@ import Proofs.SeedScheduleSafety
 import Proofs.SeedPublicPrefix
 import Proofs.SeedKeygenPrefix
 import Proofs.SeedChunkPrefix
+import Proofs.InteractionPublicCost
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -308,6 +309,12 @@ run_elab
       ``joint_chunks_le_four_sampled_blocks,
       ``jointPublicQueries_bind_left_prefix,
       ``prefixes_comparable_of_comparable,
+      ``ordinaryInputs_append,
+      ``privOnly_audit_ordinary_nil,
+      ``ordOnly_audit_ordinary_inputs,
+      ``interact_ordinary_inputs,
+      ``candidateVerifyInputs_cost,
+      ``interact_ordinary_blocks,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
