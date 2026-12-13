@@ -66,6 +66,7 @@ theorem fresh_prequery_before_actual_signer
       rows.map Prod.snd = segment.2 ∧
       SelectedRows (keyFromTape l e) segment.1 rows ∧
       a ∈ segment.2.map Entry.input ∧
+      (∀ row ∈ segment.2, ordinary row.phase = false) ∧
       before.length < segment.1.length ∧
       ∃ suffix entry after,
         tr = segment.1 ++ segment.2 ++ suffix ∧
@@ -89,7 +90,7 @@ theorem fresh_prequery_before_actual_signer
       rw [noOrd] at inOrd
       cases inOrd
     · cases h : ordinary row.phase <;> simp [h] at role ⊢
-  refine ⟨a,segment,rows,before,rowsEq,selected,inSeg,?_,suffix,entry,after,
+  refine ⟨a,segment,rows,before,rowsEq,selected,inSeg,privateRows,?_,suffix,entry,after,
     embedded,split,pub,input,first⟩
   exact first_ordinary_before_private_segment tr before after
     segment.1 segment.2 suffix entry a split embedded pub first privateRows inSeg

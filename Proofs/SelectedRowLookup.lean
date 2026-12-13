@@ -122,7 +122,7 @@ theorem fresh_prequery_selected_signer_row
         ordinary entry.phase = true ∧ entry.input = a ∧
         a ∉ before.map Entry.input := by
   letI : HashSemantics := world last
-  obtain ⟨a,segment,rows,before,rowsEq,selected,inSeg,earlier,
+  obtain ⟨a,segment,rows,before,rowsEq,selected,inSeg,_,earlier,
     suffix,entry,after,embedded,split,pub,input,first⟩ :=
       fresh_prequery_before_actual_signer run depth nonzero fresh
   have inRows : a ∈ (rows.map Prod.snd).map Entry.input := by

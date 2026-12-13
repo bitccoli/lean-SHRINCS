@@ -23,6 +23,7 @@ import Proofs.StatelessTailDeterminism
 import Proofs.FreshSegmentBridge
 import Proofs.FreshSegmentChronology
 import Proofs.SelectedRowLookup
+import Proofs.FreshJointStop
 import Proofs.FutureDrawCount
 import Proofs.FreshStatefulPhaseA
 import Proofs.FreshSignerDispatch
@@ -209,6 +210,12 @@ run_elab
       ``Security.ROM.FirstHidden.SelectedRows.locate_input,
       ``Security.ROM.FirstHidden.selected_signer_row_global_index,
       ``Security.ROM.FirstHidden.fresh_prequery_selected_signer_row,
+      ``Security.ROM.FirstHidden.joint_done_no_prequery_reuse,
+      ``Security.ROM.FirstHidden.no_reuse_trace_no_private_after_public,
+      ``Security.ROM.FirstHidden.later_segment_row_in_suffix,
+      ``Security.ROM.FirstHidden.fresh_prequery_implies_joint_stop,
+      ``Security.ROM.FirstHidden.fresh_residual_zero_or_joint_stop,
+      ``Security.ROM.FirstHidden.fresh_residual_joint_stop_bound,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
