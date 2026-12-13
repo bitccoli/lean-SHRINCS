@@ -58,6 +58,8 @@ The pinned Rocq revision `e33b4a6` proves WOTS+C leaf correctness, C implementat
 
 The Lean proofs do not cover the C/Rust runtime, TPM hardware and operating system, Bitcoin Script or transaction sighash processing, side channels, or a FIPS-level refinement of the vendored SHA-256 code. The TPM software integration script and SHA known-answer tests provide executable checks for parts of this boundary. Deeper layouts and larger hash budgets would require additional numerical profile certificates. [TPM integration](Integration/tpm_wallet.py) · [Vendored SHA-256](ThirdParty/LeanSVM/Sha256.lean)
 
+The E-SHRINCS rolling-key Ethereum proposal suggests additional one-time-key lifecycle, broadcast/reorg, domain-separation, and multi-account game obligations. Its Keccak-256 and leanSPHINCS construction is a separate formal target, not covered by the pinned Bitcoin proofs. The [reuse note](ETHEREUM_REUSE.md) maps reusable proof structure to Phases 11–12 and lists the extra work needed for an Ethereum claim.
+
 ## Proof hygiene
 
 `lake build` succeeds. The source search found no `sorry` or custom `axiom` declarations. `Tests/Phase9.lean`, `Tests/Phase10.lean`, and `Tests/Phase11.lean` audit selected theorem axioms against `propext`, `Quot.sound`, and `Classical.choice`. `warningAsError = true` applies to the `Checks` library. The wider build succeeds with existing linter warnings. A percentage coverage figure would require a defined set of proof obligations and weights, so this tracker uses explicit proved and open claims. [Axiom audit](Tests/Phase10.lean) · [Build configuration](lakefile.toml)
