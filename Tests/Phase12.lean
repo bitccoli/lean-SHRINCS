@@ -14,6 +14,7 @@ import Proofs.FreshInspectSeparation
 import Proofs.FutureDrawFiber
 import Proofs.CostChunkCounterexample
 import Proofs.ChunkCostBound
+import Proofs.FutureGameCost
 import Proofs.FreshStatefulPhaseA
 import Proofs.FreshSignerDispatch
 import Proofs.FreshStatefulOnly
@@ -151,6 +152,12 @@ run_elab
       ``Security.ROM.FirstHidden.untyped_chunk_ratio_exceeds_three_point_two,
       ``Security.ROM.FirstHidden.inputChunks_le_four_blocks,
       ``Security.ROM.FirstHidden.alignedPayloadChunks_le_four_blocks,
+      ``Security.ROM.FirstHidden.alignedPayloadChunks_fiber_cost,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_aligned_fiber_cost,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_fiber_le_hash_budget,
+      ``Security.ROM.FirstHidden.winning_beforeFreshDraw_public_cost,
+      ``Security.ROM.FirstHidden.winning_future_draw_fiber_le_budget,
+      ``Security.ROM.FirstHidden.winning_profile_future_draw_fiber_le_262144,
       ``Security.ROM.FirstHidden.eraseDups_nodup_bytes,
       ``Security.ROM.FirstHidden.eraseDups_append_subset_perm,
       ``Security.ROM.FirstHidden.eraseDups_append_subset_cost,
