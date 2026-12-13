@@ -31,6 +31,7 @@ import Proofs.SeedQuerySwap
 import Proofs.SeedPrivateInterpreter
 import Proofs.SeedSignDispatch
 import Proofs.SeedInteractCoupling
+import Proofs.SeedScheduleSafety
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -283,6 +284,16 @@ run_elab
       ``jointStopped_bind_exhausted,
       ``SeedPrivateCoupled.bind,
       ``SeedSignInv.interact_coupled,
+      ``Query.SwapRel.verify_role,
+      ``Query.SwapRel.self_fixed,
+      ``seed_bearing_swaps_distinct,
+      ``verify_inputs_not_seed_bearing,
+      ``issued_depth8_signature_shape,
+      ``issued_inspect_not_seed_bearing,
+      ``responses_signed_origin,
+      ``responses_released_not_seed_bearing,
+      ``bitcoin_released_not_seed_bearing,
+      ``SeedSignInv.interact_coupled_actual_release,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
