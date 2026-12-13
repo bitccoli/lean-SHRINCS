@@ -19,6 +19,38 @@ theorem descriptorChunks_length_le (a : Bytes) :
   unfold descriptorChunks
   exact List.length_filterMap_le _ _
 
+/-- A known complete node at one descriptor offset is counted exactly. -/
+theorem descriptor_node_at (a : Bytes) (node : Node) (off : Nat)
+    (selected : off ∈ [0,32,74])
+    (slice : (a.drop off).take 16 = node.val) :
+    node ∈ descriptorChunks a := by
+  unfold descriptorChunks
+  apply List.mem_filterMap.mpr
+  refine ⟨off,selected,?_⟩
+  have len : ((a.drop off).take 16).length = 16 := by
+    rw [slice]
+    exact node.property
+  simp only [len,dite_true]
+  exact congrArg some (Subtype.ext slice)
+
+theorem descriptor_node_after_prefix (pre tail : Bytes) (node : Node)
+    (off : Nat) (selected : off ∈ [0,32,74])
+    (length : pre.length = off) :
+    node ∈ descriptorChunks (pre ++ node.val ++ tail) := by
+  apply descriptor_node_at _ node off selected
+  rw [← length]
+  simp [node.property]
+
+theorem descriptor_digest_after_prefix (pre tail : Bytes) (digest : Digest)
+    (off : Nat) (selected : off ∈ [0,32,74])
+    (length : pre.length = off) :
+    truncate16 digest ∈ descriptorChunks (pre ++ digest.val ++ tail) := by
+  apply descriptor_node_at _ (truncate16 digest) off selected
+  rw [← length]
+  simpa [truncate16] using
+    (List.take_append_of_le_length
+      (by simpa [digest.property] : 16 ≤ digest.val.length))
+
 private theorem inputChunks_le_payload_capacity (a : Bytes) :
     (inputChunks a).length ≤ (a.length - 86) / 16 := by
   let cap := (a.length - 86) / 16

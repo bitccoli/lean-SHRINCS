@@ -12,6 +12,7 @@ import Statements.ProfileJointTight
 import Statements.JointCandidate
 import Proofs.WinningJointPublicCost
 import Proofs.WinningJointSeedQueries
+import Proofs.DescriptorSourceChunks
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 import Proofs.FreshOrigin
@@ -235,12 +236,21 @@ run_elab
       ``Security.ROM.FirstHidden.sampled_winning_joint_stop_queries_before_issued,
       ``Security.ROM.FirstHidden.sampledJointQueries_winning_joint_budget,
       ``Security.ROM.FirstHidden.stopChunks_le_four_blocks,
+      ``Security.ROM.FirstHidden.descriptor_node_at,
+      ``Security.ROM.FirstHidden.descriptor_digest_after_prefix,
       ``Security.ROM.FirstHidden.alignedStopChunks_prefix,
       ``Security.ROM.FirstHidden.joint_stop_chunks_le_four_sampled_blocks,
       ``Security.ROM.FirstHidden.sampled_winning_stop_chunks_budget,
       ``Security.ROM.FirstHidden.sampledJointQueries_winning_joint_stop_chunks_budget,
       ``Security.ROM.FirstHidden.winning_joint_seedSk_query_fiber,
       ``Security.ROM.FirstHidden.winning_joint_seedPrf_query_fiber,
+      ``Security.ROM.FirstHidden.sf_msg_first_descriptor_chunk,
+      ``Security.ROM.FirstHidden.sf_msg_second_randomizer_chunk,
+      ``Security.ROM.FirstHidden.sf_msg_second_inner_chunk,
+      ``Security.ROM.FirstHidden.sl_select_first_descriptor_chunk,
+      ``Security.ROM.FirstHidden.sl_select_second_randomizer_chunk,
+      ``Security.ROM.FirstHidden.sl_select_second_inner_chunk,
+      ``Security.ROM.FirstHidden.sf_grind_descriptor_chunk,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
