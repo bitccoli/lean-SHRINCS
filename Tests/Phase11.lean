@@ -38,6 +38,7 @@ import Proofs.SeedChunkPrefix
 import Proofs.InteractionPublicCost
 import Proofs.AdmittedPublicCost
 import Proofs.SampledPublicCost
+import Proofs.SeedFiberCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -331,6 +332,12 @@ run_elab
       ``distinct_queries_le_blocks,
       ``sampled_winning_joint_distinct_queries_budget,
       ``sampled_profile_joint_distinct_queries_le_65536,
+      ``game_joinSeed_eq_seedGameProgram,
+      ``joined_public_seed,
+      ``depth8_keygen_sample_exists,
+      ``depth8_seed_game_prefix_tape,
+      ``depth8_entropy_game_prefix_tape,
+      ``depth8_entropy_game_actual_release_prefix_tape,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
