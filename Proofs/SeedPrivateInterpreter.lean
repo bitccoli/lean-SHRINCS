@@ -154,4 +154,115 @@ theorem SeedSignInv.sfSign_coupled
   exact inv.private_program forward backward
     (privOnly_sfSign kL loc framed) releaseL releaseR
 
+/-- Identical ordinary programs can be interpreted against the two tables
+    while the first hidden hit has not occurred. -/
+theorem SeedSignInv.ordinary_program
+    {skL skR prfL prfR : Node}
+    {forbidden : List Bytes} {pairs : List (Bytes × Bytes)}
+    {p : Query α} {sL sR : Table} {pastL pastR : Trace}
+    (inv : SeedSignInv skL skR prfL prfR forbidden pairs
+      sL sR pastL pastR)
+    (ordinaryOnly : OrdOnly p)
+    (releaseL releaseR : Disclosure)
+    (forbCached : ∀ a ∈ forbidden,
+      (sL.answers.lookup a).isSome = true ∨
+      (sR.answers.lookup a).isSome = true)
+    (unreleasedL : ∀ past a, a ∈ forbidden → releaseL past a = false)
+    (unreleasedR : ∀ past a, a ∈ forbidden → releaseR past a = false) :
+    SeedPrivateCoupled skL skR prfL prfR releaseL releaseR
+      forbidden pairs p p sL sR pastL pastR := by
+  induction ordinaryOnly generalizing forbidden pairs sL sR pastL pastR with
+  | done value =>
+      exact Or.inl ⟨value,[],[],sL,sR,forbidden,pairs,
+        rfl,rfl,rfl,rfl,inv⟩
+  | @ask role a next ord rest ih =>
+      by_cases hitL : hidden releaseL pastL sL role a = true
+      · exact Or.inr (Or.inl (by
+          simp [jointStopped,JointOutcome.isStop,hitL]))
+      by_cases hitR : hidden releaseR pastR sR role a = true
+      · exact Or.inr (Or.inr (Or.inl (by
+          simp [jointStopped,JointOutcome.isStop,hitR])))
+      have noHitL : hidden releaseL pastL sL role a = false :=
+        Bool.eq_false_iff.mpr hitL
+      have noHitR : hidden releaseR pastR sR role a = false :=
+        Bool.eq_false_iff.mpr hitR
+      have noReuseL : prequeryReuse pastL role a = false := by
+        simp [prequeryReuse,ord]
+      have noReuseR : prequeryReuse pastR role a = false := by
+        simp [prequeryReuse,ord]
+      by_cases outside : a ∉ forbidden
+      · rcases inv.ordinary_step role ord a outside with empty | paired
+        · obtain ⟨emptyL,emptyR⟩ := empty
+          exact Or.inr (Or.inr (Or.inr ⟨pastL,pastR,
+            by simp [jointStopped,noHitL,noReuseL,emptyL],
+            by simp [jointStopped,noHitR,noReuseR,emptyR]⟩))
+        · obtain ⟨d,uL,uR,ansL,ansR,newInv⟩ := paired
+          have keepL := (answer_keeps_lookup ansL).2
+          have keepR := (answer_keeps_lookup ansR).2
+          have nextCached : ∀ b ∈ forbidden,
+              (uL.answers.lookup b).isSome = true ∨
+              (uR.answers.lookup b).isSome = true := by
+            intro b member
+            rcases forbCached b member with hL | hR
+            · obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp hL
+              exact Or.inl (Option.isSome_iff_exists.mpr ⟨v,keepL b v hv⟩)
+            · obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp hR
+              exact Or.inr (Option.isSome_iff_exists.mpr ⟨v,keepR b v hv⟩)
+          rcases ih d newInv nextCached unreleasedL unreleasedR with
+            complete | stopL | stopR | exhausted
+          · obtain ⟨value,trL,trR,finalL,finalR,finForbidden,
+              finPairs,runL,runR,doneL,doneR,finInv⟩ := complete
+            exact Or.inl ⟨value,⟨role,a,d⟩::trL,⟨role,a,d⟩::trR,
+              finalL,finalR,finForbidden,finPairs,
+              by simp [Query.sample,ansL,runL],
+              by simp [Query.sample,ansR,runR],
+              by simpa [jointStopped,noHitL,noReuseL,ansL,
+                List.reverse_cons,List.append_assoc] using doneL,
+              by simpa [jointStopped,noHitR,noReuseR,ansR,
+                List.reverse_cons,List.append_assoc] using doneR,
+              by simpa [List.reverse_cons,List.append_assoc] using finInv⟩
+          · exact Or.inr (Or.inl (by
+              simpa [jointStopped,noHitL,noReuseL,ansL] using stopL))
+          · exact Or.inr (Or.inr (Or.inl (by
+              simpa [jointStopped,noHitR,noReuseR,ansR] using stopR)))
+          · obtain ⟨endL,endR,haltL,haltR⟩ := exhausted
+            exact Or.inr (Or.inr (Or.inr ⟨endL,endR,
+              by simpa [jointStopped,noHitL,noReuseL,ansL] using haltL,
+              by simpa [jointStopped,noHitR,noReuseR,ansR] using haltR⟩))
+      · have cached : a ∈ forbidden := by
+          exact Classical.not_not.mp outside
+        have unseenL := inv.rel.forbiddenUnseenL a cached
+        have unseenR := inv.rel.forbiddenUnseenR a cached
+        have noPublicL : pastL.any (fun e =>
+            ordinary e.phase && e.input == a) = false := by
+          by_cases seen : pastL.any (fun e =>
+              ordinary e.phase && e.input == a) = true
+          · obtain ⟨e,member,condition⟩ := List.any_eq_true.mp seen
+            obtain ⟨ord,eq⟩ := Bool.and_eq_true_iff.mp condition
+            exact False.elim (unseenL (List.mem_map.mpr
+              ⟨e,List.mem_filter.mpr ⟨member,ord⟩,
+                by simpa using eq⟩))
+          · exact Bool.eq_false_iff.mpr seen
+        have noPublicR : pastR.any (fun e =>
+            ordinary e.phase && e.input == a) = false := by
+          by_cases seen : pastR.any (fun e =>
+              ordinary e.phase && e.input == a) = true
+          · obtain ⟨e,member,condition⟩ := List.any_eq_true.mp seen
+            obtain ⟨ord,eq⟩ := Bool.and_eq_true_iff.mp condition
+            exact False.elim (unseenR (List.mem_map.mpr
+              ⟨e,List.mem_filter.mpr ⟨member,ord⟩,
+                by simpa using eq⟩))
+          · exact Bool.eq_false_iff.mpr seen
+        have invisL : visible releaseL pastL a = false := by
+          simp [visible,unreleasedL pastL a cached,noPublicL]
+        have invisR : visible releaseR pastR a = false := by
+          simp [visible,unreleasedR pastR a cached,noPublicR]
+        rcases forbCached a cached with presentL | presentR
+        · exact Or.inr (Or.inl (by
+            simp [jointStopped,JointOutcome.isStop,hidden,ord,
+              invisL,presentL]))
+        · exact Or.inr (Or.inr (Or.inl (by
+            simp [jointStopped,JointOutcome.isStop,hidden,ord,
+              invisR,presentR])))
+
 end Shrincs.Security.ROM.FirstHidden

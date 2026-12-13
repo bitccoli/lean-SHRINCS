@@ -29,6 +29,7 @@ import Proofs.SeedSignInvariant
 import Proofs.SeedKeygenConstructors
 import Proofs.SeedQuerySwap
 import Proofs.SeedPrivateInterpreter
+import Proofs.SeedSignDispatch
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -260,6 +261,21 @@ run_elab
       ``privOnly_sfSign,
       ``SeedSignInv.private_program,
       ``SeedSignInv.sfSign_coupled,
+      ``Query.SwapRel.forsOpen,
+      ``Query.SwapRel.selection,
+      ``Query.SwapRel.forest,
+      ``Query.SwapRel.recoverForest,
+      ``Query.SwapRel.xmss,
+      ``Query.SwapRel.signLayers,
+      ``Query.SwapRel.slSign,
+      ``Query.SwapRel.slSign_pair,
+      ``SeedSignInv.slSign_coupled,
+      ``boundMessage_ok_shape,
+      ``privOnly_slSign,
+      ``Query.SwapRel.sign,
+      ``Query.SwapRel.sign_pair,
+      ``SeedSignInv.sign_coupled,
+      ``SeedSignInv.ordinary_program,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,

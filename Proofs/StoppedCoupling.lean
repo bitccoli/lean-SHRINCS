@@ -548,6 +548,53 @@ theorem privOnly_sfSign (k : StatefulSecretKey) (loc : Location)
             | some _ => (privOnly_chains (fun _ => (q _).map)
                 (fun _ _ _ => (q _).map) 0 _).bind (fun _ => .done _)))))
 
+/-- FORS and all stateless hypertree signing calls are private oracle calls. -/
+theorem privOnly_slSign (k : StatefulSecretKey) (framed : Bytes)
+    (rand : Option Node) :
+    PrivOnly (Oracle.slSign (query .signing) k framed rand) := by
+  have q : ∀ bs, PrivOnly (query .signing bs) := privOnly_query_signing
+  have hHmac : ∀ a b, PrivOnly (Oracle.hmac (query .signing) a b) :=
+    fun _ _ => (q _).bind (fun _ => (q _).map)
+  have hForestAny : ∀ s is xs,
+      PrivOnly (Oracle.forest (query .signing) k.publicKey.seed s is xs) := by
+    intro s is; induction is with
+    | nil => intro _; exact .done []
+    | cons i is ih =>
+        intro xs; cases xs with
+        | nil => exact .done []
+        | cons v vs =>
+            exact (q _).map.bind (fun _ =>
+              (privOnly_climb (fun _ _ _ _ => (q _).map) _ _ _ _).bind
+                (fun _ => (ih _).bind (fun _ => .done _)))
+  have hSlLeaf : ∀ p i,
+      PrivOnly (Oracle.slLeaf (query .signing) k.publicKey.seed k.skSeed p i) :=
+    fun _ _ => (PrivOnly.mapM (fun _ =>
+      (q _).map.bind (fun v => privOnly_walk (fun _ _ => (q _).map)
+        0 v 15))).bind (fun _ => (q _).map)
+  have hSignLayers : ∀ ss msg,
+      PrivOnly (Oracle.signLayers (query .signing) k.publicKey.seed k.skSeed
+        msg ss) := by
+    intro ss; induction ss with
+    | nil => intro _; exact .done []
+    | cons s ss ih =>
+        intro msg
+        exact (privOnly_chains (fun _ => (q _).map)
+          (fun _ _ _ => (q _).map) 0 _).bind (fun _ =>
+          (privOnly_path (hSlLeaf _) (fun _ _ _ _ => (q _).map)
+            0 _ _).bind (fun _ =>
+            ((privOnly_endpoints (fun _ _ _ => (q _).map) 0 _ _).bind
+              (fun _ => (q _).map.bind (fun _ =>
+                privOnly_climb (fun _ _ _ _ => (q _).map) 0 _ _ _))).bind
+                (fun _ => (ih _).bind (fun _ => .done _))))
+  unfold Oracle.slSign
+  exact (hHmac _ _).bind (fun _ =>
+    ((q _).bind (fun _ => (q _).map)).bind (fun _ =>
+      (PrivOnly.mapM (fun _ => (q _).map.bind (fun _ =>
+        (privOnly_path (fun _ => (q _).map.bind (fun _ => (q _).map))
+          (fun _ _ _ _ => (q _).map) 0 _ _).bind (fun _ => .done _)))).bind
+        (fun _ => ((hForestAny _ _ _).bind (fun _ => (q _).map)).bind
+          (fun _ => (hSignLayers _ _).bind (fun _ => .done _)))))
+
 theorem privOnly_sign (msg ctx : Bytes) (k : StatefulSecretKey)
     (counter : Option UInt64) (rand : Option Node) :
     PrivOnly (Oracle.sign (query .signing) msg ctx k counter rand) := by
