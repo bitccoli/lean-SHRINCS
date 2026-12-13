@@ -5,7 +5,7 @@ namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
 set_option maxHeartbeats 1000000
 
-private theorem OrdOnly.audit_rows_ordinary
+theorem OrdOnly.audit_rows_ordinary
     (H : Bytes → Digest) {p : Query α} (ord : OrdOnly p) :
     ∀ row ∈ (p.audit H).2, ordinary row.phase = true := by
   induction ord with

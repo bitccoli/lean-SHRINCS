@@ -13,7 +13,7 @@ import Statements.JointCandidate
 import Proofs.WinningJointPublicCost
 import Proofs.WinningJointSeedQueries
 import Proofs.JointStopFirstUse
-import Proofs.SigningRowCoverage
+import Proofs.GameSigningRowCoverage
 import Proofs.DescriptorSourceChunks
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
@@ -262,8 +262,11 @@ run_elab
       ``Security.ROM.FirstHidden.first_ordinary_operand_public_use,
       ``Security.ROM.FirstHidden.joint_stop_first_public_use,
       ``Security.ROM.FirstHidden.interact_signing_row_in_segment,
+      ``Security.ROM.FirstHidden.OrdOnly.audit_rows_ordinary,
       ``Security.ROM.FirstHidden.interact_signing_row_selected,
       ``Security.ROM.FirstHidden.sampled_interact_signing_row_selected,
+      ``Security.ROM.FirstHidden.sampled_game_signing_row_in_interaction,
+      ``Security.ROM.FirstHidden.sampled_game_signing_row_selected,
       ``Security.ROM.FirstHidden.sf_msg_first_descriptor_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_randomizer_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_inner_chunk,
