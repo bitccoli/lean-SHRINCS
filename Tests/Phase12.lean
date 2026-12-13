@@ -14,6 +14,8 @@ import Proofs.FreshInspectSeparation
 import Proofs.FutureDrawFiber
 import Proofs.CostChunkCounterexample
 import Proofs.ChunkCostBound
+import Proofs.FreshStatefulPhaseA
+import Proofs.FreshSignerDispatch
 
 namespace Shrincs.Tests.Phase12
 
@@ -90,6 +92,24 @@ run_elab
       ``Security.ROM.FirstHidden.eligible_not_book_raw,
       ``Security.ROM.FirstHidden.eligible_not_issued_inspect,
       ``Security.ROM.FirstHidden.fresh_prequery_signer_origin,
+      ``Security.ROM.FirstHidden.eligible_ne_stateful_hmac_inner,
+      ``Security.ROM.FirstHidden.eligible_ne_stateful_hmac_outer,
+      ``Security.ROM.FirstHidden.eligible_not_stateful_hmac,
+      ``Security.ROM.FirstHidden.eligible_not_stateful_messageHash,
+      ``Security.ROM.FirstHidden.eligible_not_stateful_grind,
+      ``Security.ROM.FirstHidden.eligible_not_stateful_prefix,
+      ``Security.ROM.FirstHidden.stateful_body_inputs_subset_tree,
+      ``Security.ROM.FirstHidden.stateful_sign_inputs_prefix_or_tree,
+      ``Security.ROM.FirstHidden.stateful_prefix_digit_facts,
+      ``Security.ROM.FirstHidden.ux_first_sign_inputs_prefix_or_tree,
+      ``Security.ROM.FirstHidden.bx_selected_sign_inputs_prefix_or_tree,
+      ``Security.ROM.FirstHidden.eligible_not_stateful_sign_of_tree_replay,
+      ``Security.ROM.FirstHidden.eligible_not_ux_first_sign,
+      ``Security.ROM.FirstHidden.eligible_not_bx_selected_sign,
+      ``Security.ROM.FirstHidden.selected_sign_inputs,
+      ``Security.ROM.FirstHidden.successful_stateful_dispatch,
+      ``Security.ROM.FirstHidden.eligible_not_bx_dispatch,
+      ``Security.ROM.FirstHidden.eligible_not_ux_first_dispatch,
       ``Security.ROM.FirstHidden.alignedPayloadChunks_length_le,
       ``Security.ROM.FirstHidden.alignedPayloadChunks_fiber,
       ``Security.ROM.FirstHidden.beforeFreshDraw_set,
