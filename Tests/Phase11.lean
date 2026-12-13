@@ -27,6 +27,7 @@ import Proofs.SeedKeygenPairs
 import Proofs.CacheTraceExact
 import Proofs.SeedSignInvariant
 import Proofs.SeedKeygenConstructors
+import Proofs.SeedQuerySwap
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -250,6 +251,10 @@ run_elab
       ``slStepExpr_not_seed_bearing,
       ``slLeafExpr_not_seed_bearing,
       ``slParentExpr_not_seed_bearing,
+      ``Query.SwapRel.audit_inputs,
+      ``Query.SwapRel.generateKey,
+      ``depth8_seed_keygen_swapped,
+      ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
       ``sf_hmac_inner_position_injective,
       ``sf_hmac_inner_collision_of_equal_reply,

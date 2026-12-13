@@ -1,4 +1,5 @@
 import Proofs.CacheTraceExact
+import Proofs.SeedQuerySwap
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
@@ -50,6 +51,25 @@ theorem depth8_seed_initial_signInv
       (swapSecret sk₁ prf₁) run₂ aligned₂
   · exact sampled_keygen_cacheTraceExact sk₁ prf₁ seed layout run₁
   · exact sampled_keygen_cacheTraceExact sk₂ prf₂ seed layout run₂
+
+/-- The same-tape keygen theorem discharges both raw-key alignment premises
+    of the signer invariant for UXMSS and BXMSS. -/
+theorem depth8_seed_initial_signInv_closed
+    (sk₁ sk₂ prf₁ prf₂ seed : Node) (layout : Layout)
+    (depth : layout.depth = 8)
+    {ds : List Digest} (length : Work.bxKeygenDraws ≤ ds.length)
+    {k₁ k₂ : StatefulSecretKey} {tr₁ tr₂ : Trace} {t₁ t₂ : Table}
+    (run₁ : (Oracle.generateKey (query .keygen) sk₁ prf₁ seed layout).sample
+      ⟨[],ds⟩ = some (k₁,tr₁,t₁))
+    (run₂ : (Oracle.generateKey (query .keygen) sk₂ prf₂ seed layout).sample
+      ⟨[],ds⟩ = some (k₂,tr₂,t₂)) :
+    k₁.publicKey = k₂.publicKey ∧
+    SeedSignInv sk₁ sk₂ prf₁ prf₂ (cacheDivergences t₁ t₂)
+      (tracePairs tr₁ tr₂) t₁ t₂ tr₁.reverse tr₂.reverse := by
+  obtain ⟨aligned₁,aligned₂⟩ := depth8_seed_keygen_swapped
+    sk₁ sk₂ prf₁ prf₂ seed layout depth length run₁ run₂
+  exact depth8_seed_initial_signInv sk₁ sk₂ prf₁ prf₂ seed layout
+    depth length run₁ run₂ aligned₁ aligned₂
 
 /-- A common private input outside the seed-bearing class preserves the
     whole signer invariant, whether the oracle answer is cached or fresh. -/
