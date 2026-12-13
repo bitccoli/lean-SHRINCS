@@ -176,6 +176,8 @@ run_elab
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_sl_chain_origin,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_sl_parent_origin,
       ``Security.ROM.FirstHidden.winning_future_draw_slot_count,
       ``Security.ROM.FirstHidden.winning_future_draw_any_slot_count,
       ``Security.ROM.FirstHidden.winning_future_draw_any_slot_numerator,

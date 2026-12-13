@@ -188,4 +188,49 @@ theorem beforeFreshDraw_match_of_node_list
   rw [shape,addressed_node_slice pre _ slot preLen,
     node_list_aligned_slice nodes slot nodeBound,selected]
 
+/-- A stateless WOTS chain's constructor-selected predecessor is an exact
+    future-draw witness whenever the ordinary query precedes that draw. -/
+theorem beforeFreshDraw_match_of_sl_chain_origin
+    {p : Query α} {ds : List Digest} {idx : Nat} {pref : DrawPrefix}
+    {out : α} {tr : Trace} {last : Table}
+    (stop : beforeFreshDraw p ⟨[],ds⟩ idx = some pref)
+    (run : p.sample ⟨[],ds⟩ = some (out,tr,last))
+    (within : idx < ds.length)
+    (k : StatefulSecretKey) (site : Stateless.Site)
+    (chain step previous : Nat) (available : previous < tr.length)
+    (row : Entry) (earlier : row ∈ tr.take pref.trace.length)
+    (pub : ordinary row.phase = true)
+    (shape : row.input = (slChainOrigin site chain step previous).eval k tr)
+    (tape : tr[previous].output = ds[idx]'within) :
+    (beforeFreshDraw p ⟨[],ds⟩ idx).any (fun z =>
+      decide (truncate16 (ds[idx]'within) ∈ alignedPayloadChunks z.trace)) = true := by
+  apply beforeFreshDraw_match_of_prior_sampled_row stop run within
+    row earlier pub 0 (by omega)
+  rw [shape,sl_chain_origin_aligned k tr site chain step previous available,tape]
+
+/-- The analogous XMSS parent bridge covers either full child node. -/
+theorem beforeFreshDraw_match_of_sl_parent_origin
+    {p : Query α} {ds : List Digest} {idx : Nat} {pref : DrawPrefix}
+    {out : α} {tr : Trace} {last : Table}
+    (stop : beforeFreshDraw p ⟨[],ds⟩ idx = some pref)
+    (run : p.sample ⟨[],ds⟩ = some (out,tr,last))
+    (within : idx < ds.length)
+    (k : StatefulSecretKey) (site : Position) (height index left right : Nat)
+    (hl : left < tr.length) (hr : right < tr.length)
+    (row : Entry) (earlier : row ∈ tr.take pref.trace.length)
+    (pub : ordinary row.phase = true)
+    (choice : tr[left].output = ds[idx]'within ∨
+      tr[right].output = ds[idx]'within)
+    (shape : row.input =
+      (slParentOrigin site height index left right).eval k tr) :
+    (beforeFreshDraw p ⟨[],ds⟩ idx).any (fun z =>
+      decide (truncate16 (ds[idx]'within) ∈ alignedPayloadChunks z.trace)) = true := by
+  rcases choice with tape | tape
+  · apply beforeFreshDraw_match_of_prior_sampled_row stop run within
+      row earlier pub 0 (by omega)
+    rw [shape,(sl_parent_origin_aligned k tr site height index left right hl hr).1,tape]
+  · apply beforeFreshDraw_match_of_prior_sampled_row stop run within
+      row earlier pub 1 (by omega)
+    rw [shape,(sl_parent_origin_aligned k tr site height index left right hl hr).2,tape]
+
 end Shrincs.Security.ROM.FirstHidden
