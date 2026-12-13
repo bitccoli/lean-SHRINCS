@@ -15,6 +15,7 @@ import Proofs.FutureDrawFiber
 import Proofs.CostChunkCounterexample
 import Proofs.ChunkCostBound
 import Proofs.FutureGameCost
+import Proofs.FutureChunkWitness
 import Proofs.FreshStatefulPhaseA
 import Proofs.FreshSignerDispatch
 import Proofs.FreshStatefulOnly
@@ -158,6 +159,9 @@ run_elab
       ``Security.ROM.FirstHidden.winning_beforeFreshDraw_public_cost,
       ``Security.ROM.FirstHidden.winning_future_draw_fiber_le_budget,
       ``Security.ROM.FirstHidden.winning_profile_future_draw_fiber_le_262144,
+      ``Security.ROM.FirstHidden.input_chunk_of_aligned_slice,
+      ``Security.ROM.FirstHidden.aligned_payload_of_ordinary_row,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_future_match_of_public_chunk,
       ``Security.ROM.FirstHidden.eraseDups_nodup_bytes,
       ``Security.ROM.FirstHidden.eraseDups_append_subset_perm,
       ``Security.ROM.FirstHidden.eraseDups_append_subset_cost,
