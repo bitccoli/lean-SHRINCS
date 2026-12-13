@@ -33,6 +33,7 @@ import Proofs.SeedSignDispatch
 import Proofs.SeedInteractCoupling
 import Proofs.SeedScheduleSafety
 import Proofs.SeedPublicPrefix
+import Proofs.SeedKeygenPrefix
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -298,6 +299,8 @@ run_elab
       ``SeedSignInv.outside_of_no_hidden,
       ``SeedSignInv.ordinary_prefix,
       ``SeedSignInv.interact_finish_prefix,
+      ``privOnly_joint_done_no_public,
+      ``depth8_seed_game_prefix,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
