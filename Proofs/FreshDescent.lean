@@ -46,9 +46,13 @@ theorem fresh_prequery_stateless_tail
     ∃ o a y z f rand, opening pk x = some o ∧
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
       a ∉ inputs evalHash (keyProgram l e) ∧ z ∈ t.issued ∧
+      boundMessage z.context
+        ((keyProgram l e).read evalHash).publicKey.sfRoot z.message = .ok f ∧
+      z.signature =
+        (Stateless.sign ((keyProgram l e).read evalHash) f rand).bytes ∧
       StatelessSignerTail ((keyProgram l e).read evalHash) f rand a := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,f,rand,member⟩ :=
+  obtain ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,f,rand,framed,wireEq,member⟩ :=
     fresh_prequery_slSign_origin run depth nonzero fresh
   have pkEq := sampled_game_public_key run
   have keyEq : ((keyProgram l e).read evalHash).publicKey = pk := by
@@ -60,7 +64,7 @@ theorem fresh_prequery_stateless_tail
   have eligibleK : Eligible ((keyProgram l e).read evalHash).publicKey t o a y := by
     rw [keyEq]
     exact eligible
-  exact ⟨o,a,y,z,f,rand,opened,target,eligible,notKeygen,issued,
+  exact ⟨o,a,y,z,f,rand,opened,target,eligible,notKeygen,issued,framed,wireEq,
     eligible_stateless_signer_tail _ f rand eligibleK seedNonzero member⟩
 
 /-- The honest stateless donor also appears at an actual response clock in
@@ -80,11 +84,16 @@ theorem fresh_prequery_stateless_tail_schedule
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
       a ∉ inputs evalHash (keyProgram l e) ∧
       event ∈ bitcoinSchedule l b A e r ∧ signed event = some z ∧
+      boundMessage z.context
+        ((keyProgram l e).read evalHash).publicKey.sfRoot z.message = .ok f ∧
+      z.signature =
+        (Stateless.sign ((keyProgram l e).read evalHash) f rand).bytes ∧
       StatelessSignerTail ((keyProgram l e).read evalHash) f rand a := by
   letI : HashSemantics := world last
-  obtain ⟨o,a,y,z,f,rand,opened,target,eligible,notKeygen,issued,tail⟩ :=
+  obtain ⟨o,a,y,z,f,rand,opened,target,eligible,notKeygen,issued,framed,wireEq,tail⟩ :=
     fresh_prequery_stateless_tail run depth nonzero fresh
   obtain ⟨event,mem,signedZ⟩ := sampled_game_issued_in_schedule run issued
-  exact ⟨o,a,y,z,f,rand,event,opened,target,eligible,notKeygen,mem,signedZ,tail⟩
+  exact ⟨o,a,y,z,f,rand,event,opened,target,eligible,notKeygen,mem,signedZ,
+    framed,wireEq,tail⟩
 
 end Shrincs.Security.ROM.FirstHidden

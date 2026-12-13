@@ -3,6 +3,8 @@ import Proofs.FreshStatelessOrigin
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
 set_option exponentiation.threshold 512
+set_option maxHeartbeats 1000000
+attribute [local irreducible] game keyProgram keyFromTape
 
 private theorem decoded_stateful_not_tag {wire : Bytes}
     {s : StatefulSignature}
@@ -47,12 +49,13 @@ theorem successful_stateless_dispatch [HashSemantics]
     ∃ f,
       counter.bind (fun q => k.layout.select q.toNat) = none ∧
       boundMessage ctx k.publicKey.sfRoot msg = .ok f ∧
+      wire = (Stateless.sign k f rand).bytes ∧
       inputs evalHash (Oracle.sign (query .signing) msg ctx k counter rand) =
         inputs evalHash (Oracle.slSign (query .signing) k f rand) := by
   have signed' : Shrincs.sign msg ctx k.bytes counter rand = .ok wire := by
     simpa only [Shared.read_sign,Oracle.sign_sha256] using signed
   rcases signer_result_shape k ⟨ctx,msg,wire⟩ counter rand signed' with
-    ⟨q,_,signedSf⟩ | ⟨f,filtered,framed,_⟩
+    ⟨q,_,signedSf⟩ | ⟨f,filtered,framed,wireEq⟩
   · obtain ⟨_,s,_,_,decoded,_⟩ :=
       signStateful_parsed_position k msg ctx wire q signedSf
     exact False.elim ((decoded_stateful_not_tag decoded) tag)
@@ -66,7 +69,7 @@ theorem successful_stateless_dispatch [HashSemantics]
     have short : ¬ ctx.length > 255 := by
       intro bad
       simp [Shrincs.sign,bad,bind,Except.bind,throw] at signed'
-    exact ⟨f,selected,framed,
+    exact ⟨f,selected,framed,wireEq,
       stateless_sign_inputs k msg ctx counter rand f short selected framed⟩
 
 /-- The remaining fresh-residual source is an input of the pinned stateless
@@ -87,6 +90,9 @@ theorem fresh_prequery_slSign_origin
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
       a ∉ inputs evalHash (keyProgram l e) ∧
       ∃ z ∈ t.issued, ∃ f rand,
+        boundMessage z.context ((keyProgram l e).read evalHash).publicKey.sfRoot
+          z.message = .ok f ∧
+        z.signature = (Stateless.sign ((keyProgram l e).read evalHash) f rand).bytes ∧
         a ∈ inputs evalHash
           (Oracle.slSign (query .signing)
             ((keyProgram l e).read evalHash) f rand) := by
@@ -94,13 +100,13 @@ theorem fresh_prequery_slSign_origin
   obtain ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,tag,
     q,rand,signed,input⟩ :=
       fresh_prequery_stateless_signer_origin run depth nonzero fresh
-  obtain ⟨f,_,_,sameInputs⟩ := successful_stateless_dispatch
+  obtain ⟨f,_,framed,wireEq,sameInputs⟩ := successful_stateless_dispatch
     ((keyProgram l e).read evalHash) z.message z.context q rand
     z.signature signed tag
   have slInput : a ∈ inputs evalHash
       (Oracle.slSign (query .signing) ((keyProgram l e).read evalHash) f rand) := by
     exact (congrArg (fun xs : List Bytes => a ∈ xs) sameInputs).mp input
   exact ⟨o,a,y,opened,target,eligible,notKeygen,z,issued,
-    f,rand,slInput⟩
+    f,rand,framed,wireEq,slInput⟩
 
 end Shrincs.Security.ROM.FirstHidden
