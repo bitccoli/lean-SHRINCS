@@ -481,6 +481,37 @@ theorem slTreeOrigin_rel (phase : Phase) (keyL keyR : StatefulSecretKey)
 
 /-- The pinned key generator selects the same source expression at every
     address on any two oracle tapes, even though roots and raw inputs differ. -/
+theorem keygenAtHeight_shape_secrets (height : Nat) (phase : Phase)
+    (sk₁ sk₂ prf₁ prf₂ seed : Node) (layout : Layout) :
+    OriginQuery.ShapeEq
+      (keygenAtHeightOriginQuery height phase sk₁ prf₁ seed layout)
+      (keygenAtHeightOriginQuery height phase sk₂ prf₂ seed layout) := by
+  let frameL : StatefulSecretKey := ⟨sk₁,prf₁,layout,⟨seed,seed,seed⟩⟩
+  let frameR : StatefulSecretKey := ⟨sk₂,prf₂,layout,⟨seed,seed,seed⟩⟩
+  change OriginQuery.ShapeEq
+    ((slTreeOriginQuery phase frameL [] ⟨4,0⟩ height 0).bindAt frameL []
+      (fun sl tr =>
+        let base : StatefulSecretKey := ⟨sk₁,prf₁,layout,⟨seed,sl.value,seed⟩⟩
+        (sfTreeOriginQuery phase base tr Fxmss.root layout.depth).bindAt frameL tr
+          (fun sf _ => .done {base with publicKey := ⟨seed,sl.value,sf.value⟩})))
+    ((slTreeOriginQuery phase frameR [] ⟨4,0⟩ height 0).bindAt frameR []
+      (fun sl tr =>
+        let base : StatefulSecretKey := ⟨sk₂,prf₂,layout,⟨seed,sl.value,seed⟩⟩
+        (sfTreeOriginQuery phase base tr Fxmss.root layout.depth).bindAt frameR tr
+          (fun sf _ => .done {base with publicKey := ⟨seed,sl.value,sf.value⟩})))
+  apply OriginQuery.ShapeRel.shapeEq (R := fun _ _ : StatefulSecretKey => True)
+  apply OriginQuery.ShapeRel.bindAt_len
+    (slTreeOrigin_rel phase frameL frameR [] [] ⟨4,0⟩ height 0 rfl)
+    frameL frameR [] [] rfl
+  intro slL slR trL trR _ sameLen
+  let baseL : StatefulSecretKey := ⟨sk₁,prf₁,layout,⟨seed,slL.value,seed⟩⟩
+  let baseR : StatefulSecretKey := ⟨sk₂,prf₂,layout,⟨seed,slR.value,seed⟩⟩
+  apply OriginQuery.ShapeRel.bindAt_len
+    (sfTreeOrigin_rel phase baseL baseR trL trR Fxmss.root layout.depth rfl sameLen)
+    frameL frameR trL trR sameLen
+  intro sfL sfR _ _ _ _
+  exact .done _ _ trivial
+
 theorem keygenAtHeight_shape (height : Nat) (phase : Phase)
     (sk prf seed : Node) (layout : Layout) :
     OriginQuery.ShapeEq
@@ -522,6 +553,22 @@ theorem pinned_keygen_selected_exprs (phase : Phase)
   exact (keygenAtHeight_shape Params.xmssHeight phase sk prf seed layout).selected_exprs
     _ _ [] [] hashL hashR
 
+/-- Selected keygen source expressions also align when both private seeds
+    change. The expression values (raw keys) need a separate swap proof. -/
+theorem pinned_keygen_selected_exprs_secrets (phase : Phase)
+    (sk₁ sk₂ prf₁ prf₂ seed : Node) (layout : Layout)
+    (hashL hashR : Bytes → Digest) :
+    let frameL : StatefulSecretKey := ⟨sk₁,prf₁,layout,⟨seed,seed,seed⟩⟩
+    let frameR : StatefulSecretKey := ⟨sk₂,prf₂,layout,⟨seed,seed,seed⟩⟩
+    let left := keygenAtHeightOriginQuery Params.xmssHeight
+      phase sk₁ prf₁ seed layout
+    let right := keygenAtHeightOriginQuery Params.xmssHeight
+      phase sk₂ prf₂ seed layout
+    ((left.selectedAudit frameL [] hashL).2.map Prod.fst) =
+      ((right.selectedAudit frameR [] hashR).2.map Prod.fst) := by
+  exact (keygenAtHeight_shape_secrets Params.xmssHeight phase
+    sk₁ sk₂ prf₁ prf₂ seed layout).selected_exprs _ _ [] [] hashL hashR
+
 /-- Every sampled keygen trace has the constructor's source expressions, and
     the expression sequence is independent of the sampled oracle tape. -/
 theorem pinned_keygen_sample_selected (phase : Phase)
@@ -543,6 +590,35 @@ theorem pinned_keygen_sample_selected (phase : Phase)
   refine ⟨selected,?_⟩
   have audited := ROM.sampled_audit run
   exact (congrArg Prod.snd erased).trans (congrArg Prod.snd audited)
+
+/-- The selected source-expression lists in two actual sampled keygens
+    align across different private seeds and either layout. -/
+theorem sampled_keygen_selected_exprs_secrets
+    (phase : Phase) (sk₁ sk₂ prf₁ prf₂ seed : Node) (layout : Layout)
+    {initialL initialR : Table} {k₁ k₂ : StatefulSecretKey}
+    {tr₁ tr₂ : Trace} {t₁ t₂ : Table}
+    (run₁ : (Oracle.generateKey (query phase) sk₁ prf₁ seed layout).sample
+      initialL = some (k₁,tr₁,t₁))
+    (run₂ : (Oracle.generateKey (query phase) sk₂ prf₂ seed layout).sample
+      initialR = some (k₂,tr₂,t₂)) :
+    let frameL : StatefulSecretKey := ⟨sk₁,prf₁,layout,⟨seed,seed,seed⟩⟩
+    let frameR : StatefulSecretKey := ⟨sk₂,prf₂,layout,⟨seed,seed,seed⟩⟩
+    let left := keygenAtHeightOriginQuery Params.xmssHeight
+      phase sk₁ prf₁ seed layout
+    let right := keygenAtHeightOriginQuery Params.xmssHeight
+      phase sk₂ prf₂ seed layout
+    let rowsL := (left.selectedAudit frameL [] (ROM.world t₁).digest).2
+    let rowsR := (right.selectedAudit frameR [] (ROM.world t₂).digest).2
+    SelectedRows frameL [] rowsL ∧ rowsL.map Prod.snd = tr₁ ∧
+    SelectedRows frameR [] rowsR ∧ rowsR.map Prod.snd = tr₂ ∧
+      rowsL.map Prod.fst = rowsR.map Prod.fst := by
+  obtain ⟨sourceL,traceL⟩ :=
+    pinned_keygen_sample_selected phase sk₁ prf₁ seed layout run₁
+  obtain ⟨sourceR,traceR⟩ :=
+    pinned_keygen_sample_selected phase sk₂ prf₂ seed layout run₂
+  exact ⟨sourceL,traceL,sourceR,traceR,
+    pinned_keygen_selected_exprs_secrets phase
+      sk₁ sk₂ prf₁ prf₂ seed layout _ _⟩
 
 /-- In two actual keygen runs, every changed raw input is causally downstream
     of the one changed hash reply. The hypotheses state the tape patch using

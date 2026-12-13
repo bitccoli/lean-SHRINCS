@@ -211,7 +211,7 @@ theorem generateKey_inputs_keygen (H : Bytes → Digest) (sk prf seed : Node) (l
       (by simp [StatelessRole.fields])
   · exact fxValue_inputs_keygen H .keygen _ Fxmss.root layout.depth sf
 
-private theorem sample_answers_subset {p : Query α} {s : Table} {x : α} {tr : Trace} {last : Table}
+theorem sample_answers_subset {p : Query α} {s : Table} {x : α} {tr : Trace} {last : Table}
     (run : p.sample s = some (x,tr,last)) :
     ∀ k ∈ last.answers.map Prod.fst, k ∈ s.answers.map Prod.fst ∨ k ∈ tr.map Entry.input := by
   induction p generalizing s x tr last with

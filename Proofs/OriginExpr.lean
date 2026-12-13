@@ -39,6 +39,33 @@ def OriginExpr.secretSource : OriginExpr → Bool
   | .xor _ a | .take _ a => a.secretSource
   | _ => false
 
+/-- A selected source expression without private-seed references evaluates
+    identically when the public seed and indexed oracle replies agree. -/
+theorem OriginExpr.eval_eq_of_no_secret
+    (expr : OriginExpr) (kL kR : StatefulSecretKey) (trL trR : Trace)
+    (seed : kL.publicKey.seed = kR.publicKey.seed)
+    (outputs : trL.map Entry.output = trR.map Entry.output)
+    (noSecret : expr.secretSource = false) :
+    expr.eval kL trL = expr.eval kR trR := by
+  induction expr with
+  | literal bytes => rfl
+  | skSeed => simp [OriginExpr.secretSource] at noSecret
+  | skPrf => simp [OriginExpr.secretSource] at noSecret
+  | publicSeed => simp [OriginExpr.eval,seed]
+  | reply i =>
+      have atIndex := congrArg (·[i]?) outputs
+      simpa [OriginExpr.eval,List.getElem?_map] using
+        congrArg (fun d : Option Digest => (d.map Subtype.val).getD []) atIndex
+  | append left right ihL ihR =>
+      simp only [OriginExpr.secretSource,Bool.or_eq_false_iff] at noSecret
+      simp [OriginExpr.eval,ihL noSecret.1,ihR noSecret.2]
+  | xor mask inner ih =>
+      simp only [OriginExpr.secretSource] at noSecret
+      simp [OriginExpr.eval,ih noSecret]
+  | take count inner ih =>
+      simp only [OriginExpr.secretSource] at noSecret
+      simp [OriginExpr.eval,ih noSecret]
+
 def OriginExpr.replySources : OriginExpr → List Nat
   | .reply i => [i]
   | .append a b => a.replySources ++ b.replySources

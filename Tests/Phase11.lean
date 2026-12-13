@@ -24,6 +24,7 @@ import Proofs.StatefulHmacFresh
 import Proofs.AttemptedWallet
 import Proofs.SeedSwap
 import Proofs.SeedKeygenPairs
+import Proofs.CacheTraceExact
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -42,6 +43,7 @@ run_elab
       ``Work.chain_read_addressWorld,
       ``Work.chains_read_addressWorld_eq,
       ``Work.ux_sfSign_resampling,
+      ``Work.sample_answers_subset,
       ``Work.bx_roots_from_tape,
       ``Work.bx_keygen_public,
       ``Work.bx_public_same,
@@ -206,9 +208,28 @@ run_elab
       ``packAddress_length,
       ``addressed_prf_tag,
       ``swapSecret_prf,
+      ``selection_outer_not_seed_bearing,
+      ``message_outer_not_seed_bearing,
+      ``selection_inner_byte48,
+      ``secretPad_byte32,
+      ``zero_byte48_not_hmac_pad,
+      ``byte48_not_hmac_pad,
+      ``selection_inner_pad_seed,
+      ``selection_inner_not_seed_bearing,
+      ``message_inner_not_seed_bearing,
       ``pairedRows_tracePairs,
+      ``tracePairs_eq_swap,
+      ``tracePairs_swap,
       ``sampled_keygen_trace_pairs,
       ``depth8_seed_keygen_trace_pairs,
+      ``sampled_keygen_left_closure,
+      ``sampled_keygen_right_closure,
+      ``sampled_keygen_divergences_seed_bearing,
+      ``cacheTraceExact_empty,
+      ``CacheTraceExact.answer,
+      ``CacheTraceExact.no_prior_private_on_miss,
+      ``CacheTraceExact.ordinary_closure,
+      ``sampled_keygen_cacheTraceExact,
       ``sf_hmac_inner_position_injective,
       ``sf_hmac_inner_collision_of_equal_reply,
       ``attemptHistoryInv_empty,

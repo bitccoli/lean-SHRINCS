@@ -238,4 +238,149 @@ theorem swapSecret_prf (seed sk₁ sk₂ prf₂ : Node)
     notOuter,length,pad,prfTag,and_self,ite_true]
   rw [take]
 
+/-- The stateless selection-outer descriptor is 68 bytes, so it cannot be
+    mistaken for any secret-bearing input, regardless of the public seed. -/
+theorem selection_outer_not_seed_bearing
+    (r seed : Node) (inner : Digest) :
+    ¬ IsSeedBearing
+      (r.val ++ seed.val ++ inner.val ++ [0,0,0,0]) := by
+  have length : (r.val ++ seed.val ++ inner.val ++ [0,0,0,0]).length = 68 := by
+    simp [r.property,seed.property,inner.property]
+  intro bearing
+  rcases bearing with ⟨long,_⟩ | ⟨outer,_⟩ | ⟨prf,_⟩ <;>
+    rw [length] at * <;> omega
+
+/-- The stateful message-hash outer descriptor is 73 bytes. -/
+theorem message_outer_not_seed_bearing
+    (r seed : Node) (inner : Digest) (p : Position) :
+    ¬ IsSeedBearing (r.val ++ seed.val ++ inner.val ++ p.bytes) := by
+  have length : (r.val ++ seed.val ++ inner.val ++ p.bytes).length = 73 := by
+    simp [r.property,seed.property,inner.property,Position.bytes,
+      LeanSVM.Sha256.u64ToBeBytes]
+  intro bearing
+  rcases bearing with ⟨long,_⟩ | ⟨outer,_⟩ | ⟨prf,_⟩ <;>
+    rw [length] at * <;> omega
+
+theorem selection_inner_byte48 (r seed root : Node) (framed : Bytes) :
+    (r.val ++ seed.val ++ root.val ++ framed)[48]? = framed[0]? := by
+  have preLength : (r.val ++ seed.val ++ root.val).length = 48 := by
+    simp [r.property,seed.property,root.property]
+  rw [List.getElem?_append_right (by omega)]
+  simp [r.property,seed.property,root.property]
+
+theorem secretPad_byte32 (a : Bytes) :
+    (secretPad a)[32]? = a[48]? := by
+  simp [secretPad]
+
+theorem zero_byte48_not_hmac_pad (a : Bytes)
+    (zero : a[48]? = some 0) :
+    isHmacInnerPad a = false ∧ isHmacOuterPad a = false := by
+  have padByte : (secretPad a)[32]? = some 0 :=
+    (secretPad_byte32 a).trans zero
+  have different (v : UInt8) (nonzero : v ≠ 0) :
+      secretPad a ≠ List.replicate 48 v := by
+    intro same
+    have byte := congrArg (·[32]?) same
+    simp [padByte] at byte
+    exact nonzero byte.symm
+  constructor
+  · have h54 : (secretPad a == List.replicate 48 (54 : UInt8)) = false :=
+      beq_eq_false_iff_ne.mpr (different 54 (by decide))
+    have h201 : (secretPad a == List.replicate 48 (201 : UInt8)) = false :=
+      beq_eq_false_iff_ne.mpr (different 201 (by decide))
+    simp only [isHmacInnerPad,h54,h201,Bool.false_or]
+  · have h92 : (secretPad a == List.replicate 48 (92 : UInt8)) = false :=
+      beq_eq_false_iff_ne.mpr (different 92 (by decide))
+    have h163 : (secretPad a == List.replicate 48 (163 : UInt8)) = false :=
+      beq_eq_false_iff_ne.mpr (different 163 (by decide))
+    simp only [isHmacOuterPad,h92,h163,Bool.false_or]
+
+theorem byte48_not_hmac_pad (a : Bytes) (v : UInt8)
+    (at48 : a[48]? = some v)
+    (ne54 : v ≠ 54) (ne201 : v ≠ 201)
+    (ne92 : v ≠ 92) (ne163 : v ≠ 163) :
+    isHmacInnerPad a = false ∧ isHmacOuterPad a = false := by
+  have padByte : (secretPad a)[32]? = some v :=
+    (secretPad_byte32 a).trans at48
+  have different (c : UInt8) (ne : v ≠ c) :
+      secretPad a ≠ List.replicate 48 c := by
+    intro same
+    have byte := congrArg (·[32]?) same
+    simp [padByte] at byte
+    exact ne byte
+  constructor
+  · have h54 : (secretPad a == List.replicate 48 (54 : UInt8)) = false :=
+      beq_eq_false_iff_ne.mpr (different 54 ne54)
+    have h201 : (secretPad a == List.replicate 48 (201 : UInt8)) = false :=
+      beq_eq_false_iff_ne.mpr (different 201 ne201)
+    simp only [isHmacInnerPad,h54,h201,Bool.false_or]
+  · have h92 : (secretPad a == List.replicate 48 (92 : UInt8)) = false :=
+      beq_eq_false_iff_ne.mpr (different 92 ne92)
+    have h163 : (secretPad a == List.replicate 48 (163 : UInt8)) = false :=
+      beq_eq_false_iff_ne.mpr (different 163 ne163)
+    simp only [isHmacOuterPad,h92,h163,Bool.false_or]
+
+theorem selection_inner_pad_seed (r seed root : Node) (framed : Bytes) :
+    (secretPad (r.val ++ seed.val ++ root.val ++ framed)).take 16 =
+      seed.val := by
+  simp [secretPad,r.property,List.take_take,seed.property]
+
+/-- The framed selection inner input cannot match any seed-bearing shape
+    when the public seed is nonzero. Its byte 48 is the framing zero byte. -/
+theorem selection_inner_not_seed_bearing
+    (r seed root : Node) (framed : Bytes)
+    (framing : framed[0]? = some 0)
+    (nonzero : seed.val ≠ List.replicate 16 0) :
+    ¬ IsSeedBearing (r.val ++ seed.val ++ root.val ++ framed) := by
+  let a := r.val ++ seed.val ++ root.val ++ framed
+  have byte48 : a[48]? = some 0 := by
+    simpa [a] using (selection_inner_byte48 r seed root framed).trans framing
+  obtain ⟨notInner,notOuter⟩ := zero_byte48_not_hmac_pad a byte48
+  have notPrfPad : secretPad a ≠ List.replicate 48 0 := by
+    intro same
+    have headEq := congrArg (·.take 16) same
+    rw [selection_inner_pad_seed] at headEq
+    simp at headEq
+    exact nonzero headEq
+  intro bearing
+  rcases bearing with ⟨_,inner⟩ | ⟨_,outer⟩ | ⟨_,pad,_⟩
+  · rw [notInner] at inner
+    cases inner
+  · rw [notOuter] at outer
+    cases outer
+  · exact notPrfPad pad
+
+/-- A stateful descriptor at a leaf whose height is outside the four HMAC
+    pad bytes is also disjoint from the seed-bearing shapes. -/
+theorem message_inner_not_seed_bearing
+    (r seed root : Node) (p : Position) (framed : Bytes)
+    (nonzero : seed.val ≠ List.replicate 16 0)
+    (ne54 : p.height ≠ 54) (ne201 : p.height ≠ 201)
+    (ne92 : p.height ≠ 92) (ne163 : p.height ≠ 163) :
+    ¬ IsSeedBearing
+      (r.val ++ seed.val ++ root.val ++ p.bytes ++ framed) := by
+  let a := r.val ++ seed.val ++ root.val ++ p.bytes ++ framed
+  have byte48 : a[48]? = some p.height := by
+    simpa [a,List.append_assoc,Position.bytes] using
+      selection_inner_byte48 r seed root (p.bytes ++ framed)
+  have padSeed : (secretPad a).take 16 = seed.val := by
+    simpa only [a,List.append_assoc] using
+      selection_inner_pad_seed r seed root (p.bytes ++ framed)
+  obtain ⟨notInner,notOuter⟩ :=
+    byte48_not_hmac_pad a p.height byte48 ne54 ne201 ne92 ne163
+  have notPrfPad : secretPad a ≠ List.replicate 48 0 := by
+    intro same
+    have headEq := congrArg (·.take 16) same
+    rw [padSeed] at headEq
+    simp at headEq
+    exact nonzero headEq
+  change ¬ IsSeedBearing a
+  intro bearing
+  rcases bearing with ⟨_,inner⟩ | ⟨_,outer⟩ | ⟨_,pad,_⟩
+  · rw [notInner] at inner
+    cases inner
+  · rw [notOuter] at outer
+    cases outer
+  · exact notPrfPad pad
+
 end Shrincs.Security.ROM.FirstHidden
