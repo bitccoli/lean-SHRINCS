@@ -15,6 +15,7 @@ import Proofs.WinningJointSeedQueries
 import Proofs.JointStopFirstUse
 import Proofs.GameSigningRowCoverage
 import Proofs.FirstPublicClock
+import Proofs.InteractionPhase
 import Proofs.DescriptorSourceChunks
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
@@ -272,6 +273,20 @@ run_elab
       ``Security.ROM.FirstHidden.FirstPublicUse.release_clock,
       ``Security.ROM.FirstHidden.joint_stop_release_clock,
       ``Security.ROM.FirstHidden.joint_hidden_first_public_unreleased,
+      ``Security.Shared.phase_path,
+      ``Security.Shared.phase_climb,
+      ``Security.Shared.phase_endpoints,
+      ``Security.Shared.phase_xmss,
+      ``Security.Shared.phase_fors_open,
+      ``Security.Shared.phase_forest,
+      ``Security.Shared.phase_sign_layers,
+      ``Security.Shared.phase_sf_sign,
+      ``Security.Shared.phase_sl_sign,
+      ``Security.Shared.phase_sign,
+      ``Security.Shared.sampled_sign_phase,
+      ``Security.ROM.FirstHidden.interact_no_keygen,
+      ``Security.ROM.FirstHidden.sampled_interact_no_keygen,
+      ``Security.ROM.FirstHidden.sampled_game_keygen_row_selected,
       ``Security.ROM.FirstHidden.sf_msg_first_descriptor_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_randomizer_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_inner_chunk,
