@@ -21,6 +21,7 @@ import Proofs.SampledFreshIndex
 import Proofs.FreshDescent
 import Proofs.StatelessTailDeterminism
 import Proofs.FreshSegmentBridge
+import Proofs.FreshSegmentChronology
 import Proofs.FutureDrawCount
 import Proofs.FreshStatefulPhaseA
 import Proofs.FreshSignerDispatch
@@ -201,6 +202,7 @@ run_elab
       ``Security.ROM.FirstHidden.sampled_scheduled_signed_segment,
       ``Security.ROM.FirstHidden.stateless_tail_mem_signer,
       ``Security.ROM.FirstHidden.fresh_prequery_actual_sign_segment,
+      ``Security.ROM.FirstHidden.first_ordinary_before_private_segment,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
