@@ -12,6 +12,7 @@ import Statements.ProfileJointTight
 import Statements.JointCandidate
 import Proofs.WinningJointPublicCost
 import Proofs.WinningJointSeedQueries
+import Proofs.JointStopFirstUse
 import Proofs.DescriptorSourceChunks
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
@@ -244,6 +245,16 @@ run_elab
       ``Security.ROM.FirstHidden.sampledJointQueries_winning_joint_stop_chunks_budget,
       ``Security.ROM.FirstHidden.winning_joint_seedSk_query_fiber,
       ``Security.ROM.FirstHidden.winning_joint_seedPrf_query_fiber,
+      ``Security.ROM.FirstHidden.joint_stop_witness,
+      ``Security.ROM.FirstHidden.winning_joint_stop_actual_witness,
+      ``Security.ROM.FirstHidden.joint_stop_sample_row,
+      ``Security.ROM.FirstHidden.winning_joint_stop_actual_row,
+      ``Security.ROM.FirstHidden.winning_joint_stop_full_row,
+      ``Security.ROM.FirstHidden.joint_hidden_prior_row,
+      ``Security.ROM.FirstHidden.prequery_reuse_prior_public,
+      ``Security.ROM.FirstHidden.joint_prequery_prior_public,
+      ``Security.ROM.FirstHidden.joint_stop_prior_input,
+      ``Security.ROM.FirstHidden.joint_stop_sample_prior_row,
       ``Security.ROM.FirstHidden.sf_msg_first_descriptor_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_randomizer_chunk,
       ``Security.ROM.FirstHidden.sf_msg_second_inner_chunk,
