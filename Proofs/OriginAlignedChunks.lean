@@ -1,5 +1,7 @@
 import Proofs.FutureChunkWitness
 import Proofs.FullNodeSources
+import Proofs.OriginForsRecover
+import Proofs.OriginLeafInput
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
@@ -127,6 +129,98 @@ theorem sl_parent_origin_aligned (k : StatefulSecretKey) (tr : Trace)
       addressed_node_second (paddedSeed k.publicKey.seed ++
         statelessAddressBytes p (.xmss height.toUInt32 index.toUInt32))
         (truncate16 tr[left].output) (truncate16 tr[right].output) [] preLen
+
+/-- The FORS leaf hash consumes its secret node in the first aligned slot. -/
+theorem fors_leaf_origin_aligned (k : StatefulSecretKey) (past : Trace)
+    (site : Stateless.Site) (height index : Nat)
+    (node : OriginNode) (valid : node.Valid k past) :
+    (((forsHashFromOriginExpr site height index node).eval k past).drop 86).take 16 =
+      node.value.val := by
+  rw [(fors_hash_from_origin_sound k past site height index node valid).2.2]
+  have preLen : (paddedSeed k.publicKey.seed ++
+      statelessAddressBytes site.position
+        (.forsTree site.keypair.toUInt32 height.toUInt32 index.toUInt32)).length = 86 := by
+    simp
+  simpa only [List.append_nil,List.append_assoc] using
+    addressed_node_first (paddedSeed k.publicKey.seed ++
+      statelessAddressBytes site.position
+        (.forsTree site.keypair.toUInt32 height.toUInt32 index.toUInt32))
+      node.value [] preLen
+
+/-- Both children of a FORS parent occupy the two counted node slots. -/
+theorem fors_parent_origin_aligned (k : StatefulSecretKey) (past : Trace)
+    (site : Stateless.Site) (height index : Nat)
+    (left right : OriginNode) (hl : left.Valid k past)
+    (hr : right.Valid k past) :
+    (((forsParentFromOriginExpr site height index left right).eval k past).drop 86).take 16 =
+      left.value.val ∧
+    (((forsParentFromOriginExpr site height index left right).eval k past).drop (86+16)).take 16 =
+      right.value.val := by
+  rw [(fors_parent_from_origin_sound k past site height index left right hl hr).2.2]
+  have preLen : (paddedSeed k.publicKey.seed ++
+      statelessAddressBytes site.position
+        (.forsTree site.keypair.toUInt32 height.toUInt32 index.toUInt32)).length = 86 := by
+    simp
+  constructor
+  · simpa only [List.append_assoc] using
+      addressed_node_first (paddedSeed k.publicKey.seed ++
+        statelessAddressBytes site.position
+          (.forsTree site.keypair.toUInt32 height.toUInt32 index.toUInt32))
+        left.value right.value.val preLen
+  · simpa only [List.append_nil,List.append_assoc] using
+      addressed_node_second (paddedSeed k.publicKey.seed ++
+        statelessAddressBytes site.position
+          (.forsTree site.keypair.toUInt32 height.toUInt32 index.toUInt32))
+        left.value right.value [] preLen
+
+/-- Packed origin nodes retain the aligned positions of their values. -/
+theorem origin_node_list_aligned (nodes : List OriginNode) (slot : Nat)
+    (inRange : slot < nodes.length) :
+    (((nodes.flatMap fun node => node.value.val).drop (16*slot)).take 16) =
+      nodes[slot].value.val := by
+  have h := node_list_aligned_slice (nodes.map OriginNode.value) slot
+    (by simpa using inRange)
+  simpa only [List.flatMap_map,List.getElem_map,Function.comp_apply] using h
+
+/-- A FORS-roots hash has each of its ten roots at a counted aligned slot. -/
+theorem fors_roots_origin_aligned (k : StatefulSecretKey) (past : Trace)
+    (site : Stateless.Site) (root : OriginNode) (rest : List OriginNode)
+    (valid : AllValidOriginNodes k past (root::rest))
+    (slot : Nat) (inRange : slot < (root::rest).length) :
+    (((forsRootsFromOriginsExpr site (root::rest)).eval k past).drop
+      (86+16*slot)).take 16 = (root::rest)[slot].value.val := by
+  rw [(fors_roots_from_origins_sound k past site root rest valid).2.2]
+  have preLen : (paddedSeed k.publicKey.seed ++
+      statelessAddressBytes site.position
+        (.forsRoots site.keypair.toUInt32)).length = 86 := by simp
+  rw [addressed_node_slice _ _ slot preLen]
+  exact origin_node_list_aligned (root::rest) slot inRange
+
+/-- Each stateful WOTS+C public-key tip is an aligned node operand. -/
+theorem sf_leaf_origin_aligned (k : StatefulSecretKey) (past : Trace)
+    (p : Position) (tip : OriginNode) (rest : List OriginNode)
+    (valid : AllValidOriginNodes k past (tip::rest))
+    (slot : Nat) (inRange : slot < (tip::rest).length) :
+    (((sfLeafFromOriginsExpr p (tip::rest)).eval k past).drop
+      (86+16*slot)).take 16 = (tip::rest)[slot].value.val := by
+  rw [(sf_leaf_from_origins_sound k past p tip rest valid).2.1]
+  have preLen : (paddedSeed k.publicKey.seed ++ addressBytes p .wotsPk).length = 86 := by
+    simp
+  rw [addressed_node_slice _ _ slot preLen]
+  exact origin_node_list_aligned (tip::rest) slot inRange
+
+/-- Each stateless WOTS-TW public-key tip is an aligned node operand. -/
+theorem sl_leaf_origin_aligned (k : StatefulSecretKey) (past : Trace)
+    (p : Position) (keypair : Nat) (tip : OriginNode) (rest : List OriginNode)
+    (valid : AllValidOriginNodes k past (tip::rest))
+    (slot : Nat) (inRange : slot < (tip::rest).length) :
+    (((slLeafFromOriginsExpr p keypair (tip::rest)).eval k past).drop
+      (86+16*slot)).take 16 = (tip::rest)[slot].value.val := by
+  rw [(sl_leaf_from_origins_sound k past p keypair tip rest valid).2.1]
+  have preLen : (paddedSeed k.publicKey.seed ++
+      statelessAddressBytes p (.wotsPk keypair.toUInt32)).length = 86 := by simp
+  rw [addressed_node_slice _ _ slot preLen]
+  exact origin_node_list_aligned (tip::rest) slot inRange
 
 /-- If an earlier ordinary SHA input contains the future draw as its first
     addressed node, it triggers the event counted over all Bitcoin worlds. -/
