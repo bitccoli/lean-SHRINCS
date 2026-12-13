@@ -22,6 +22,8 @@ import Proofs.StatefulPhaseASeparation
 import Proofs.PairedPrivateCache
 import Proofs.StatefulHmacFresh
 import Proofs.AttemptedWallet
+import Proofs.SeedSwap
+import Proofs.SeedKeygenPairs
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -190,6 +192,23 @@ run_elab
       ``paired_private_fresh_pair,
       ``paired_private_cached_pair,
       ``paired_private_cached_of_closure,
+      ``swapSecret_of_not_seed_bearing,
+      ``broad_hmac_pad_false_positive,
+      ``sl_hmac_inner_pad,
+      ``sl_hmac_outer_pad,
+      ``sf_hmac_inner_pad,
+      ``sf_hmac_outer_pad,
+      ``swapSecret_slHmacInner,
+      ``swapSecret_sfHmacInner,
+      ``swapSecret_slHmacOuter,
+      ``swapSecret_sfHmacOuter,
+      ``addressed_prf_pad,
+      ``packAddress_length,
+      ``addressed_prf_tag,
+      ``swapSecret_prf,
+      ``pairedRows_tracePairs,
+      ``sampled_keygen_trace_pairs,
+      ``depth8_seed_keygen_trace_pairs,
       ``sf_hmac_inner_position_injective,
       ``sf_hmac_inner_collision_of_equal_reply,
       ``attemptHistoryInv_empty,
