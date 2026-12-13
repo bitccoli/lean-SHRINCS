@@ -18,6 +18,20 @@ def cacheDivergences (left right : Table) : List Bytes :=
   (left.answers.map Prod.fst ++ right.answers.map Prod.fst).filter
     (fun input => decide (left.answers.lookup input ≠ right.answers.lookup input))
 
+theorem cacheDivergences_support (left right : Table) :
+    ∀ a ∈ cacheDivergences left right,
+      (left.answers.lookup a).isSome = true ∨
+      (right.answers.lookup a).isSome = true := by
+  intro a member
+  obtain ⟨support,_⟩ := List.mem_filter.mp member
+  rcases List.mem_append.mp support with hL | hR
+  · exact Or.inl (List.lookup_isSome_iff.mpr (by
+      obtain ⟨pair,member,eq⟩ := List.mem_map.mp hL
+      exact ⟨pair,member,by simpa [Prod.fst] using eq.symm⟩))
+  · exact Or.inr (List.lookup_isSome_iff.mpr (by
+      obtain ⟨pair,member,eq⟩ := List.mem_map.mp hR
+      exact ⟨pair,member,by simpa [Prod.fst] using eq.symm⟩))
+
 private theorem lookup_some_in_keys (cache : List (Bytes × Digest))
     (input : Bytes) (digest : Digest)
     (found : cache.lookup input = some digest) :

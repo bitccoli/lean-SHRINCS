@@ -30,6 +30,113 @@ def SeedPrivateCoupled
     jointStopped releaseL pL sL pastL = .exhausted endL ∧
     jointStopped releaseR pR sR pastR = .exhausted endR)
 
+theorem jointStopped_bind_stop (release : Disclosure)
+    (p : Query α) (f : α → Query β) (s : Table) (past : Trace)
+    (stop : (jointStopped release p s past).isStop = true) :
+    (jointStopped release (p >>= f) s past).isStop = true := by
+  induction p generalizing s past with
+  | done value => simp [jointStopped,JointOutcome.isStop] at stop
+  | ask role a next ih =>
+      change (jointStopped release
+        (Query.ask role a (fun d => next d >>= f)) s past).isStop = true
+      by_cases hit : hidden release past s role a = true
+      · simp [jointStopped,JointOutcome.isStop,hit]
+      by_cases reuse : prequeryReuse past role a = true
+      · simp [jointStopped,JointOutcome.isStop,hit,reuse]
+      cases answer : s.answer a with
+      | none => simp [jointStopped,JointOutcome.isStop,hit,reuse,answer] at stop
+      | some pair =>
+          obtain ⟨d,u⟩ := pair
+          have tail := ih d u (⟨role,a,d⟩::past)
+            (by simpa [jointStopped,hit,reuse,answer] using stop)
+          simpa only [jointStopped,hit,reuse,Bool.false_eq_true,
+            ite_false,answer] using tail
+
+theorem jointStopped_bind_exhausted (release : Disclosure)
+    (p : Query α) (f : α → Query β) (s : Table) (past endPast : Trace)
+    (halt : jointStopped release p s past = .exhausted endPast) :
+    jointStopped release (p >>= f) s past = .exhausted endPast := by
+  induction p generalizing s past with
+  | done value => simp [jointStopped] at halt
+  | ask role a next ih =>
+      change jointStopped release
+        (Query.ask role a (fun d => next d >>= f)) s past =
+          .exhausted endPast
+      by_cases hit : hidden release past s role a = true
+      · simp [jointStopped,hit] at halt
+      by_cases reuse : prequeryReuse past role a = true
+      · simp [jointStopped,hit,reuse] at halt
+      cases answer : s.answer a with
+      | none =>
+          have same : past = endPast := by
+            simpa [jointStopped,hit,reuse,answer] using halt
+          subst endPast
+          simp [jointStopped,hit,reuse,answer]
+      | some pair =>
+          obtain ⟨d,u⟩ := pair
+          have tail := ih d u (⟨role,a,d⟩::past)
+            (by simpa [jointStopped,hit,reuse,answer] using halt)
+          simpa only [jointStopped,hit,reuse,Bool.false_eq_true,
+            ite_false,answer] using tail
+
+/-- Compose two coupled query segments. The first segment may be private or
+    ordinary; its actual sampled tables and traces feed the continuation. -/
+theorem SeedPrivateCoupled.bind
+    {skL skR prfL prfR : Node}
+    {releaseL releaseR : Disclosure}
+    {forbidden : List Bytes} {pairs : List (Bytes × Bytes)}
+    {pL pR : Query α} {sL sR : Table} {pastL pastR : Trace}
+    (first : SeedPrivateCoupled skL skR prfL prfR
+      releaseL releaseR forbidden pairs pL pR sL sR pastL pastR)
+    (fL fR : α → Query β)
+    (next : ∀ (value : α) (forbidden' : List Bytes)
+      (pairs' : List (Bytes × Bytes)) (uL uR : Table)
+      (nextPastL nextPastR : Trace),
+      SeedSignInv skL skR prfL prfR forbidden' pairs'
+        uL uR nextPastL nextPastR →
+      SeedPrivateCoupled skL skR prfL prfR releaseL releaseR
+        forbidden' pairs' (fL value) (fR value)
+        uL uR nextPastL nextPastR) :
+    SeedPrivateCoupled skL skR prfL prfR releaseL releaseR
+      forbidden pairs (pL >>= fL) (pR >>= fR) sL sR pastL pastR := by
+  rcases first with complete | stopL | stopR | exhausted
+  · obtain ⟨value,trL,trR,uL,uR,forbidden',pairs',runL,runR,
+      doneL,doneR,inv⟩ := complete
+    rcases next value forbidden' pairs' uL uR
+      (trL.reverse ++ pastL) (trR.reverse ++ pastR) inv with
+      tail | tailStopL | tailStopR | tailExhausted
+    · obtain ⟨result,restL,restR,finalL,finalR,lastForbidden,
+        lastPairs,tailRunL,tailRunR,tailDoneL,tailDoneR,lastInv⟩ := tail
+      exact Or.inl ⟨result,trL ++ restL,trR ++ restR,
+        finalL,finalR,lastForbidden,lastPairs,
+        by simp [sample_bind_trace,runL,tailRunL],
+        by simp [sample_bind_trace,runR,tailRunR],
+        by simpa [joint_bind_done releaseL pL fL sL uL pastL trL value
+            runL doneL,List.reverse_append,List.append_assoc] using tailDoneL,
+        by simpa [joint_bind_done releaseR pR fR sR uR pastR trR value
+            runR doneR,List.reverse_append,List.append_assoc] using tailDoneR,
+        by simpa [List.reverse_append,List.append_assoc] using lastInv⟩
+    · exact Or.inr (Or.inl (by
+        rw [joint_bind_done releaseL pL fL sL uL pastL trL value runL doneL]
+        exact tailStopL))
+    · exact Or.inr (Or.inr (Or.inl (by
+        rw [joint_bind_done releaseR pR fR sR uR pastR trR value runR doneR]
+        exact tailStopR)))
+    · obtain ⟨endL,endR,haltL,haltR⟩ := tailExhausted
+      exact Or.inr (Or.inr (Or.inr ⟨endL,endR,
+        by rw [joint_bind_done releaseL pL fL sL uL pastL trL value runL doneL]
+           exact haltL,
+        by rw [joint_bind_done releaseR pR fR sR uR pastR trR value runR doneR]
+           exact haltR⟩))
+  · exact Or.inr (Or.inl
+      (jointStopped_bind_stop releaseL pL fL sL pastL stopL))
+  · exact Or.inr (Or.inr (Or.inl
+      (jointStopped_bind_stop releaseR pR fR sR pastR stopR)))
+  · obtain ⟨endL,endR,haltL,haltR⟩ := exhausted
+    exact Or.inr (Or.inr (Or.inr ⟨endL,endR,
+      jointStopped_bind_exhausted releaseL pL fL sL pastL endL haltL,
+      jointStopped_bind_exhausted releaseR pR fR sR pastR endR haltR⟩))
+
 /-- Run a private syntactic swap pair against the actual paired tables.
     Every completed query uses the same digest; the only early divergence is
     caught by the joint stop before a private call reuses a public prequery. -/
@@ -164,9 +271,6 @@ theorem SeedSignInv.ordinary_program
       sL sR pastL pastR)
     (ordinaryOnly : OrdOnly p)
     (releaseL releaseR : Disclosure)
-    (forbCached : ∀ a ∈ forbidden,
-      (sL.answers.lookup a).isSome = true ∨
-      (sR.answers.lookup a).isSome = true)
     (unreleasedL : ∀ past a, a ∈ forbidden → releaseL past a = false)
     (unreleasedR : ∀ past a, a ∈ forbidden → releaseR past a = false) :
     SeedPrivateCoupled skL skR prfL prfR releaseL releaseR
@@ -197,18 +301,7 @@ theorem SeedSignInv.ordinary_program
             by simp [jointStopped,noHitL,noReuseL,emptyL],
             by simp [jointStopped,noHitR,noReuseR,emptyR]⟩))
         · obtain ⟨d,uL,uR,ansL,ansR,newInv⟩ := paired
-          have keepL := (answer_keeps_lookup ansL).2
-          have keepR := (answer_keeps_lookup ansR).2
-          have nextCached : ∀ b ∈ forbidden,
-              (uL.answers.lookup b).isSome = true ∨
-              (uR.answers.lookup b).isSome = true := by
-            intro b member
-            rcases forbCached b member with hL | hR
-            · obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp hL
-              exact Or.inl (Option.isSome_iff_exists.mpr ⟨v,keepL b v hv⟩)
-            · obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp hR
-              exact Or.inr (Option.isSome_iff_exists.mpr ⟨v,keepR b v hv⟩)
-          rcases ih d newInv nextCached unreleasedL unreleasedR with
+          rcases ih d newInv unreleasedL unreleasedR with
             complete | stopL | stopR | exhausted
           · obtain ⟨value,trL,trR,finalL,finalR,finForbidden,
               finPairs,runL,runR,doneL,doneR,finInv⟩ := complete
@@ -257,7 +350,7 @@ theorem SeedSignInv.ordinary_program
           simp [visible,unreleasedL pastL a cached,noPublicL]
         have invisR : visible releaseR pastR a = false := by
           simp [visible,unreleasedR pastR a cached,noPublicR]
-        rcases forbCached a cached with presentL | presentR
+        rcases inv.forbCached a cached with presentL | presentR
         · exact Or.inr (Or.inl (by
             simp [jointStopped,JointOutcome.isStop,hidden,ord,
               invisL,presentL]))

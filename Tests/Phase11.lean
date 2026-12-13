@@ -30,6 +30,7 @@ import Proofs.SeedKeygenConstructors
 import Proofs.SeedQuerySwap
 import Proofs.SeedPrivateInterpreter
 import Proofs.SeedSignDispatch
+import Proofs.SeedInteractCoupling
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -276,6 +277,12 @@ run_elab
       ``Query.SwapRel.sign_pair,
       ``SeedSignInv.sign_coupled,
       ``SeedSignInv.ordinary_program,
+      ``cacheDivergences_support,
+      ``cached_support_preserve,
+      ``jointStopped_bind_stop,
+      ``jointStopped_bind_exhausted,
+      ``SeedPrivateCoupled.bind,
+      ``SeedSignInv.interact_coupled,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,

@@ -11,6 +11,9 @@ structure SeedSignInv (sk₁ sk₂ prf₁ prf₂ : Node)
     (sL sR : Table) (pastL pastR : Trace) : Prop where
   rel : SignRel forbidden sL sR pastL pastR
   forbSeed : ∀ a ∈ forbidden, IsSeedBearing a
+  forbCached : ∀ a ∈ forbidden,
+    (sL.answers.lookup a).isSome = true ∨
+    (sR.answers.lookup a).isSome = true
   paired : PairedRows pairs sL sR
   closedL : PairedClosure IsSeedBearing (swapSecret sk₂ prf₂)
     pairs sL pastL
@@ -18,6 +21,26 @@ structure SeedSignInv (sk₁ sk₂ prf₁ prf₂ : Node)
     (pairs.map Prod.swap) sR pastR
   exactL : CacheTraceExact sL pastL
   exactR : CacheTraceExact sR pastR
+
+theorem cached_support_preserve
+    {sL sR nextL nextR : Table} {aL aR : Bytes} {d : Digest}
+    (ansL : sL.answer aL = some (d,nextL))
+    (ansR : sR.answer aR = some (d,nextR))
+    {forbidden : List Bytes}
+    (cached : ∀ a ∈ forbidden,
+      (sL.answers.lookup a).isSome = true ∨
+      (sR.answers.lookup a).isSome = true) :
+    ∀ a ∈ forbidden,
+      (nextL.answers.lookup a).isSome = true ∨
+      (nextR.answers.lookup a).isSome = true := by
+  intro a member
+  rcases cached a member with hL | hR
+  · obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp hL
+    exact Or.inl (Option.isSome_iff_exists.mpr
+      ⟨v,(answer_keeps_lookup ansL).2 a v hv⟩)
+  · obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp hR
+    exact Or.inr (Option.isSome_iff_exists.mpr
+      ⟨v,(answer_keeps_lookup ansR).2 a v hv⟩)
 
 /-- Once the raw input swap theorem is available, both depth-eight keygen
     layouts initialize the complete signer invariant without more keygen
@@ -42,7 +65,8 @@ theorem depth8_seed_initial_signInv
   let pairs := tracePairs tr₁ tr₂
   have paired := depth8_seed_keygen_trace_pairs sk₁ sk₂ prf₁ prf₂
     seed layout depth length run₁ run₂
-  refine ⟨samePk,⟨rel,?_,paired,?_,?_,?_,?_⟩⟩
+  refine ⟨samePk,⟨rel,?_,cacheDivergences_support t₁ t₂,
+    paired,?_,?_,?_,?_⟩⟩
   · exact sampled_keygen_divergences_seed_bearing sk₁ sk₂ prf₁ prf₂
       seed layout run₁ run₂ aligned₁ aligned₂ paired
   · exact sampled_keygen_left_closure sk₁ prf₁ seed layout
@@ -107,7 +131,9 @@ theorem SeedSignInv.common_private_step
           (answer_keeps_lookup ansR).1⟩
       · exact oldPairs x y later
     refine Or.inr ⟨d,nextL,nextR,ansL,ansR,
-      ⟨nextRel,inv.forbSeed,nextPairs,?_,?_,?_,?_⟩⟩
+      ⟨nextRel,inv.forbSeed,
+        cached_support_preserve ansL ansR inv.forbCached,
+        nextPairs,?_,?_,?_,?_⟩⟩
     · simpa only [swapL] using
         inv.closedL.private_answer role priv a d ansL
     · simpa only [List.map_cons,Prod.swap,swapR] using
@@ -157,7 +183,8 @@ theorem SeedSignInv.seed_private_step
           exact ⟨d,cachedL,rightCached⟩
         · exact inv.paired x y tail
       refine Or.inr ⟨d,sL,sR,ansL,ansR,
-        ⟨nextRel,inv.forbSeed,nextPairs,?_,?_,?_,?_⟩⟩
+        ⟨nextRel,inv.forbSeed,inv.forbCached,
+          nextPairs,?_,?_,?_,?_⟩⟩
       · simpa only [swapL] using
           inv.closedL.private_answer role priv aL d ansL
       · simpa only [List.map_cons,Prod.swap,swapR] using
@@ -200,7 +227,15 @@ theorem SeedSignInv.seed_private_step
             · simpa [second] using bearingR
             · exact inv.forbSeed a prior
           refine Or.inr ⟨d,nextL,nextR,ansL,ansR,
-            ⟨nextRel,nextForb,nextPairs,?_,?_,?_,?_⟩⟩
+            ⟨nextRel,nextForb,?_,nextPairs,?_,?_,?_,?_⟩⟩
+          · intro a member
+            rcases List.mem_cons.mp member with first | later
+            · subst a
+              exact Or.inl (by simp [(answer_keeps_lookup ansL).1])
+            rcases List.mem_cons.mp later with second | old
+            · subst a
+              exact Or.inr (by simp [(answer_keeps_lookup ansR).1])
+            · exact cached_support_preserve ansL ansR inv.forbCached a old
           · simpa only [swapL] using
               inv.closedL.private_answer role priv aL d ansL
           · simpa only [List.map_cons,Prod.swap,swapR] using
@@ -228,7 +263,9 @@ theorem SeedSignInv.ordinary_step
   · exact Or.inl empty
   · obtain ⟨d,nextL,nextR,ansL,ansR,nextRel⟩ := paired
     refine Or.inr ⟨d,nextL,nextR,ansL,ansR,
-      ⟨nextRel,inv.forbSeed,inv.paired.preserve_answers ansL ansR,
+      ⟨nextRel,inv.forbSeed,
+        cached_support_preserve ansL ansR inv.forbCached,
+        inv.paired.preserve_answers ansL ansR,
         ?_,?_,?_,?_⟩⟩
     · exact inv.exactL.ordinary_closure inv.closedL role ord a d ansL
     · exact inv.exactR.ordinary_closure inv.closedR role ord a d ansR
