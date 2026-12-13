@@ -13,7 +13,9 @@ theorem jointWorlds_count (n q : Nat) : (jointWorlds n q).length = total n q := 
   rw [jointWorlds,List.length_map,experiment_count]
 
 noncomputable def noHitOperand (l b) (A : Adversary n) (w : Trial n) :=
-  onTape (game l b A w.1 w.2.1) operand w.2.2 && !actualHit l b A w.1 w.2.1 w.2.2
+  won l b A w.1 w.2.1 w.2.2 &&
+    onTape (game l b A w.1 w.2.1) operand w.2.2 &&
+    !actualHit l b A w.1 w.2.1 w.2.2
 
 private theorem sum_inequality {α : Type} (xs : List α) (f g : α → Nat) (d c : Nat)
     (h : ∀ a, f a*d ≤ g a*d+c) : (xs.map f).sum*d ≤ (xs.map g).sum*d + xs.length*c := by
@@ -38,7 +40,8 @@ theorem stopped_ensemble (l b) (A : Adversary n) (q) :
   let no := fun er : Coins n => (draws domain q).countP (fun ds => noHitOperand l b A (er.1,er.2,ds))
   have part (er : Coins n) : f er * domain.length ≤ (yes er + no er)*domain.length +
       domain.length^q * (q*q*(2^128 + forestFiber b.stateless)) := by
-    have h := mixed_restricted l b A er.1 er.2 q (fun ds => !actualHit l b A er.1 er.2 ds)
+    have h := mixed_restricted l b A er.1 er.2 q
+      (fun ds => won l b A er.1 er.2 ds && !actualHit l b A er.1 er.2 ds)
     have eq (ds : List (List Digest)) :
         ds.countP (won l b A er.1 er.2) =
           ds.countP (fun d => hit (er.1,er.2,d)) +
@@ -52,7 +55,8 @@ theorem stopped_ensemble (l b) (A : Adversary n) (q) :
     change (draws domain q).countP (won l b A er.1 er.2) * _ ≤ _
     rw [eq,Nat.add_mul,Nat.add_mul]
     have small := Nat.add_le_add_left h (yes er*domain.length)
-    simpa only [yes,no,noHitOperand,won,Nat.add_assoc] using small
+    simpa only [yes,no,noHitOperand,won,Nat.add_assoc,
+      Bool.and_assoc,Bool.and_self,Bool.and_comm,Bool.and_left_comm] using small
   have sep (xs : List (Coins n)) :
       (xs.map (fun v => yes v + no v)).sum = (xs.map yes).sum + (xs.map no).sum := by
     induction xs with

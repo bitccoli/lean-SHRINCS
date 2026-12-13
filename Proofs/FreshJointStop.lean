@@ -196,6 +196,19 @@ noncomputable def jointStopWorld (l : Layout) (b : Budget)
       (jointStopped (released out.1 (bitcoinSchedule l b A w.1 w.2.1))
         (game l b A w.1 w.2.1) ⟨[],w.2.2⟩ []).isStop)
 
+/-- The event charged by the classical bound retains the adversary's
+    admitted winning budget. -/
+noncomputable def winningJointStopWorld (l : Layout) (b : Budget)
+    (A : Adversary n) (w : Trial n) : Bool :=
+  won l b A w.1 w.2.1 w.2.2 && jointStopWorld l b A w
+
+theorem fresh_residual_winning
+    (l : Layout) (b : Budget) (A : Adversary n)
+    (w : Trial n) (fresh : freshResidual l b A w = true) :
+    won l b A w.1 w.2.1 w.2.2 = true := by
+  simp only [freshResidual,Bool.and_eq_true,noHitOperand] at fresh
+  exact fresh.1.1.1
+
 /-- A fresh residual at nonzero public seed is contained in the same joint
     stop event that the first-hidden-query proof must bound. -/
 theorem fresh_residual_zero_or_joint_stop
@@ -246,16 +259,17 @@ theorem fresh_residual_joint_stop_bound [HashSemantics]
     (depth : l.depth = 8) :
     (jointWorlds n q).countP (freshResidual l b A) * domain.length ≤
       total n q * 2^128 +
-        (jointWorlds n q).countP (jointStopWorld l b A) * domain.length := by
+        (jointWorlds n q).countP (winningJointStopWorld l b A) * domain.length := by
   let zero : Trial n → Bool := fun w =>
     decide ((keyFromTape l w.1).publicKey.seed.val = List.replicate 16 0)
   have pointwise (w : Trial n) (h : freshResidual l b A w = true) :
-      zero w = true ∨ jointStopWorld l b A w = true := by
+      zero w = true ∨ winningJointStopWorld l b A w = true := by
     rcases fresh_residual_zero_or_joint_stop l b A w depth h with z | stop
     · exact Or.inl (decide_eq_true z)
-    · exact Or.inr stop
+    · exact Or.inr ((Bool.and_eq_true_iff).mpr
+        ⟨fresh_residual_winning l b A w h,stop⟩)
   have count (xs : List (Trial n)) : xs.countP (freshResidual l b A) ≤
-      xs.countP zero + xs.countP (jointStopWorld l b A) := by
+      xs.countP zero + xs.countP (winningJointStopWorld l b A) := by
     induction xs with
     | nil => simp
     | cons w ws ih =>
@@ -274,13 +288,13 @@ theorem fresh_residual_joint_stop_bound [HashSemantics]
   calc
     (jointWorlds n q).countP (freshResidual l b A) * domain.length ≤
         ((jointWorlds n q).countP zero +
-          (jointWorlds n q).countP (jointStopWorld l b A)) * domain.length :=
+          (jointWorlds n q).countP (winningJointStopWorld l b A)) * domain.length :=
       Nat.mul_le_mul_right _ (count _)
     _ = (jointWorlds n q).countP zero * domain.length +
-          (jointWorlds n q).countP (jointStopWorld l b A) * domain.length := by
+          (jointWorlds n q).countP (winningJointStopWorld l b A) * domain.length := by
       rw [Nat.add_mul]
     _ ≤ total n q * 2^128 +
-          (jointWorlds n q).countP (jointStopWorld l b A) * domain.length :=
+          (jointWorlds n q).countP (winningJointStopWorld l b A) * domain.length :=
       Nat.add_le_add_right seedBound _
 
 end Shrincs.Security.ROM.FirstHidden

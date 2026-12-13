@@ -61,8 +61,9 @@ theorem no_hit_residual_split (l : Layout) (b : Budget)
   rcases w with ⟨e,r,ds⟩
   intro hit
   simp only [noHitOperand,Bool.and_eq_true] at hit
+  have win : won l b A e r ds = true := hit.1.1
   have op : onTape (game l b A e r) operand ds = true :=
-    hit.1
+    hit.1.2
   have no : actualHit l b A e r ds = false := by
     cases h : actualHit l b A e r ds <;> simp [h] at hit ⊢
   cases run : (game l b A e r).sample ⟨[],ds⟩ with
@@ -83,7 +84,7 @@ theorem no_hit_residual_split (l : Layout) (b : Budget)
                 ⟨o,a,y,before,entry,after,opened,target,eligible,producer,unique,split,outputMatch,role,eq,branch⟩
               rcases branch with fresh | released
               · left
-                simp only [freshResidual,noHitOperand,op,no,Bool.not_false,
+                simp only [freshResidual,noHitOperand,win,op,no,Bool.not_false,
                   Bool.true_and,run,Option.any_some,
                   decide_eq_true_eq]
                 exact ⟨o,a,y,before,entry,after,opened,target,eligible,
@@ -94,7 +95,7 @@ theorem no_hit_residual_split (l : Layout) (b : Budget)
                     (FirstHidden.released pk (bitcoinSchedule l b A e r)) := by
                   exact ⟨o,a,y,before,entry,after,opened,target,eligible,
                     producer,split,outputMatch,role,eq,released⟩
-                simp only [releasedResidual,noHitOperand,op,no,Bool.not_false,
+                simp only [releasedResidual,noHitOperand,win,op,no,Bool.not_false,
                   Bool.true_and,run,Option.any_some,
                   decide_eq_true_eq]
                 exact witness

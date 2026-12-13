@@ -1,5 +1,5 @@
 # Lean SHRINCS coverage
-Reviewed 2026-12-12 against the current source and a successful `lake build`. The target is the pinned BIP Python reference at `7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de`.
+Reviewed 2026-12-13 against the current source and a successful `lake build`. The target is the pinned BIP Python reference at `7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de`.
 
 ## Proved in Lean
 
@@ -45,6 +45,10 @@ Reviewed 2026-12-12 against the current source and a successful `lake build`. Th
 4. Substitute the remaining first-hit and fresh-prequery proofs into the fourteen classical profile statements. The released branch is already discharged by `bitcoin_profile_released_closed`. State and estimate the concrete SHA-256 comparison allowance for any claimed concrete security level. The random-oracle proof alone does not supply such an estimate. [Profile assumptions](Statements/BitcoinProfiles.lean) · [Released branch](Statements/ReleasedProfile.lean)
 5. Audit the quantum game against the intended public-key, adaptive-signing, measurement, and coherent-query interface. Use the provenance graph with a separate oracle-patching or compressed-oracle argument. Classical transcript conditioning does not apply to coherent queries. Bound oracle disagreement through signing replies, then prove the multi-key forgery result with explicit quantum query and SHA assumptions. [Quantum model](Model/MultiKey.lean) · [Hybrid](Proofs/QuantumHybrid.lean) · [One-draw bound](Proofs/QuantumUxDraw.lean)
 6. For a source-execution theorem about pinned Python, formalize the required Python operations and connect parsing, hash framing, and SHA calls to that semantics. Current source-shaped loop proofs and differential runs support conformance but do not prove CPython execution. The compiled Lean command also depends on the Lean compiler, runtime, and SHA implementation. [Python translation](Scheme/PythonVerifier.lean)
+
+## Current classical closure
+
+The no-hit operand event now retains `won`, so the admitted SHA-block budget applies to the residual events it counts. Every depth-eight fresh residual is proved to have either an all-zero public seed or a **winning joint stop** (a first hidden public hit or private reuse of an earlier public prequery). Every winning first hidden hit also enters that same joint-stop event. [ProfileJoint.lean](Statements/ProfileJoint.lean) reduces all fourteen classical profile statements to **one numerical winning joint-stop bound**, with the concrete SHA comparison still explicit. This is a conditional assembly theorem: the release-aware predecessor classification and tape-coordinate coupling needed to prove that numerical bound remain open. The released residual is already bounded by `2^-128`. [FreshJointStop.lean](Proofs/FreshJointStop.lean) · [ReleasedProfile.lean](Statements/ReleasedProfile.lean)
 
 ## Latest Phase 11 bridge
 

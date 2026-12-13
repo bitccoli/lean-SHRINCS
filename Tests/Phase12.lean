@@ -7,6 +7,7 @@ import Proofs.OpeningBlockSeparation
 import Proofs.BookStatefulSite
 import Proofs.BookStatelessSite
 import Statements.ReleasedProfile
+import Statements.ProfileJoint
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 import Proofs.FreshOrigin
@@ -215,7 +216,11 @@ run_elab
       ``Security.ROM.FirstHidden.later_segment_row_in_suffix,
       ``Security.ROM.FirstHidden.fresh_prequery_implies_joint_stop,
       ``Security.ROM.FirstHidden.fresh_residual_zero_or_joint_stop,
+      ``Security.ROM.FirstHidden.fresh_residual_winning,
       ``Security.ROM.FirstHidden.fresh_residual_joint_stop_bound,
+      ``Security.ROM.FirstHidden.winning_hit_implies_joint_stop,
+      ``Security.ROM.FirstHidden.winning_hit_joint_stop_count,
+      ``Security.ROM.FirstHidden.bitcoin_profile_of_joint_stop,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
