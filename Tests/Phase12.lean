@@ -19,6 +19,7 @@ import Proofs.FreshSignerDispatch
 import Proofs.FreshStatefulOnly
 import Statements.StatefulOnlyResidual
 import Proofs.FreshStatelessDispatch
+import Proofs.FreshStatelessPrefix
 
 namespace Shrincs.Tests.Phase12
 
@@ -131,6 +132,9 @@ run_elab
       ``Security.ROM.FirstHidden.stateless_sign_inputs,
       ``Security.ROM.FirstHidden.successful_stateless_dispatch,
       ``Security.ROM.FirstHidden.fresh_prequery_slSign_origin,
+      ``Security.ROM.FirstHidden.eligible_not_stateless_hmac,
+      ``Security.ROM.FirstHidden.eligible_not_stateless_selection,
+      ``Security.ROM.FirstHidden.eligible_stateless_signer_tail,
       ``Security.ROM.FirstHidden.event_residual_of_zero_seed,
       ``Security.Work.ux_selected_leaf_inputs,
       ``Security.Work.ux_selected_chains_reuse_tree,
