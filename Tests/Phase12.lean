@@ -163,6 +163,7 @@ run_elab
       ``Security.ROM.FirstHidden.input_chunk_of_aligned_slice,
       ``Security.ROM.FirstHidden.aligned_payload_of_ordinary_row,
       ``Security.ROM.FirstHidden.beforeFreshDraw_future_match_of_public_chunk,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_prior_sampled_row,
       ``Security.ROM.FirstHidden.winning_future_draw_slot_count,
       ``Security.ROM.FirstHidden.winning_future_draw_any_slot_count,
       ``Security.ROM.FirstHidden.winning_future_draw_any_slot_numerator,

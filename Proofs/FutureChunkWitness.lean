@@ -53,4 +53,28 @@ theorem beforeFreshDraw_future_match_of_public_chunk
   simp only [stop,Option.any_some,decide_eq_true_eq]
   exact found
 
+/-- `DrawPrefix.trace` is the chronological prefix of the completed sampled
+    trace, so any ordinary row occurring before the selected fresh draw can
+    supply the aligned chunk witness directly. -/
+theorem beforeFreshDraw_match_of_prior_sampled_row
+    {p : Query α} {ds : List Digest} {idx : Nat} {pref : DrawPrefix}
+    {out : α} {tr : Trace} {last : Table}
+    (stop : beforeFreshDraw p ⟨[],ds⟩ idx = some pref)
+    (run : p.sample ⟨[],ds⟩ = some (out,tr,last))
+    (within : idx < ds.length)
+    (row : Entry) (earlier : row ∈ tr.take pref.trace.length)
+    (pub : ordinary row.phase = true)
+    (slot : Nat) (slotBound : slot < 35)
+    (sliceEq : (row.input.drop (86 + 16*slot)).take 16 =
+      (truncate16 (ds[idx]'within)).val) :
+    (beforeFreshDraw p ⟨[],ds⟩ idx).any (fun z =>
+      decide (truncate16 (ds[idx]'within) ∈ alignedPayloadChunks z.trace)) = true := by
+  obtain ⟨suffix,split⟩ := beforeFreshDraw_sample_row within stop run
+  have prefixEq : tr.take pref.trace.length = pref.trace := by
+    rw [split]
+    exact List.take_append_length
+  rw [prefixEq] at earlier
+  exact beforeFreshDraw_future_match_of_public_chunk p ⟨[],ds⟩
+    idx pref stop row earlier pub slot slotBound (ds[idx]'within) sliceEq
+
 end Shrincs.Security.ROM.FirstHidden
