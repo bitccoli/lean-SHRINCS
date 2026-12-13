@@ -26,6 +26,7 @@ import Proofs.SeedSwap
 import Proofs.SeedKeygenPairs
 import Proofs.CacheTraceExact
 import Proofs.SeedSignInvariant
+import Proofs.SeedKeygenConstructors
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -236,6 +237,19 @@ run_elab
       ``CacheTraceExact.ordinary_closure,
       ``sfSecretOrigin_eval_swap,
       ``slSecretOrigin_eval_swap,
+      ``addressed_nonprf_not_seed_bearing,
+      ``sfStep_not_seed_bearing,
+      ``sfLeaf_not_seed_bearing,
+      ``sfParent_not_seed_bearing,
+      ``slStep_not_seed_bearing,
+      ``slLeaf_not_seed_bearing,
+      ``slParent_not_seed_bearing,
+      ``sfStepExpr_not_seed_bearing,
+      ``sfLeafExpr_not_seed_bearing,
+      ``sfParentExpr_not_seed_bearing,
+      ``slStepExpr_not_seed_bearing,
+      ``slLeafExpr_not_seed_bearing,
+      ``slParentExpr_not_seed_bearing,
       ``sampled_keygen_cacheTraceExact,
       ``sf_hmac_inner_position_injective,
       ``sf_hmac_inner_collision_of_equal_reply,

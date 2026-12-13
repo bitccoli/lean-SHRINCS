@@ -280,6 +280,90 @@ theorem slSecretOrigin_eval_swap (seed sk₁ sk₂ prf₂ : Node)
   symm
   exact swapSecret_prf seed sk₁ sk₂ prf₂ site.position _ (Or.inl rfl)
 
+/-- Every addressed non-PRF input, regardless of its operand length or
+    values, is outside the seed-bearing byte class. -/
+theorem addressed_nonprf_not_seed_bearing (seed : Node)
+    (p : Position) (fields : AddressFields) (tail : Bytes)
+    (not5 : fields.tag ≠ 5) (not6 : fields.tag ≠ 6)
+    (not21 : fields.tag ≠ 21) :
+    ¬ IsSeedBearing
+      (paddedSeed seed ++ packAddress p fields ++ tail) := by
+  let a := paddedSeed seed ++ packAddress p fields ++ tail
+  have pad : secretPad a = List.replicate 48 0 := by
+    simp [a,secretPad,paddedSeed,seed.property]
+  have tag : a[73]? = some fields.tag := by
+    let dummy : Node := ⟨List.replicate 16 0,by simp⟩
+    have prefixLength : (paddedSeed seed ++ packAddress p fields).length = 86 := by
+      simp [paddedSeed,seed.property,packAddress_length]
+    have tailEq : a[73]? =
+        (paddedSeed seed ++ packAddress p fields)[73]? := by
+      change ((paddedSeed seed ++ packAddress p fields) ++ tail)[73]? = _
+      exact List.getElem?_append_left (by omega)
+    have dummyEq :
+        (paddedSeed seed ++ packAddress p fields ++ dummy.val)[73]? =
+        (paddedSeed seed ++ packAddress p fields)[73]? := by
+      change ((paddedSeed seed ++ packAddress p fields) ++ dummy.val)[73]? = _
+      exact List.getElem?_append_left (by omega)
+    exact tailEq.trans (dummyEq.symm.trans
+      (addressed_prf_tag seed dummy p fields))
+  have noInner : isHmacInnerPad a = false := by
+    simp [isHmacInnerPad,pad]
+  have noOuter : isHmacOuterPad a = false := by
+    simp [isHmacOuterPad,pad]
+  have noPrf : isPrfTag a = false := by
+    simp [isPrfTag,tag,not5,not6,not21]
+  intro bearing
+  rcases bearing with ⟨_,inner⟩ | ⟨_,outer⟩ | ⟨_,_,prf⟩
+  · rw [noInner] at inner; cases inner
+  · rw [noOuter] at outer; cases outer
+  · rw [noPrf] at prf; cases prf
+
+theorem sfStep_not_seed_bearing (seed : Node) (p : Position)
+    (chain step : UInt32) (tail : Bytes) :
+    ¬ IsSeedBearing (paddedSeed seed ++
+      addressBytes p (.chain chain step) ++ tail) := by
+  exact addressed_nonprf_not_seed_bearing seed p _ tail
+    (by simp [StatefulRole.fields]) (by simp [StatefulRole.fields])
+    (by simp [StatefulRole.fields])
+
+theorem sfLeaf_not_seed_bearing (seed : Node) (p : Position)
+    (tail : Bytes) :
+    ¬ IsSeedBearing (paddedSeed seed ++ addressBytes p .wotsPk ++ tail) := by
+  exact addressed_nonprf_not_seed_bearing seed p _ tail
+    (by simp [StatefulRole.fields]) (by simp [StatefulRole.fields])
+    (by simp [StatefulRole.fields])
+
+theorem sfParent_not_seed_bearing (seed : Node) (p : Position)
+    (tail : Bytes) :
+    ¬ IsSeedBearing (paddedSeed seed ++ addressBytes p .tree ++ tail) := by
+  exact addressed_nonprf_not_seed_bearing seed p _ tail
+    (by simp [StatefulRole.fields]) (by simp [StatefulRole.fields])
+    (by simp [StatefulRole.fields])
+
+theorem slStep_not_seed_bearing (seed : Node) (site : Stateless.Site)
+    (chain step : UInt32) (tail : Bytes) :
+    ¬ IsSeedBearing (paddedSeed seed ++ statelessAddressBytes site.position
+      (.chain site.keypair.toUInt32 chain step) ++ tail) := by
+  exact addressed_nonprf_not_seed_bearing seed site.position _ tail
+    (by simp [StatelessRole.fields]) (by simp [StatelessRole.fields])
+    (by simp [StatelessRole.fields])
+
+theorem slLeaf_not_seed_bearing (seed : Node) (site : Stateless.Site)
+    (tail : Bytes) :
+    ¬ IsSeedBearing (paddedSeed seed ++ statelessAddressBytes site.position
+      (.wotsPk site.keypair.toUInt32) ++ tail) := by
+  exact addressed_nonprf_not_seed_bearing seed site.position _ tail
+    (by simp [StatelessRole.fields]) (by simp [StatelessRole.fields])
+    (by simp [StatelessRole.fields])
+
+theorem slParent_not_seed_bearing (seed : Node) (p : Position)
+    (height index : UInt32) (tail : Bytes) :
+    ¬ IsSeedBearing (paddedSeed seed ++ statelessAddressBytes p
+      (.xmss height index) ++ tail) := by
+  exact addressed_nonprf_not_seed_bearing seed p _ tail
+    (by simp [StatelessRole.fields]) (by simp [StatelessRole.fields])
+    (by simp [StatelessRole.fields])
+
 /-- The stateless selection-outer descriptor is 68 bytes, so it cannot be
     mistaken for any secret-bearing input, regardless of the public seed. -/
 theorem selection_outer_not_seed_bearing
