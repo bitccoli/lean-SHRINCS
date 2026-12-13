@@ -39,6 +39,7 @@ import Proofs.InteractionPublicCost
 import Proofs.AdmittedPublicCost
 import Proofs.SampledPublicCost
 import Proofs.SeedFiberCoupling
+import Proofs.SeedGuessFiber
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -338,6 +339,13 @@ run_elab
       ``depth8_seed_game_prefix_tape,
       ``depth8_entropy_game_prefix_tape,
       ``depth8_entropy_game_actual_release_prefix_tape,
+      ``seedNode_injective,
+      ``countP_unique,
+      ``seedNode_single_fiber,
+      ``hmac_prefix_seed_unique,
+      ``addressed_secret_suffix_unique,
+      ``hmac_prefix_single_fiber,
+      ``addressed_suffix_single_fiber,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
