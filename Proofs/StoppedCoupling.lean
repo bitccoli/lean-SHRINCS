@@ -509,6 +509,45 @@ private theorem privOnly_grind {test : UInt16 → Query (Option (List Nat))}
   | succ n ih =>
       exact (ht _).bind (fun r => match r with | some _ => .done _ | none => ih _)
 
+/-- The stateful signer has no ordinary oracle calls, including on its
+    invalid-opening and grind-exhaustion branches. -/
+theorem privOnly_sfSign (k : StatefulSecretKey) (loc : Location)
+    (framed : Bytes) :
+    PrivOnly (Oracle.sfSign (query .signing) k loc framed) := by
+  have q : ∀ bs, PrivOnly (query .signing bs) := privOnly_query_signing
+  have hSfLeaf : ∀ place, PrivOnly (Oracle.sfLeaf (query .signing) k place) :=
+    fun _ => (PrivOnly.mapM (fun _ =>
+      (q _).map.bind (fun v => privOnly_walk (fun _ _ => (q _).map) 0 v 15))).bind
+        (fun _ => (q _).map)
+  have hFxVal : ∀ n place, PrivOnly (Oracle.fxValue (query .signing) k place n) := by
+    intro n; induction n with
+    | zero => exact hSfLeaf
+    | succ n ih =>
+        intro place; simp only [Oracle.fxValue]; split
+        · exact hSfLeaf place
+        · exact (ih _).bind (fun _ => (ih _).bind (fun _ => (q _).map))
+  have hFxOpen : ∀ n target p,
+      PrivOnly (Oracle.fxOpening (query .signing) k target p n) := by
+    intro n; induction n with
+    | zero => intro _ _; exact .done _
+    | succ n ih =>
+        intro target p; simp only [Oracle.fxOpening]; split
+        · exact .done _
+        · exact (ih _ _).bind (fun r => match r with
+            | none => .done _
+            | some _ => (hFxVal n _).bind (fun _ => .done _))
+  unfold Oracle.sfSign
+  exact ((q _).bind (fun _ => (q _).map)).bind (fun _ =>
+    ((q _).bind (fun _ => q _)).bind (fun _ =>
+      (privOnly_grind (fun _ => (q _).map.map) 0 65536).bind (fun g =>
+        match g with
+        | none => .done _
+        | some _ => (hFxOpen _ _ _).bind (fun a =>
+            match a with
+            | none => .done _
+            | some _ => (privOnly_chains (fun _ => (q _).map)
+                (fun _ _ _ => (q _).map) 0 _).bind (fun _ => .done _)))))
+
 theorem privOnly_sign (msg ctx : Bytes) (k : StatefulSecretKey)
     (counter : Option UInt64) (rand : Option Node) :
     PrivOnly (Oracle.sign (query .signing) msg ctx k counter rand) := by

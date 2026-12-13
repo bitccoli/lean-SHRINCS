@@ -80,6 +80,48 @@ theorem sf_hmac_outer_pad (prf : Node) (tail : Bytes) :
       List.replicate 48 163 := by
   simp [secretPad,List.map_append,prf.property]
 
+theorem sl_hmac_inner_seed_bearing (prf : Node) (tail : Bytes)
+    (minimum : 25 ≤ tail.length) :
+    IsSeedBearing
+      (((prf.val ++ List.replicate 48 0).map (· ^^^ 0x36)) ++ tail) := by
+  left
+  constructor
+  · simp only [List.length_append,List.length_map,List.length_replicate,
+      prf.property]
+    omega
+  · simp only [isHmacInnerPad,sl_hmac_inner_pad]
+    decide
+
+theorem sf_hmac_inner_seed_bearing (prf : Node) (tail : Bytes)
+    (minimum : 25 ≤ tail.length) :
+    IsSeedBearing
+      (((prf.val ++ List.replicate 48 255).map (· ^^^ 0x36)) ++ tail) := by
+  left
+  constructor
+  · simp only [List.length_append,List.length_map,List.length_replicate,
+      prf.property]
+    omega
+  · simp only [isHmacInnerPad,sf_hmac_inner_pad]
+    decide
+
+theorem sl_hmac_outer_seed_bearing (prf : Node) (inner : Digest) :
+    IsSeedBearing
+      (((prf.val ++ List.replicate 48 0).map (· ^^^ 0x5c)) ++ inner.val) := by
+  right; left
+  constructor
+  · simp [prf.property,inner.property]
+  · simp only [isHmacOuterPad,sl_hmac_outer_pad]
+    decide
+
+theorem sf_hmac_outer_seed_bearing (prf : Node) (inner : Digest) :
+    IsSeedBearing
+      (((prf.val ++ List.replicate 48 255).map (· ^^^ 0x5c)) ++ inner.val) := by
+  right; left
+  constructor
+  · simp [prf.property,inner.property]
+  · simp only [isHmacOuterPad,sf_hmac_outer_pad]
+    decide
+
 theorem swapSecret_slHmacInner (sk₂ prf₁ prf₂ : Node)
     (tail : Bytes) (minimum : 25 ≤ tail.length) :
     swapSecret sk₂ prf₂
@@ -240,6 +282,21 @@ theorem swapSecret_prf (seed sk₁ sk₂ prf₂ : Node)
     notOuter,length,pad,prfTag,and_self,ite_true]
   rw [take]
 
+theorem addressed_prf_seed_bearing (seed sk : Node)
+    (p : Position) (fields : AddressFields)
+    (htag : fields.tag = 5 ∨ fields.tag = 6 ∨ fields.tag = 21) :
+    IsSeedBearing (paddedSeed seed ++ packAddress p fields ++ sk.val) := by
+  right; right
+  refine ⟨?_,addressed_prf_pad seed sk _,?_⟩
+  · simp [paddedSeed,seed.property,sk.property,packAddress_length]
+  · have tag := addressed_prf_tag seed sk p fields
+    simp only [isPrfTag]
+    rw [tag]
+    rcases htag with h | h | h
+    · simp [h]
+    · simp [h]
+    · simp [h]
+
 /-- Both secret-bearing source-expression constructors used by keygen obey
     the raw-key swap equation. -/
 theorem sfSecretOrigin_eval_swap (seed sk₁ sk₂ prf₂ : Node)
@@ -363,6 +420,20 @@ theorem slParent_not_seed_bearing (seed : Node) (p : Position)
   exact addressed_nonprf_not_seed_bearing seed p _ tail
     (by simp [StatelessRole.fields]) (by simp [StatelessRole.fields])
     (by simp [StatelessRole.fields])
+
+theorem grind_not_seed_bearing (seed : Node) (p : Position)
+    (digest : Digest) (counter : UInt16) :
+    ¬ IsSeedBearing (grindInput seed p digest counter) := by
+  have pad : secretPad (grindInput seed p digest counter) =
+      List.replicate 48 0 := by
+    simp [grindInput,secretPad,paddedSeed,seed.property]
+  have long : (grindInput seed p digest counter).length = 116 := by
+    simp [grindInput,paddedSeed,seed.property,digest.property]
+  intro bearing
+  rcases bearing with ⟨_,inner⟩ | ⟨outer,_⟩ | ⟨prf,_,_⟩
+  · simp [isHmacInnerPad,pad] at inner
+  · omega
+  · omega
 
 /-- The stateless selection-outer descriptor is 68 bytes, so it cannot be
     mistaken for any secret-bearing input, regardless of the public seed. -/
