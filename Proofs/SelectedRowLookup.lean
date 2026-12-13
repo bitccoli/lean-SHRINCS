@@ -14,20 +14,28 @@ theorem SelectedRows.locate
     (member : (expr,row) ∈ rows) :
     ∃ before after,
       rows = before ++ (expr,row) :: after ∧
-      row.input = expr.eval k (past ++ before.map Prod.snd) := by
+      row.input = expr.eval k (past ++ before.map Prod.snd) ∧
+      expr.WellFormed (past ++ before.map Prod.snd)
+        (past ++ before.map Prod.snd).length ∧
+      expr.HasActiveSource k (past ++ before.map Prod.snd) := by
   induction rows generalizing past with
   | nil => cases member
   | cons pair tail ih =>
       obtain ⟨headExpr,headRow⟩ := pair
-      obtain ⟨_,_,headEq,tailSelected⟩ := selected
+      obtain ⟨headWell,headActive,headEq,tailSelected⟩ := selected
       rcases List.mem_cons.mp member with head | later
       · cases head
-        exact ⟨[],tail,rfl,by simpa using headEq⟩
-      · obtain ⟨before,after,split,input⟩ :=
+        exact ⟨[],tail,rfl,by simpa using headEq,
+          by simpa using headWell,by simpa using headActive⟩
+      · obtain ⟨before,after,split,input,well,active⟩ :=
           ih (past ++ [headRow]) tailSelected later
         refine ⟨(headExpr,headRow)::before,after,?_,?_⟩
         · simp [split]
-        · simpa [List.map_cons,List.append_assoc] using input
+        · constructor
+          · simpa [List.map_cons,List.append_assoc] using input
+          · constructor
+            · simpa [List.map_cons,List.append_assoc] using well
+            · simpa [List.map_cons,List.append_assoc] using active
 
 /-- A raw input in a selected signer segment has a concrete selected
     expression and the exact earlier trace prefix on which it was evaluated. -/
@@ -39,14 +47,17 @@ theorem SelectedRows.locate_input
     ∃ (expr : OriginExpr) (row : Entry) (before after : List (OriginExpr × Entry)),
       rows = before ++ (expr,row) :: after ∧
       row.input = a ∧
-      row.input = expr.eval k (past ++ before.map Prod.snd) := by
+      row.input = expr.eval k (past ++ before.map Prod.snd) ∧
+      expr.WellFormed (past ++ before.map Prod.snd)
+        (past ++ before.map Prod.snd).length ∧
+      expr.HasActiveSource k (past ++ before.map Prod.snd) := by
   obtain ⟨row,rowMem,rowInput⟩ := List.mem_map.mp member
   obtain ⟨pair,pairMem,pairEq⟩ := List.mem_map.mp rowMem
   obtain ⟨expr,entry⟩ := pair
   cases pairEq
-  obtain ⟨before,after,split,input⟩ :=
+  obtain ⟨before,after,split,input,well,active⟩ :=
     selected.locate k past rows expr entry pairMem
-  exact ⟨expr,entry,before,after,split,rowInput,input⟩
+  exact ⟨expr,entry,before,after,split,rowInput,input,well,active⟩
 
 /-- The actual stateless fresh residual has a first ordinary query before a
     signer row whose raw input is built by a constructor-selected expression. -/
@@ -72,6 +83,10 @@ theorem fresh_prequery_selected_signer_row
       row.input = a ∧
       row.input = expr.eval (keyFromTape l e)
         (segment.1 ++ prior.map Prod.snd) ∧
+      expr.WellFormed (segment.1 ++ prior.map Prod.snd)
+        (segment.1 ++ prior.map Prod.snd).length ∧
+      expr.HasActiveSource (keyFromTape l e)
+        (segment.1 ++ prior.map Prod.snd) ∧
       ∃ suffix entry after,
         tr = segment.1 ++ segment.2 ++ suffix ∧
         tr = before ++ entry :: after ∧
@@ -84,10 +99,10 @@ theorem fresh_prequery_selected_signer_row
   have inRows : a ∈ (rows.map Prod.snd).map Entry.input := by
     rw [rowsEq]
     exact inSeg
-  obtain ⟨expr,row,prior,later,rowSplit,rowInput,origin⟩ :=
+  obtain ⟨expr,row,prior,later,rowSplit,rowInput,origin,well,active⟩ :=
     selected.locate_input (keyFromTape l e) segment.1 rows a inRows
   exact ⟨a,segment,rows,before,expr,row,prior,later,
-    rowsEq,selected,earlier,rowSplit,rowInput,origin,
+    rowsEq,selected,earlier,rowSplit,rowInput,origin,well,active,
     suffix,entry,after,embedded,split,pub,input,first⟩
 
 end Shrincs.Security.ROM.FirstHidden
