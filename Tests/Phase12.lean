@@ -8,6 +8,7 @@ import Proofs.BookStatefulSite
 import Proofs.BookStatelessSite
 import Statements.ReleasedProfile
 import Statements.ProfileJoint
+import Proofs.WinningJointPublicCost
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 import Proofs.FreshOrigin
@@ -221,6 +222,8 @@ run_elab
       ``Security.ROM.FirstHidden.winning_hit_implies_joint_stop,
       ``Security.ROM.FirstHidden.winning_hit_joint_stop_count,
       ``Security.ROM.FirstHidden.bitcoin_profile_of_joint_stop,
+      ``Security.ROM.FirstHidden.sampled_winning_joint_stop_queries_before_issued,
+      ``Security.ROM.FirstHidden.sampledJointQueries_winning_joint_budget,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
