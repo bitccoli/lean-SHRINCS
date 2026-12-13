@@ -41,6 +41,7 @@ import Proofs.SampledPublicCost
 import Proofs.SeedFiberCoupling
 import Proofs.SeedGuessFiber
 import Proofs.WinningSeedQueries
+import Statements.FirstHitCandidate
 import Proofs.SeedSwapFiber
 import Statements.ProfileStopped
 import Tests.Phase11Release
@@ -365,6 +366,7 @@ run_elab
       ``winning_hit_seedSk_query_fiber,
       ``seedPrfQueryMatch_fiber,
       ``winning_hit_seedPrf_query_fiber,
+      ``proposed_first_hit_fits_profiles,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
