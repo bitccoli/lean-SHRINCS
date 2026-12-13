@@ -92,6 +92,30 @@ theorem eligible_not_bx_dispatch [HashSemantics]
   exact eligible_not_bx_selected_sign sk prf seed layout k hsk hlay hseed
     shape q.toNat loc chosen f eligible nonzero notKeygen
 
+/-- The same exclusion holds for every selected depth-eight UXMSS leaf. -/
+theorem eligible_not_ux_dispatch [HashSemantics]
+    (sk prf seed : Node) (layout : Layout) (k : StatefulSecretKey)
+    (hsk : k.skSeed = sk) (hlay : k.layout = layout)
+    (hseed : k.publicKey.seed = seed)
+    (shape : k.layout.shape = .ux) (depth : k.layout.depth = 8)
+    (msg ctx : Bytes) (counter : Option UInt64) (rand : Option Node)
+    (wire : Bytes)
+    (signed : (Oracle.sign (query .signing) msg ctx k counter rand).read evalHash =
+      .ok wire)
+    (tag : wire.head? ≠ some 255)
+    {t : Transcript} {o : Opening} {a : Bytes} {y : Node}
+    (eligible : Eligible k.publicKey t o a y)
+    (nonzero : k.publicKey.seed.val ≠ List.replicate 16 0)
+    (notKeygen : a ∉ inputs evalHash
+      (Oracle.generateKey (query .keygen) sk prf seed layout)) :
+    a ∉ inputs evalHash (Oracle.sign (query .signing) msg ctx k counter rand) := by
+  obtain ⟨loc,f,selected,_,sameInputs⟩ :=
+    successful_stateful_dispatch k msg ctx counter rand wire signed tag
+  obtain ⟨q,_,chosen⟩ := Option.bind_eq_some_iff.mp selected
+  rw [sameInputs]
+  exact eligible_not_ux_selected_sign sk prf seed layout k hsk hlay hseed
+    shape depth q.toNat loc chosen f eligible nonzero notKeygen
+
 /-- The first UXMSS reservation has the cache-replay property needed by the
     stateful-only profile. -/
 theorem eligible_not_ux_first_dispatch [HashSemantics]

@@ -166,6 +166,7 @@ theorem fresh_prequery_postkey_origin
     letI : HashSemantics := world last
     ∃ o a y, opening pk x = some o ∧
       y ∈ exposedTargets pk t ∧ Eligible pk t o a y ∧
+      a ∉ inputs evalHash (keyProgram l e) ∧
       ((∃ z ∈ t.issued, ∃ q rand,
       let k := (keyProgram l e).read evalHash
       let p := Oracle.sign (query .signing) z.message z.context k q rand
@@ -179,6 +180,6 @@ theorem fresh_prequery_postkey_origin
   have notKeygen := first_public_not_keygen run split role freshBefore
   rcases source with keygen | postkey
   · exact False.elim (notKeygen keygen)
-  · exact ⟨o,a,y,opened,target,eligible,postkey⟩
+  · exact ⟨o,a,y,opened,target,eligible,notKeygen,postkey⟩
 
 end Shrincs.Security.ROM.FirstHidden

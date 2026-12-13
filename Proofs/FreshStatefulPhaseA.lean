@@ -1,6 +1,7 @@
 import Proofs.FreshInspectSeparation
 import Proofs.StatefulPhaseASeparation
 import Proofs.BxSignCache
+import Proofs.UxSelectedSignCache
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay Work
@@ -253,6 +254,23 @@ theorem ux_first_sign_inputs_prefix_or_tree [HashSemantics]
     ux_first_chains_reuse_tree evalHash .signing .keygen
       k shape ds width bounds
 
+/-- All selected depth-eight UXMSS leaves, including later reservations,
+    replay their shortened chains from the generated tree. -/
+theorem ux_selected_sign_inputs_prefix_or_tree [HashSemantics]
+    (k : StatefulSecretKey) (shape : k.layout.shape = .ux)
+    (depth : k.layout.depth = 8)
+    (q : Nat) (loc : Location)
+    (selected : k.layout.select q = some loc) (f : Bytes) :
+    inputs evalHash (Oracle.sfSign (query .signing) k loc f) ⊆
+      inputs evalHash (sfSignPrefix (query .signing) k loc f) ++
+        inputs evalHash
+          (Oracle.fxValue (query .keygen) k Fxmss.root k.layout.depth) := by
+  apply stateful_sign_inputs_prefix_or_tree k loc f
+  intro r c ds success
+  obtain ⟨width,bounds⟩ := stateful_prefix_digit_facts k loc f r c ds success
+  exact ux_selected_chains_reuse_tree evalHash .signing .keygen
+    k shape depth q loc selected ds width bounds
+
 /-- Every reserved BXMSS signature uses the same Phase A / keygen-replay
     partition, including later reservations. -/
 theorem bx_selected_sign_inputs_prefix_or_tree [HashSemantics]
@@ -312,6 +330,22 @@ theorem eligible_not_ux_first_sign [HashSemantics]
   exact eligible_not_stateful_sign_of_tree_replay sk prf seed layout k
     hsk hlay hseed (Fxmss.child Fxmss.root 1) f eligible nonzero
     notKeygen (ux_first_sign_inputs_prefix_or_tree k shape depth f)
+
+theorem eligible_not_ux_selected_sign [HashSemantics]
+    (sk prf seed : Node) (layout : Layout) (k : StatefulSecretKey)
+    (hsk : k.skSeed = sk) (hlay : k.layout = layout)
+    (hseed : k.publicKey.seed = seed)
+    (shape : k.layout.shape = .ux) (depth : k.layout.depth = 8)
+    (q : Nat) (loc : Location) (selected : k.layout.select q = some loc)
+    (f : Bytes) {t : Transcript} {o : Opening} {a : Bytes} {y : Node}
+    (eligible : Eligible k.publicKey t o a y)
+    (nonzero : k.publicKey.seed.val ≠ List.replicate 16 0)
+    (notKeygen : a ∉ inputs evalHash
+      (Oracle.generateKey (query .keygen) sk prf seed layout)) :
+    a ∉ inputs evalHash (Oracle.sfSign (query .signing) k loc f) := by
+  exact eligible_not_stateful_sign_of_tree_replay sk prf seed layout k
+    hsk hlay hseed loc f eligible nonzero notKeygen
+    (ux_selected_sign_inputs_prefix_or_tree k shape depth q loc selected f)
 
 theorem eligible_not_bx_selected_sign [HashSemantics]
     (sk prf seed : Node) (layout : Layout) (k : StatefulSecretKey)

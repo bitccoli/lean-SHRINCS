@@ -66,34 +66,44 @@ theorem zero_public_seed_joint (layout : Layout) (coins q : Nat)
 /-- If the structural released-operand argument rules out every nonzero
     public seed, the remaining exceptional worlds cost exactly a 2^-128
     key-entropy allowance in the profile's `rho` numerator. -/
+theorem event_residual_of_zero_seed [HashSemantics]
+    (l : Layout) (coins q : Nat) (P : Trial coins → Bool)
+    (onlyZero : ∀ w ∈ jointWorlds coins q,
+      P w = true →
+        (keyFromTape l w.1).publicKey.seed.val = List.replicate 16 0) :
+    (jointWorlds coins q).countP P * domain.length ≤
+      total coins q * 2^128 := by
+  have sub : (jointWorlds coins q).countP P ≤
+      (jointWorlds coins q).countP (fun w =>
+        decide ((keyFromTape l w.1).publicKey.seed.val =
+          List.replicate 16 0)) := by
+    apply List.countP_mono_left
+    intro w mem h
+    exact decide_eq_true (onlyZero w mem h)
+  have seed := zero_public_seed_joint l coins q
+  have scaled := Nat.mul_le_mul_right (2^128) seed
+  rw [domain_length]
+  calc
+    (jointWorlds coins q).countP P * 2^256 ≤
+        (jointWorlds coins q).countP (fun w =>
+          decide ((keyFromTape l w.1).publicKey.seed.val =
+            List.replicate 16 0)) * 2^256 :=
+      Nat.mul_le_mul_right (2^256) sub
+    _ = ((jointWorlds coins q).countP (fun w =>
+          decide ((keyFromTape l w.1).publicKey.seed.val =
+            List.replicate 16 0)) * 2^128) * 2^128 := by
+      have pow : (2:Nat)^128 * 2^128 = 2^256 := by decide
+      rw [Nat.mul_assoc,pow]
+    _ ≤ total coins q * 2^128 := scaled
+
+/-- A released-operand residual can only survive at the zero public seed. -/
 theorem released_residual_of_zero_seed [HashSemantics]
     (l : Layout) (b : Budget) (A : Adversary n) (q : Nat)
     (onlyZero : ∀ w ∈ jointWorlds n q,
       releasedResidual l b A w = true →
         (keyFromTape l w.1).publicKey.seed.val = List.replicate 16 0) :
     (jointWorlds n q).countP (releasedResidual l b A) * domain.length ≤
-      total n q * 2^128 := by
-  have sub : (jointWorlds n q).countP (releasedResidual l b A) ≤
-      (jointWorlds n q).countP (fun w =>
-        decide ((keyFromTape l w.1).publicKey.seed.val =
-          List.replicate 16 0)) := by
-    apply List.countP_mono_left
-    intro w mem h
-    exact decide_eq_true (onlyZero w mem h)
-  have seed := zero_public_seed_joint l n q
-  have scaled := Nat.mul_le_mul_right (2^128) seed
-  rw [domain_length]
-  calc
-    (jointWorlds n q).countP (releasedResidual l b A) * 2^256 ≤
-        (jointWorlds n q).countP (fun w =>
-          decide ((keyFromTape l w.1).publicKey.seed.val =
-            List.replicate 16 0)) * 2^256 :=
-      Nat.mul_le_mul_right (2^256) sub
-    _ = ((jointWorlds n q).countP (fun w =>
-          decide ((keyFromTape l w.1).publicKey.seed.val =
-            List.replicate 16 0)) * 2^128) * 2^128 := by
-      have pow : (2:Nat)^128 * 2^128 = 2^256 := by decide
-      rw [Nat.mul_assoc,pow]
-    _ ≤ total n q * 2^128 := scaled
+      total n q * 2^128 :=
+  event_residual_of_zero_seed l n q (releasedResidual l b A) onlyZero
 
 end Shrincs.Security.ROM.FirstHidden

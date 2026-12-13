@@ -16,6 +16,8 @@ import Proofs.CostChunkCounterexample
 import Proofs.ChunkCostBound
 import Proofs.FreshStatefulPhaseA
 import Proofs.FreshSignerDispatch
+import Proofs.FreshStatefulOnly
+import Statements.StatefulOnlyResidual
 
 namespace Shrincs.Tests.Phase12
 
@@ -105,11 +107,28 @@ run_elab
       ``Security.ROM.FirstHidden.bx_selected_sign_inputs_prefix_or_tree,
       ``Security.ROM.FirstHidden.eligible_not_stateful_sign_of_tree_replay,
       ``Security.ROM.FirstHidden.eligible_not_ux_first_sign,
+      ``Security.ROM.FirstHidden.ux_selected_sign_inputs_prefix_or_tree,
+      ``Security.ROM.FirstHidden.eligible_not_ux_selected_sign,
       ``Security.ROM.FirstHidden.eligible_not_bx_selected_sign,
       ``Security.ROM.FirstHidden.selected_sign_inputs,
       ``Security.ROM.FirstHidden.successful_stateful_dispatch,
       ``Security.ROM.FirstHidden.eligible_not_bx_dispatch,
+      ``Security.ROM.FirstHidden.eligible_not_ux_dispatch,
       ``Security.ROM.FirstHidden.eligible_not_ux_first_dispatch,
+      ``Security.ROM.FirstHidden.checked_stateless_mem_donors,
+      ``Security.ROM.FirstHidden.play_zero_stateless_issued_tag,
+      ``Security.ROM.FirstHidden.sampled_zero_stateless_issued_tag,
+      ``Security.ROM.FirstHidden.sampled_stateful_only_issued_tag,
+      ``Security.ROM.FirstHidden.keyFromTape_fields,
+      ``Security.ROM.FirstHidden.bx_stateful_only_no_fresh_prequery,
+      ``Security.ROM.FirstHidden.ux_stateful_only_no_fresh_prequery,
+      ``Security.ROM.FirstHidden.stateful_only_fresh_requires_zero,
+      ``Security.ROM.FirstHidden.depth8_stateful_only_fresh_bound,
+      ``Security.ROM.FirstHidden.bitcoin_stateful_only_fresh_bound,
+      ``Security.ROM.FirstHidden.bitcoin_stateful_only_residual_closed,
+      ``Security.ROM.FirstHidden.event_residual_of_zero_seed,
+      ``Security.Work.ux_selected_leaf_inputs,
+      ``Security.Work.ux_selected_chains_reuse_tree,
       ``Security.ROM.FirstHidden.alignedPayloadChunks_length_le,
       ``Security.ROM.FirstHidden.alignedPayloadChunks_fiber,
       ``Security.ROM.FirstHidden.beforeFreshDraw_set,
