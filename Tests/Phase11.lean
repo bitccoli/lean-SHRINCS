@@ -37,6 +37,7 @@ import Proofs.SeedKeygenPrefix
 import Proofs.SeedChunkPrefix
 import Proofs.InteractionPublicCost
 import Proofs.AdmittedPublicCost
+import Proofs.SampledPublicCost
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -323,6 +324,9 @@ run_elab
       ``ordOnly_inspect,
       ``gameBeforeIssued_ordinary_inputs_of_success,
       ``bitcoin_gameBeforeIssued_ordinary_dedup_budget,
+      ``sampled_winning_before_issued_cost,
+      ``sampled_winning_joint_chunks_budget,
+      ``sampled_profile_joint_chunks_le_262144,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
