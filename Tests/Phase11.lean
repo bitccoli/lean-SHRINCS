@@ -40,6 +40,7 @@ import Proofs.AdmittedPublicCost
 import Proofs.SampledPublicCost
 import Proofs.SeedFiberCoupling
 import Proofs.SeedGuessFiber
+import Proofs.SeedSwapFiber
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -346,6 +347,12 @@ run_elab
       ``addressed_secret_suffix_unique,
       ``hmac_prefix_single_fiber,
       ``addressed_suffix_single_fiber,
+      ``hmac_inner_swap_injective,
+      ``hmac_outer_swap_injective,
+      ``addressed_swap_injective,
+      ``hmac_inner_swap_single_fiber,
+      ``hmac_outer_swap_single_fiber,
+      ``addressed_swap_single_fiber,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
