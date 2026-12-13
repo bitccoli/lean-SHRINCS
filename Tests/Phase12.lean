@@ -16,6 +16,7 @@ import Proofs.CostChunkCounterexample
 import Proofs.ChunkCostBound
 import Proofs.FutureGameCost
 import Proofs.FutureChunkWitness
+import Proofs.OriginAlignedChunks
 import Proofs.FutureDrawCount
 import Proofs.FreshStatefulPhaseA
 import Proofs.FreshSignerDispatch
@@ -164,6 +165,17 @@ run_elab
       ``Security.ROM.FirstHidden.aligned_payload_of_ordinary_row,
       ``Security.ROM.FirstHidden.beforeFreshDraw_future_match_of_public_chunk,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_prior_sampled_row,
+      ``Security.ROM.FirstHidden.addressed_node_slice,
+      ``Security.ROM.FirstHidden.node_list_aligned_slice,
+      ``Security.ROM.FirstHidden.addressed_node_first,
+      ``Security.ROM.FirstHidden.addressed_node_second,
+      ``Security.ROM.FirstHidden.sf_chain_origin_aligned,
+      ``Security.ROM.FirstHidden.sl_chain_origin_aligned,
+      ``Security.ROM.FirstHidden.sf_parent_origin_aligned,
+      ``Security.ROM.FirstHidden.sl_parent_origin_aligned,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
       ``Security.ROM.FirstHidden.winning_future_draw_slot_count,
       ``Security.ROM.FirstHidden.winning_future_draw_any_slot_count,
       ``Security.ROM.FirstHidden.winning_future_draw_any_slot_numerator,
