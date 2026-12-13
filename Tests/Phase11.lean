@@ -34,6 +34,7 @@ import Proofs.SeedInteractCoupling
 import Proofs.SeedScheduleSafety
 import Proofs.SeedPublicPrefix
 import Proofs.SeedKeygenPrefix
+import Proofs.SeedChunkPrefix
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -301,6 +302,12 @@ run_elab
       ``SeedSignInv.interact_finish_prefix,
       ``privOnly_joint_done_no_public,
       ``depth8_seed_game_prefix,
+      ``alignedQueryChunks_append_prefix,
+      ``alignedQueryChunks_comparable,
+      ``jointPublicQueries_prefix_sample,
+      ``joint_chunks_le_four_sampled_blocks,
+      ``jointPublicQueries_bind_left_prefix,
+      ``prefixes_comparable_of_comparable,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
