@@ -1,4 +1,5 @@
 import Proofs.InteractionPhase
+import Proofs.SelectedRowLookup
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
@@ -12,6 +13,38 @@ def PrivateSelectedSource (tr : Trace) (row : Entry) : Prop :=
     SelectedRows key pre rows ∧
     row ∈ rows.map Prod.snd ∧
     tr = pre ++ rows.map Prod.snd ++ suffix
+
+/-- Locate the exact private trace row inside its selected segment and expose
+    one live source byte. This records the causal expression at the row's
+    actual chronological prefix; it makes no secrecy claim about that byte. -/
+theorem PrivateSelectedSource.locate
+    {tr : Trace} {row : Entry}
+    (source : PrivateSelectedSource tr row) :
+    ∃ (key : StatefulSecretKey) (pre : Trace)
+        (rows before after : List (OriginExpr × Entry))
+        (expr : OriginExpr) (suffix : Trace),
+      tr = pre ++ rows.map Prod.snd ++ suffix ∧
+      rows = before ++ (expr,row) :: after ∧
+      row.input = expr.eval key (pre ++ before.map Prod.snd) ∧
+      expr.WellFormed (pre ++ before.map Prod.snd)
+        (pre ++ before.map Prod.snd).length ∧
+      ∃ position byteSource,
+        (position,byteSource) ∈ expr.byteSources key
+          (pre ++ before.map Prod.snd) ∧
+        position < row.input.length := by
+  obtain ⟨key,pre,rows,suffix,selected,member,embedded⟩ := source
+  obtain ⟨pair,pairMem,pairEq⟩ := List.mem_map.mp member
+  obtain ⟨expr,entry⟩ := pair
+  cases pairEq
+  obtain ⟨before,after,split,input,well,active⟩ :=
+    selected.locate key pre rows expr entry pairMem
+  obtain ⟨position,byteSource,byteMem⟩ :=
+    (expr.active_iff_byte_source key (pre ++ before.map Prod.snd)).mp active
+  refine ⟨key,pre,rows,before,after,expr,suffix,embedded,split,
+    input,well,position,byteSource,byteMem,?_⟩
+  rw [input]
+  exact expr.byte_source_position_lt key
+    (pre ++ before.map Prod.snd) byteMem
 
 theorem sampled_game_private_row_selected
     {l : Layout} {b : Budget} {A : Adversary n}

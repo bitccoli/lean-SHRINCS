@@ -289,6 +289,7 @@ run_elab
       ``Security.ROM.FirstHidden.sampled_interact_no_keygen,
       ``Security.ROM.FirstHidden.sampled_game_keygen_row_selected,
       ``Security.ROM.FirstHidden.sampled_game_prequery_role_signing,
+      ``Security.ROM.FirstHidden.PrivateSelectedSource.locate,
       ``Security.ROM.FirstHidden.sampled_game_private_row_selected,
       ``Security.ROM.FirstHidden.sampled_game_hidden_prior_selected,
       ``Security.ROM.FirstHidden.sampled_game_prequery_selected,
