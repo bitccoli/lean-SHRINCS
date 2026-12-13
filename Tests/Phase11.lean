@@ -25,6 +25,7 @@ import Proofs.AttemptedWallet
 import Proofs.SeedSwap
 import Proofs.SeedKeygenPairs
 import Proofs.CacheTraceExact
+import Proofs.SeedSignInvariant
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -225,10 +226,16 @@ run_elab
       ``sampled_keygen_left_closure,
       ``sampled_keygen_right_closure,
       ``sampled_keygen_divergences_seed_bearing,
+      ``depth8_seed_initial_signInv,
+      ``SeedSignInv.common_private_step,
+      ``SeedSignInv.seed_private_step,
+      ``SeedSignInv.ordinary_step,
       ``cacheTraceExact_empty,
       ``CacheTraceExact.answer,
       ``CacheTraceExact.no_prior_private_on_miss,
       ``CacheTraceExact.ordinary_closure,
+      ``sfSecretOrigin_eval_swap,
+      ``slSecretOrigin_eval_swap,
       ``sampled_keygen_cacheTraceExact,
       ``sf_hmac_inner_position_injective,
       ``sf_hmac_inner_collision_of_equal_reply,

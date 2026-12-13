@@ -2,6 +2,8 @@ import Proofs.PairedPrivateCache
 import Proofs.StatelessAliasClassification
 
 namespace Shrincs.Security.ROM.FirstHidden
+open Shared
+set_option maxHeartbeats 1000000
 
 /-- The 48-byte pad field after the first key word. -/
 def secretPad (a : Bytes) : Bytes := (a.drop 16).take 48
@@ -237,6 +239,46 @@ theorem swapSecret_prf (seed sk₁ sk₂ prf₂ : Node)
   simp only [notInner,Bool.false_eq_true,and_false,ite_false,
     notOuter,length,pad,prfTag,and_self,ite_true]
   rw [take]
+
+/-- Both secret-bearing source-expression constructors used by keygen obey
+    the raw-key swap equation. -/
+theorem sfSecretOrigin_eval_swap (seed sk₁ sk₂ prf₂ : Node)
+    (layout : Layout) (p : Position) (chain : Nat)
+    (pastL pastR : Trace) :
+    let frameL : StatefulSecretKey :=
+      ⟨sk₁,prf₂,layout,⟨seed,seed,seed⟩⟩
+    let frameR : StatefulSecretKey :=
+      ⟨sk₂,prf₂,layout,⟨seed,seed,seed⟩⟩
+    (sfSecretOrigin frameR p chain).eval frameR pastR =
+      swapSecret sk₂ prf₂
+        ((sfSecretOrigin frameL p chain).eval frameL pastL) := by
+  change paddedSeed seed ++
+      packAddress p (StatefulRole.prf layout.shape.tag layout.depth.toUInt8 chain.toUInt32).fields ++
+      sk₂.val =
+    swapSecret sk₂ prf₂ (paddedSeed seed ++
+      packAddress p (StatefulRole.prf layout.shape.tag layout.depth.toUInt8 chain.toUInt32).fields ++
+      sk₁.val)
+  symm
+  exact swapSecret_prf seed sk₁ sk₂ prf₂ p _ (Or.inr (Or.inr rfl))
+
+theorem slSecretOrigin_eval_swap (seed sk₁ sk₂ prf₂ : Node)
+    (layout : Layout) (site : Stateless.Site) (chain : Nat)
+    (pastL pastR : Trace) :
+    let frameL : StatefulSecretKey :=
+      ⟨sk₁,prf₂,layout,⟨seed,seed,seed⟩⟩
+    let frameR : StatefulSecretKey :=
+      ⟨sk₂,prf₂,layout,⟨seed,seed,seed⟩⟩
+    (slSecretOrigin site chain).eval frameR pastR =
+      swapSecret sk₂ prf₂
+        ((slSecretOrigin site chain).eval frameL pastL) := by
+  change paddedSeed seed ++
+      packAddress site.position
+        (StatelessRole.wotsPrf site.keypair.toUInt32 chain.toUInt32).fields ++ sk₂.val =
+    swapSecret sk₂ prf₂ (paddedSeed seed ++
+      packAddress site.position
+        (StatelessRole.wotsPrf site.keypair.toUInt32 chain.toUInt32).fields ++ sk₁.val)
+  symm
+  exact swapSecret_prf seed sk₁ sk₂ prf₂ site.position _ (Or.inl rfl)
 
 /-- The stateless selection-outer descriptor is 68 bytes, so it cannot be
     mistaken for any secret-bearing input, regardless of the public seed. -/
