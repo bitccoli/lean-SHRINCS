@@ -77,4 +77,38 @@ theorem beforeFreshDraw_match_of_prior_sampled_row
   exact beforeFreshDraw_future_match_of_public_chunk p ⟨[],ds⟩
     idx pref stop row earlier pub slot slotBound (ds[idx]'within) sliceEq
 
+/-- A `FreshPrequery`-style first public row belongs to the prefix before a
+    later fresh draw precisely when its trace clock is earlier. -/
+theorem first_public_row_before_draw
+    (tr before after : Trace) (entry : Entry) (clock : Nat)
+    (split : tr = before ++ entry :: after)
+    (earlier : before.length < clock) : entry ∈ tr.take clock := by
+  subst tr
+  rw [List.mem_take_iff_getElem]
+  refine ⟨before.length,?_ ,?_⟩
+  · simp only [List.length_append,List.length_cons]
+    omega
+  · simp
+
+/-- The first ordinary use and an aligned future-node equality suffice to
+    enter the event counted by `winning_future_draw_joint_numerator`. -/
+theorem beforeFreshDraw_match_of_first_public_row
+    {p : Query α} {ds : List Digest} {idx : Nat} {pref : DrawPrefix}
+    {out : α} {tr : Trace} {last : Table}
+    (stop : beforeFreshDraw p ⟨[],ds⟩ idx = some pref)
+    (run : p.sample ⟨[],ds⟩ = some (out,tr,last))
+    (within : idx < ds.length)
+    (before after : Trace) (entry : Entry)
+    (split : tr = before ++ entry :: after)
+    (earlier : before.length < pref.trace.length)
+    (pub : ordinary entry.phase = true)
+    (slot : Nat) (slotBound : slot < 35)
+    (sliceEq : (entry.input.drop (86 + 16*slot)).take 16 =
+      (truncate16 (ds[idx]'within)).val) :
+    (beforeFreshDraw p ⟨[],ds⟩ idx).any (fun z =>
+      decide (truncate16 (ds[idx]'within) ∈ alignedPayloadChunks z.trace)) = true := by
+  exact beforeFreshDraw_match_of_prior_sampled_row stop run within
+    entry (first_public_row_before_draw tr before after entry pref.trace.length
+      split earlier) pub slot slotBound sliceEq
+
 end Shrincs.Security.ROM.FirstHidden

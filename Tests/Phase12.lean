@@ -165,6 +165,8 @@ run_elab
       ``Security.ROM.FirstHidden.aligned_payload_of_ordinary_row,
       ``Security.ROM.FirstHidden.beforeFreshDraw_future_match_of_public_chunk,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_prior_sampled_row,
+      ``Security.ROM.FirstHidden.first_public_row_before_draw,
+      ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_public_row,
       ``Security.ROM.FirstHidden.addressed_node_slice,
       ``Security.ROM.FirstHidden.node_list_aligned_slice,
       ``Security.ROM.FirstHidden.addressed_node_first,
