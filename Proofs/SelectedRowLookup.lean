@@ -1,4 +1,5 @@
 import Proofs.FreshSegmentChronology
+import Proofs.OriginByteSources
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared
@@ -87,6 +88,14 @@ theorem fresh_prequery_selected_signer_row
         (segment.1 ++ prior.map Prod.snd).length ∧
       expr.HasActiveSource (keyFromTape l e)
         (segment.1 ++ prior.map Prod.snd) ∧
+      (∃ position source,
+        (position,source) ∈ expr.byteSources (keyFromTape l e)
+          (segment.1 ++ prior.map Prod.snd) ∧
+        position < row.input.length ∧
+        match source with
+        | .reply producer _ =>
+            producer < (segment.1 ++ prior.map Prod.snd).length
+        | .skSeed _ | .skPrf _ => True) ∧
       ∃ suffix entry after,
         tr = segment.1 ++ segment.2 ++ suffix ∧
         tr = before ++ entry :: after ∧
@@ -101,8 +110,20 @@ theorem fresh_prequery_selected_signer_row
     exact inSeg
   obtain ⟨expr,row,prior,later,rowSplit,rowInput,origin,well,active⟩ :=
     selected.locate_input (keyFromTape l e) segment.1 rows a inRows
-  exact ⟨a,segment,rows,before,expr,row,prior,later,
+  let k := keyFromTape l e
+  let past := segment.1 ++ prior.map Prod.snd
+  obtain ⟨position,source,byteMem⟩ :=
+    (expr.active_iff_byte_source k past).mp active
+  have positionBound : position < row.input.length := by
+    rw [origin]
+    exact expr.byte_source_position_lt k past byteMem
+  refine ⟨a,segment,rows,before,expr,row,prior,later,
     rowsEq,selected,earlier,rowSplit,rowInput,origin,well,active,
+    ⟨position,source,byteMem,positionBound,?_⟩,
     suffix,entry,after,embedded,split,pub,input,first⟩
+  cases source with
+  | skSeed _ | skPrf _ => trivial
+  | reply producer offset =>
+      exact expr.byte_reply_precedes k past past.length well byteMem
 
 end Shrincs.Security.ROM.FirstHidden
