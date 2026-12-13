@@ -40,6 +40,7 @@ import Proofs.AdmittedPublicCost
 import Proofs.SampledPublicCost
 import Proofs.SeedFiberCoupling
 import Proofs.SeedGuessFiber
+import Proofs.WinningSeedQueries
 import Proofs.SeedSwapFiber
 import Statements.ProfileStopped
 import Tests.Phase11Release
@@ -353,6 +354,17 @@ run_elab
       ``hmac_inner_swap_single_fiber,
       ``hmac_outer_swap_single_fiber,
       ``addressed_swap_single_fiber,
+      ``sampled_winning_hit_joint_queries_before_issued,
+      ``sampled_winning_hit_joint_distinct_queries_budget,
+      ``sampled_winning_hit_joint_chunks_budget,
+      ``sampledJointQueries_of_winning_run,
+      ``sampledJointQueries_seed_prefix,
+      ``winning_sample_exists,
+      ``sampledJointQueries_winning_hit_budget,
+      ``seedSkQueryMatch_fiber,
+      ``winning_hit_seedSk_query_fiber,
+      ``seedPrfQueryMatch_fiber,
+      ``winning_hit_seedPrf_query_fiber,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
