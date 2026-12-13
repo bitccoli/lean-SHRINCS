@@ -123,6 +123,9 @@ theorem sampled_scheduled_signed_segment
     letI : HashSemantics := world last
     ∃ segment : Trace × Trace,
       SignedSegment (keyFromTape l e) z segment ∧
+      (∃ rows : List (OriginExpr × Entry),
+        rows.map Prod.snd = segment.2 ∧
+        SelectedRows (keyFromTape l e) segment.1 rows) ∧
       ∃ suffix, tr = segment.1 ++ segment.2 ++ suffix := by
   letI : HashSemantics := world last
   obtain ⟨key,keyTrace,afterKey,interTrace,afterInter,result,finalTrace,
@@ -178,7 +181,27 @@ theorem sampled_scheduled_signed_segment
       (b.stateful+b.stateless+b.hash+1) {}
       (A r (keyFromTape l e).publicKey.bytes) keyTrace event z
       scheduleMem signedZ
-  refine ⟨segment,source,?_⟩
+  have projected := selected_sign_segments_project
+    (keyFromTape l e) b evalHash
+    (b.stateful+b.stateless+b.hash+1) {}
+    (A r (keyFromTape l e).publicKey.bytes) keyTrace
+  have inSelectedMap : segment ∈
+      (selectedSignSegments (keyFromTape l e) b evalHash
+        (b.stateful+b.stateless+b.hash+1) {}
+        (A r (keyFromTape l e).publicKey.bytes) keyTrace).map
+          (fun s => (s.1,s.2.map Prod.snd)) := by
+    rw [projected]
+    exact segmentMem
+  obtain ⟨selected,selectedMem,selectedEq⟩ := List.mem_map.mp inSelectedMap
+  have beforeEq : selected.1 = segment.1 := congrArg Prod.fst selectedEq
+  have rowsEq : selected.2.map Prod.snd = segment.2 := congrArg Prod.snd selectedEq
+  have selectedSource := all_selected_sign_segments_sound
+    (keyFromTape l e) b evalHash
+    (b.stateful+b.stateless+b.hash+1) {}
+    (A r (keyFromTape l e).publicKey.bytes) keyTrace
+    selected selectedMem
+  refine ⟨segment,source,⟨selected.2,rowsEq,?_⟩,?_⟩
+  · simpa only [beforeEq] using selectedSource
   obtain ⟨suffix,embedded⟩ := all_game_sign_segments_embedded
     (keyFromTape l e) b evalHash
     (b.stateful+b.stateless+b.hash+1) {}

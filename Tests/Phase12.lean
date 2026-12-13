@@ -22,6 +22,7 @@ import Proofs.FreshDescent
 import Proofs.StatelessTailDeterminism
 import Proofs.FreshSegmentBridge
 import Proofs.FreshSegmentChronology
+import Proofs.SelectedRowLookup
 import Proofs.FutureDrawCount
 import Proofs.FreshStatefulPhaseA
 import Proofs.FreshSignerDispatch
@@ -204,6 +205,9 @@ run_elab
       ``Security.ROM.FirstHidden.fresh_prequery_actual_sign_segment,
       ``Security.ROM.FirstHidden.first_ordinary_before_private_segment,
       ``Security.ROM.FirstHidden.fresh_prequery_before_actual_signer,
+      ``Security.ROM.FirstHidden.SelectedRows.locate,
+      ``Security.ROM.FirstHidden.SelectedRows.locate_input,
+      ``Security.ROM.FirstHidden.fresh_prequery_selected_signer_row,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,

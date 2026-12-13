@@ -61,15 +61,20 @@ theorem fresh_prequery_before_actual_signer
     (nonzero : pk.seed.val ≠ List.replicate 16 0)
     (fresh : FreshPrequery pk t x tr last) :
     letI : HashSemantics := world last
-    ∃ (a : Bytes) (segment : Trace × Trace) (before : Trace),
+    ∃ (a : Bytes) (segment : Trace × Trace)
+      (rows : List (OriginExpr × Entry)) (before : Trace),
+      rows.map Prod.snd = segment.2 ∧
+      SelectedRows (keyFromTape l e) segment.1 rows ∧
       a ∈ segment.2.map Entry.input ∧
       before.length < segment.1.length ∧
-      ∃ entry after, tr = before ++ entry :: after ∧
+      ∃ suffix entry after,
+        tr = segment.1 ++ segment.2 ++ suffix ∧
+        tr = before ++ entry :: after ∧
         ordinary entry.phase = true ∧ entry.input = a ∧
         a ∉ before.map Entry.input := by
   letI : HashSemantics := world last
-  obtain ⟨a,z,segment,⟨before,entry,after,split,pub,input,first⟩,
-    ⟨counter,rand,signedWire,segmentEq⟩,inSeg,suffix,embedded⟩ :=
+  obtain ⟨a,z,segment,rows,⟨before,entry,after,split,pub,input,first⟩,
+    ⟨counter,rand,signedWire,segmentEq⟩,rowsEq,selected,inSeg,suffix,embedded⟩ :=
       fresh_prequery_actual_sign_segment run depth nonzero fresh
   have privateRows : ∀ row ∈ segment.2, ordinary row.phase = false := by
     intro row member
@@ -84,7 +89,8 @@ theorem fresh_prequery_before_actual_signer
       rw [noOrd] at inOrd
       cases inOrd
     · cases h : ordinary row.phase <;> simp [h] at role ⊢
-  refine ⟨a,segment,before,inSeg,?_,entry,after,split,pub,input,first⟩
+  refine ⟨a,segment,rows,before,rowsEq,selected,inSeg,?_,suffix,entry,after,
+    embedded,split,pub,input,first⟩
   exact first_ordinary_before_private_segment tr before after
     segment.1 segment.2 suffix entry a split embedded pub first privateRows inSeg
 
