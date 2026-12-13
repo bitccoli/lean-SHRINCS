@@ -16,6 +16,10 @@ import Proofs.OriginStopChunks
 import Proofs.GameChunkBacked
 import Proofs.JointStopClassified
 import Proofs.JointStopReduction
+import Proofs.DrawCouplingInv
+import Proofs.DrawKeygenInit
+import Proofs.DrawInterpreter
+import Proofs.DrawInteractCoupling
 import Statements.ProfileFinal
 import Proofs.VerifyInspectInputs
 import Proofs.VerifiedReplayDedup
@@ -433,6 +437,21 @@ run_elab
       ``winningJointFutureDraw_bound,
       ``winningJointStopWorld_bound_of_prior,
       ``winningJointStopWorld_bound_of_prior_prefix,
+      ``DrawSignInv.init_at_draw,
+      ``DrawSignInv.outside_of_no_hidden,
+      ``DrawSignInv.ordinary_step,
+      ``DrawSignInv.ordinary_prefix,
+      ``DrawSignInv.private_common_step,
+      ``DrawSignInv.private_anchor_step,
+      ``DrawSignInv.private_paired_cached_step,
+      ``DrawSignInv.private_paired_fresh_step,
+      ``depth8_draw_initial_inv,
+      ``DrawCoupled.bind,
+      ``DrawSignInv.coupled_priv_common,
+      ``DrawSignInv.coupled_priv_anchor,
+      ``DrawSignInv.coupled_priv_paired,
+      ``DrawCoupled.priv_bind_public_prefix,
+      ``DrawSignInv.interact_public_prefix,
       ``jointProfileBits_valid,
       ``bitcoin_profile_of_prior_prefix,
       ``bitcoin_stopped_profile_direct] do
