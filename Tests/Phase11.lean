@@ -9,6 +9,14 @@ import Proofs.PrivatePrequeryAlias
 import Proofs.ReleasedReplayStop
 import Proofs.InspectAllOmit
 import Proofs.JointStopped
+import Proofs.JointStopPredecessor
+import Proofs.JointStopChunkSplit
+import Proofs.PatchedDrawCoupling
+import Proofs.OriginStopChunks
+import Proofs.GameChunkBacked
+import Proofs.JointStopClassified
+import Proofs.JointStopReduction
+import Statements.ProfileFinal
 import Proofs.VerifyInspectInputs
 import Proofs.VerifiedReplayDedup
 import Proofs.GameJointCoupling
@@ -389,6 +397,44 @@ run_elab
       ``bx_nonroot_draw_public,
       ``depth8_nonroot_draw_public,
       ``depth8_keygen_patched_output_agree,
+      ``first_occurrence_split,
+      ``earliest_private_occurrence,
+      ``joint_stop_earlier_private_not_public_first,
+      ``joint_stop_predecessor_timing,
+      ``mem_traceStopChunks_of_ordinary,
+      ``traceStopChunks_fiber_le_blocks,
+      ``beforeFreshDraw_stopChunks_fiber_le_blocks,
+      ``joint_stop_future_or_prior_stopChunk,
+      ``sampleUpToDraw_set,
+      ``tableAway_at_patched_draw,
+      ``canonical_stopChunk_fiber_bound,
+      ``draws_stopChunk_slot_bound,
+      ``mem_stopChunks_of_offset,
+      ``sfMsgFirst_stopChunk,
+      ``sfMsgSecond_randomizer_stopChunk,
+      ``sfMsgSecond_inner_stopChunk,
+      ``sfGrind_stopChunk,
+      ``slSelectFirst_stopChunk,
+      ``slSelectSecond_inner_stopChunk,
+      ``forsHash_stopChunk,
+      ``forsParent_left_stopChunk,
+      ``forsParent_right_stopChunk,
+      ``forsRoots_stopChunk,
+      ``sfLeaf_stopChunk,
+      ``slLeaf_stopChunk,
+      ``game_chunkBacked,
+      ``sampled_chunkBacked_row,
+      ``sampled_game_private_row_stopChunkBacked,
+      ``winningJoint_seedSk_query_fiber,
+      ``winningJoint_seedPrf_query_fiber,
+      ``winningJointStopWorld_classified,
+      ``winningJointSeedSk_bound,
+      ``winningJointSeedPrf_bound,
+      ``winningJointFutureDraw_bound,
+      ``winningJointStopWorld_bound_of_prior,
+      ``winningJointStopWorld_bound_of_prior_prefix,
+      ``jointProfileBits_valid,
+      ``bitcoin_profile_of_prior_prefix,
       ``bitcoin_stopped_profile_direct] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
