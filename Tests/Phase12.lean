@@ -207,6 +207,7 @@ run_elab
       ``Security.ROM.FirstHidden.fresh_prequery_before_actual_signer,
       ``Security.ROM.FirstHidden.SelectedRows.locate,
       ``Security.ROM.FirstHidden.SelectedRows.locate_input,
+      ``Security.ROM.FirstHidden.selected_signer_row_global_index,
       ``Security.ROM.FirstHidden.fresh_prequery_selected_signer_row,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
