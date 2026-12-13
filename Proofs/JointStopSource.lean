@@ -25,6 +25,7 @@ theorem PrivateSelectedSource.locate
         (expr : OriginExpr) (suffix : Trace),
       tr = pre ++ rows.map Prod.snd ++ suffix ∧
       rows = before ++ (expr,row) :: after ∧
+      tr[pre.length + before.length]? = some row ∧
       row.input = expr.eval key (pre ++ before.map Prod.snd) ∧
       expr.WellFormed (pre ++ before.map Prod.snd)
         (pre ++ before.map Prod.snd).length ∧
@@ -40,8 +41,11 @@ theorem PrivateSelectedSource.locate
     selected.locate key pre rows expr entry pairMem
   obtain ⟨position,byteSource,byteMem⟩ :=
     (expr.active_iff_byte_source key (pre ++ before.map Prod.snd)).mp active
+  have located := selected_signer_row_global_index tr
+    (pre,rows.map Prod.snd) suffix rows before after expr entry
+    embedded rfl split
   refine ⟨key,pre,rows,before,after,expr,suffix,embedded,split,
-    input,well,position,byteSource,byteMem,?_⟩
+    located,input,well,position,byteSource,byteMem,?_⟩
   rw [input]
   exact expr.byte_source_position_lt key
     (pre ++ before.map Prod.snd) byteMem
