@@ -11,6 +11,7 @@ import Statements.ProfileJoint
 import Statements.ProfileJointTight
 import Statements.JointCandidate
 import Proofs.WinningJointPublicCost
+import Proofs.WinningJointSeedQueries
 import Proofs.CanonicalStatelessWord
 import Statements.ZeroSeedProfile
 import Proofs.FreshOrigin
@@ -233,6 +234,13 @@ run_elab
       ``Security.ROM.FirstHidden.proposed_joint_stop_tight_fits_stateful_profiles,
       ``Security.ROM.FirstHidden.sampled_winning_joint_stop_queries_before_issued,
       ``Security.ROM.FirstHidden.sampledJointQueries_winning_joint_budget,
+      ``Security.ROM.FirstHidden.stopChunks_le_four_blocks,
+      ``Security.ROM.FirstHidden.alignedStopChunks_prefix,
+      ``Security.ROM.FirstHidden.joint_stop_chunks_le_four_sampled_blocks,
+      ``Security.ROM.FirstHidden.sampled_winning_stop_chunks_budget,
+      ``Security.ROM.FirstHidden.sampledJointQueries_winning_joint_stop_chunks_budget,
+      ``Security.ROM.FirstHidden.winning_joint_seedSk_query_fiber,
+      ``Security.ROM.FirstHidden.winning_joint_seedPrf_query_fiber,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_first_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_second_node,
       ``Security.ROM.FirstHidden.beforeFreshDraw_match_of_node_list,
