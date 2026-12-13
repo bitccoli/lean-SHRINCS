@@ -32,6 +32,7 @@ import Proofs.SeedPrivateInterpreter
 import Proofs.SeedSignDispatch
 import Proofs.SeedInteractCoupling
 import Proofs.SeedScheduleSafety
+import Proofs.SeedPublicPrefix
 import Statements.ProfileStopped
 import Tests.Phase11Release
 import Tests.Phase11Causal
@@ -294,6 +295,9 @@ run_elab
       ``responses_released_not_seed_bearing,
       ``bitcoin_released_not_seed_bearing,
       ``SeedSignInv.interact_coupled_actual_release,
+      ``SeedSignInv.outside_of_no_hidden,
+      ``SeedSignInv.ordinary_prefix,
+      ``SeedSignInv.interact_finish_prefix,
       ``depth8_seed_keygen_swapped,
       ``depth8_seed_initial_signInv_closed,
       ``sampled_keygen_cacheTraceExact,
