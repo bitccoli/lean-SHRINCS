@@ -6,6 +6,7 @@ import Proofs.MultiKeyProfile
 import Statements.MultiKeyProfile
 import Model.Checksigmux
 import Proofs.Checksigmux
+import Proofs.RogueMbs
 
 namespace Shrincs.Tests.Phase13
 
@@ -41,7 +42,15 @@ run_elab
       ``Checksigmux.sighash_default_rejected,
       ``Checksigmux.shrincs_fits_0xc2_not_0xc0,
       ``Checksigmux.shrincs_ctx_separation,
-      ``Checksigmux.shrincs_0xc2_cold_cost] do
+      ``Checksigmux.shrincs_0xc2_cold_cost,
+      ``Security.RogueMbs.recoverLayers_append,
+      ``Security.RogueMbs.layerSite_layer4,
+      ``Security.RogueMbs.rogue_stateless_mbs_of_layer3_collision,
+      ``Security.RogueMbs.wotsDigits_injective,
+      ``Security.RogueMbs.zeroNode_not_wotsValid,
+      ``Security.RogueMbs.rogue_stateful_mbs_of_grind_equal,
+      ``Security.RogueMbs.table_prefix_fiber,
+      ``Security.RogueMbs.adaptive_mbs_collision_bound] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
