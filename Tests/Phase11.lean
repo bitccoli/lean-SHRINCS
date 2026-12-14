@@ -568,7 +568,13 @@ run_elab
       ``jointProfileBitsFull_valid,
       ``jointProfileBits_valid,
       ``bitcoin_profile_of_prior_prefix,
-      ``bitcoin_stopped_profile_direct] do
+      ``bitcoin_stopped_profile_direct,
+      ``sl_sigNodes_and_inspect_not_published,
+      ``prior_hit_not_released_earlier,
+      ``qs_prior_contains_chunk,
+      ``qs_prior_contains_chunk_of_no_publication,
+      ``priorHitContained,
+      ``bitcoin_profile_rom_closed] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

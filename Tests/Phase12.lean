@@ -42,6 +42,7 @@ import Proofs.FreshStatefulOnly
 import Statements.StatefulOnlyResidual
 import Proofs.FreshStatelessDispatch
 import Proofs.FreshStatelessPrefix
+import Statements.ProfileFinal
 
 namespace Shrincs.Tests.Phase12
 
@@ -328,7 +329,9 @@ run_elab
       ``Security.ROM.FirstHidden.released_residual_of_zero_seed,
       ``Security.ROM.FirstHidden.residual_of_split,
       ``Security.ROM.FirstHidden.profile_stopped_bound_split,
-      ``Security.ROM.FirstHidden.bitcoin_stopped_profile_split] do
+      ``Security.ROM.FirstHidden.bitcoin_stopped_profile_split,
+      ``Security.ROM.FirstHidden.bitcoin_stopped_profile_direct,
+      ``Security.ROM.FirstHidden.bitcoin_profile_rom_closed] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"

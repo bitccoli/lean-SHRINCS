@@ -128,4 +128,24 @@ theorem bitcoin_profile_of_contained
   exact bitcoin_profile_of_joint_stop shape use coins code
     (jointStopAllowanceFull b q) slack hjoint sha
 
+/-- Unconditional classical ROM strong-unforgeability theorem for all 14
+    depth-8 Bitcoin SHRINCS profiles, modulo only the explicit SHA-256
+    comparison premise `SHAComparison`. -/
+theorem bitcoin_profile_rom_closed
+    (shape : TreeShape) (use : Profiles.Usage)
+    (coins : Nat) (code : List Machine.Op) (slack : Nat)
+    (sha : SHAComparison (Profiles.layout shape) (Profiles.budget use)
+      code Profiles.limits coins slack) :
+    let l := Profiles.layout shape
+    let b := Profiles.budget use
+    let q := (Profiles.certificate shape use).1
+    let J := jointStopAllowanceFull b q
+    winsCount l b (Machine.adversary (n := coins) code Profiles.limits) * 2^256 ≤
+      samples coins *
+        (J + (2^128 + J) + 2^128 +
+          q * q * (2^128 + forestFiber b.stateless) + slack) := by
+  have depth : (Profiles.layout shape).depth = 8 := by cases shape <;> decide
+  exact bitcoin_profile_of_contained shape use coins code slack
+    (priorHitContained depth) sha
+
 end Shrincs.Security.ROM.FirstHidden

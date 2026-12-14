@@ -1925,10 +1925,11 @@ def PrivateRowSpec (k : StatefulSecretKey) (keyTrace : Trace)
     payload = ((List.range 35).map (fun c =>
       (Oracle.slSecret (query .signing) k.publicKey.seed k.skSeed ⟨p, kp⟩ c >>= fun s =>
         WotsC.walk (Oracle.slStep (query .signing) k.publicKey.seed ⟨p, kp⟩ c) 0 s 15).read evalHash)).flatMap Subtype.val) ∧
-  (∀ (s : Stateless.Site) (h i : Nat) (l r : Node), 0 < h → h ≤ Params.forsHeight →
+  (∀ (s : Stateless.Site) (h i : Nat) (l r : Node), 0 < h → h < 2 ^ 32 →
     s.keypair < 2 ^ 32 → i < 2 ^ 32 →
     a = paddedSeed k.publicKey.seed ++
       statelessAddressBytes s.position (.forsTree s.keypair.toUInt32 h.toUInt32 i.toUInt32) ++ (l.val ++ r.val) →
+    h ≤ Params.forsHeight ∧ 2 * i < 2 ^ 32 ∧
     r = (Oracle.tree (forsLeafQ .signing k.publicKey.seed k.skSeed s)
       (Oracle.forsParent (query .signing) k.publicKey.seed s) (h - 1) (2 * i + 1)).read evalHash) ∧
   (∀ (p : Position) (h j : Nat) (l r : Node), 0 < h → h < Params.xmssHeight → j < 2 ^ 32 →
@@ -1984,7 +1985,7 @@ private theorem privateRowSpec_empty_controlOrRoot (k : StatefulSecretKey) (keyT
     (∀ (r : Node) (tail : Bytes), a ≠ r.val ++ k.publicKey.seed.val ++ tail) →
     (∀ (p : Position) (kp : Nat) (payload : Bytes), payload.length = 560 →
       a ≠ paddedSeed k.publicKey.seed ++ statelessAddressBytes p (.wotsPk kp.toUInt32) ++ payload) →
-    (∀ (s : Stateless.Site) (h i : Nat) (l r : Node), 0 < h → h ≤ Params.forsHeight →
+    (∀ (s : Stateless.Site) (h i : Nat) (l r : Node), 0 < h → h < 2 ^ 32 →
       a ≠ paddedSeed k.publicKey.seed ++
         statelessAddressBytes s.position (.forsTree s.keypair.toUInt32 h.toUInt32 i.toUInt32) ++ (l.val ++ r.val)) →
     (∀ (p : Position) (h j : Nat) (l r : Node), 0 < h → h < Params.xmssHeight →
@@ -2727,7 +2728,7 @@ private theorem forsLeafQ_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
 private theorem forsParent_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
     (evalHash : Bytes → Digest) (hgood : goodSeedConst k.publicKey.seed)
     (role : Phase) (s : Stateless.Site) (hs : s.keypair < 2 ^ 32)
-    (h i : Nat) (hle : h ≤ Params.forsHeight) (hi : i < 2 ^ 32) (l r : Node)
+    (h i : Nat) (hle : h ≤ Params.forsHeight) (hi2 : 2 * i < 2 ^ 32) (l r : Node)
     (hr : 0 < h → h ≤ Params.forsHeight →
       r = (Oracle.tree (forsLeafQ .signing k.publicKey.seed k.skSeed s)
         (Oracle.forsParent (query .signing) k.publicKey.seed s) (h - 1) (2 * i + 1)).read evalHash) :
@@ -2757,6 +2758,7 @@ private theorem forsParent_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
     rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
     exact this
   subst hh
+  have hi : i < 2 ^ 32 := by omega
   have hiEq : i = i' := by
     have := congrArg UInt32.toNat hw3
     simp only [UInt32.toNat_ofNat'] at this
@@ -2771,7 +2773,7 @@ private theorem forsParent_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
   have hsEq : s = s' := by cases s; cases s'; simp_all
   subst hsEq
   rw [← hrEq]
-  exact hr hp' hle'
+  exact ⟨hle, hi2, hr hp' hle⟩
 
 private theorem forsTree_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
     (evalHash : Bytes → Digest) (hgood : goodSeedConst k.publicKey.seed)
@@ -2790,7 +2792,7 @@ private theorem forsTree_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
       apply auditRowPred_bind (forsTree_row_spec k keyTrace evalHash hgood s hs h (2 * i) (by omega) hi20)
       apply auditRowPred_bind (forsTree_row_spec k keyTrace evalHash hgood s hs h (2 * i + 1) (by omega) hi21)
       apply forsParent_row_spec k keyTrace evalHash hgood .signing s hs (h + 1) i hle
-        (by have : 2 ^ (32 - (h + 1)) ≤ 2 ^ 32 := Nat.pow_le_pow_right (by omega) (by omega); omega)
+        (Nat.lt_of_lt_of_le hi20 (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _)))
       intro _ _
       rfl
 
@@ -2884,7 +2886,7 @@ private theorem recoverForest_row_spec (k : StatefulSecretKey) (keyTrace : Trace
         have hlen' : h + 1 + xs.length ≤ 13 := by
           simp only [Params.forsHeight, List.length_cons] at hlen; omega
         have hi2 : i / 2 < 2 ^ 17 := by omega
-        have hi32 : i / 2 < 2 ^ 32 := by omega
+        have hi32 : 2 * (i / 2) < 2 ^ 32 := by omega
         split
         · next heven =>
             have h2i : 2 * (i / 2) = i := by omega
@@ -3813,6 +3815,75 @@ theorem game_row_spec {l : Layout} (hdepth : l.depth = 8) {b : Budget} {A : Adve
   have haudit2 : tr = ((game l b A e r).audit evalHash).2 := congrArg Prod.snd haudit.symm
   rw [haudit2] at hrow
   exact auditRowPred_mem hgame row hrow hpriv
+
+/-- Normalize the parent alternative of honestEdge_of_slAddr at a known
+    FORS path or sibling. The private row bounds exclude height 14 and
+    the second preimage of doubling modulo 2^32. -/
+theorem PrivateRowSpec.fors_parent_step
+    {k : StatefulSecretKey} {keyTrace : Trace} {H : Bytes → Digest} {a : Bytes}
+    (spec : PrivateRowSpec k keyTrace H a)
+    {s : Stateless.Site} (hkp : s.keypair < 2^32)
+    {h q j : Nat} (hh : h ≤ Params.forsHeight) (hj : j < 2^32)
+    (path : j = q ∨ j = (if q % 2 = 0 then q + 1 else q - 1))
+    {kp height i : Nat} {v r : Node} (pos : 0 < height)
+    (role : StatelessRole.forsTree s.keypair.toUInt32 h.toUInt32 j.toUInt32 =
+      .forsTree kp.toUInt32 (height - 1).toUInt32 (2 * i).toUInt32)
+    (child : a = paddedSeed k.publicKey.seed ++ statelessAddressBytes s.position
+      (.forsTree kp.toUInt32 height.toUInt32 i.toUInt32) ++ (v.val ++ r.val)) :
+    h < Params.forsHeight ∧ j = 2 * (q / 2) ∧
+      (j = q ↔ q % 2 = 0) ∧
+      a = paddedSeed k.publicKey.seed ++ statelessAddressBytes s.position
+        (.forsTree s.keypair.toUInt32 (h + 1).toUInt32 (q / 2).toUInt32) ++
+        (v.val ++ r.val) ∧
+      r = (Oracle.tree (forsLeafQ .signing k.publicKey.seed k.skSeed s)
+        (Oracle.forsParent (query .signing) k.publicKey.seed s) h
+          (2 * (q / 2) + 1)).read H := by
+  have nc : ¬ IsControlOrRootInput k.publicKey.seed a := by
+    intro hctrl
+    have alen : a.length = 118 := by
+      have hp : (paddedSeed k.publicKey.seed).length = 64 := by
+        simp [paddedSeed, k.publicKey.seed.property]
+      have ha : (statelessAddressBytes s.position
+          (.forsTree kp.toUInt32 height.toUInt32 i.toUInt32)).length = 22 := rfl
+      rw [child]
+      simp [hp,ha,v.property,r.property]
+    rcases hctrl with ⟨p,m,c,eq⟩ | ⟨x,y,hx,hy,eq⟩ | ⟨_,_,_,eq⟩ |
+        ⟨_,_,_,_,eq⟩ | ⟨_,_,eq⟩
+    · have hp : (paddedSeed k.publicKey.seed).length = 64 := by
+        simp [paddedSeed, k.publicKey.seed.property]
+      have ha : (addressBytes p .grind).length = 22 := rfl
+      simp [eq,grindInput,hp,ha,m.property] at alen
+    · simp [eq,hx,hy,k.publicKey.seed.property] at alen
+    all_goals
+      exact addr_tag_ne_of_padded rfl rfl (by
+        simp [statelessAddressBytes,addressBytes,packAddress_tag,
+          StatelessRole.fields,StatefulRole.fields]) (child.symm.trans eq)
+  obtain ⟨hk,ht,hi⟩ := StatelessRole.forsTree.inj role
+  have ht' : height.toUInt32 = (h + 1).toUInt32 := by
+    apply UInt32.toNat_inj.mp
+    have eq := congrArg UInt32.toNat ht
+    simp only [UInt32.toNat_ofNat'] at eq ⊢
+    calc
+      _ = ((height - 1) % 2^32 + 1) % 2^32 := by
+        rw [Nat.mod_add_mod, Nat.sub_add_cancel pos]
+      _ = _ := by rw [← eq, Nat.mod_add_mod]
+  let p := i % 2^32
+  have hp : p < 2^32 := Nat.mod_lt _ (by decide)
+  have hp' : p.toUInt32 = i.toUInt32 := by
+    apply UInt32.toNat_inj.mp
+    simp [p, UInt32.toNat_ofNat']
+  rw [← hk,ht',← hp'] at child
+  obtain ⟨top,small,right⟩ := (spec nc).2.2.2.2.1 s (h+1) p v r (Nat.succ_pos _)
+    (by simp only [Params.forsHeight] at hh; omega) hkp hp child
+  have dbl : j = 2 * p := by
+    have eq := congrArg UInt32.toNat hi
+    simp only [UInt32.toNat_ofNat',Nat.mod_eq_of_lt hj] at eq
+    rw [Nat.mul_mod, Nat.mod_eq_of_lt (by decide : 2 < 2^32)] at eq
+    exact eq.trans (Nat.mod_eq_of_lt small)
+  have hpq : p = q / 2 ∧ (j = q ↔ q % 2 = 0) := by
+    split at path <;> omega
+  rw [hpq.1] at child right dbl
+  exact ⟨top,dbl,hpq.2,child,right⟩
 
 /-! ### 3b. `honestEdge_published_imp_released` and `prior_hit_not_released_earlier` -/
 

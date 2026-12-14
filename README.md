@@ -7,12 +7,12 @@ Formal verification of **BIP SHRINCS** (hybrid stateful/stateless hash-based sig
 | Metric | Value |
 |---|---|
 | Toolchain | Lean `4.36.0` (core Lean 4, zero Mathlib dependency) |
-| Lean source files | `270+` `.lean` modules |
-| Lines of Lean code | `~44,200` LOC |
-| Proved theorems & lemmas | `1,940+` |
+| Lean source files | `395` `.lean` modules |
+| Lines of Lean code | `~86,400` LOC |
+| Proved theorems & lemmas | `3,220+` |
 | Proof hygiene | `0` `sorry` · `0` custom `axiom` (audited against `{propext, Quot.sound, Classical.choice}`) |
 | Checked Bitcoin profile arithmetic | `14` depth-8 UXMSS & BXMSS usage profiles |
-| Build & audit | `520+` Lake jobs (`warningAsError = true` on `Checks`) |
+| Build & audit | `789` Lake jobs (`warningAsError = true` on `Checks`) |
 
 ---
 
@@ -25,7 +25,7 @@ Formal verification of **BIP SHRINCS** (hybrid stateful/stateless hash-based sig
 - **Hash-input binding & address domain separation** — Concrete collision/preimage witness extraction for FXMSS, XMSS, FORS, and WOTS+C/WOTS-TW openings, plus address injectivity and cross-path disjointness ([Statements/Binding.lean](Statements/Binding.lean), [Proofs/Address.lean](Proofs/Address.lean), [Proofs/WotsBinding.lean](Proofs/WotsBinding.lean)).
 - **WOTS+C grinding failure bounds** — Proves exact valid-word count and fresh-output exhaustion probability `< 2^-1450`, plus adaptive multi-search failure `< 2^-1396` under up to `1,024` exposed counters per search and `2^32` searches ([Proofs/GrindingFailure.lean](Proofs/GrindingFailure.lean), [Proofs/AdaptiveGrinding.lean](Proofs/AdaptiveGrinding.lean)).
 - **Actual-run provenance, disclosure DAG & alias classification** — Byte-level provenance for keygen (292,368 UXMSS / 419,326 BXMSS distinct raw calls) and all adaptive signing segments, acyclic byte DAG, 16-byte source injection, exact stateless replay vs. alias classification, and disclosure schedule monotonicity ([Tests/Phase10.lean](Tests/Phase10.lean), [Proofs/StatelessAliasClassification.lean](Proofs/StatelessAliasClassification.lean), [Proofs/CausalDisclosure.lean](Proofs/CausalDisclosure.lean)).
-- **Classical random-oracle (ROM) reduction and 14 profile certificates** — The adaptive mixed-path SUF-CMA reduction and depth-8 profile arithmetic are checked. The released no-hit residual is bounded; numerical first-hidden-hit and fresh-prequery bounds remain explicit premises, as does the concrete SHA-256 comparison ([Statements/BitcoinProfiles.lean](Statements/BitcoinProfiles.lean), [Statements/ReleasedProfile.lean](Statements/ReleasedProfile.lean), [Tests/Phase11.lean](Tests/Phase11.lean), [Tests/Phase12.lean](Tests/Phase12.lean)).
+- **Classical random-oracle (ROM) reduction and 14 profile certificates (Phases 11–12 closed)** — Proves the unconditional ideal-oracle adaptive mixed-path SUF-CMA bound `bitcoin_profile_rom_closed` across all 14 depth-8 UXMSS & BXMSS Bitcoin profiles (`jointProfileBits_valid`: 87/87/85/85/84/84/57/57/43/43/31/31/16/16 bits), discharging `rhoReleased`, `rhoFresh`, `PriorPrivateDrawPrefix`, `PriorHitContained`, and stateless/stateful publication exclusion ([Statements/ProfileFinal.lean](Statements/ProfileFinal.lean), [Proofs/PriorHitMass.lean](Proofs/PriorHitMass.lean), [Proofs/PriorHitNotReleasedAll.lean](Proofs/PriorHitNotReleasedAll.lean), [Tests/Phase11.lean](Tests/Phase11.lean), [Tests/Phase12.lean](Tests/Phase12.lean)), modulo only the explicit `SHAComparison` assumption.
 - **Python verifier refinement & native CLI interop** — Universal equivalence of the source-shaped Python `base_2b` loop and hand-translated Python verifier with the Lean spec, backed by differential CLI checks against the pinned BIP Python reference ([Proofs/PythonVerifier.lean](Proofs/PythonVerifier.lean), [Scheme/PythonBase2b.lean](Scheme/PythonBase2b.lean), [Integration/Bitcoin.lean](Integration/Bitcoin.lean)).
 - **Quantum search components** — Coherent shared-oracle hybrid lemmas, `2^-70` eight-key hidden-input search certificate, and `2^-92` public-key-aware single-draw UXMSS search bound ([Statements/QuantumHiddenSearch.lean](Statements/QuantumHiddenSearch.lean), [Proofs/QuantumUxDraw.lean](Proofs/QuantumUxDraw.lean)).
 
@@ -33,8 +33,7 @@ Formal verification of **BIP SHRINCS** (hybrid stateful/stateless hash-based sig
 
 ## Out of Scope / Explicit Trust Boundaries
 
-- **Open classical ROM obligations (Phases 11–12)** — Close the actual-game first-hidden-hit numerator and the fresh-prequery residual before calling the 14 numerical profile results unconditional within the ideal-oracle model.
-- **Concrete SHA-256 cryptographic assumption (`SHAComparison`)** — The classical security theorems are proved in the ideal random-oracle model; transferring to concrete SHA-256 remains an explicit distinguishing assumption.
+- **Concrete SHA-256 cryptographic assumption (`SHAComparison`)** — The classical security theorems are completely closed in the ideal random-oracle model (`bitcoin_profile_rom_closed`); transferring from the ideal random oracle to concrete SHA-256 remains an explicit distinguishing assumption.
 - **Full adaptive multi-key QROM forgery reduction** — Quantum proofs cover component search bounds (`2^-70` / `2^-92`), not a full adaptive multi-key post-quantum forgery theorem.
 - **Formal CPython execution semantics** — Verifier refinement covers the hand-translated verifier and source-shaped `base_2b` loop plus differential tests, not a formal semantics of CPython itself.
 - **Production C/Rust & SHA-256 implementation refinement** — Vendored Lean SHA-256 is checked against known-answer tests, not FIPS-level C/assembly verification (unlike `libshrincs`'s narrower VST proof for a single WOTS+C leaf).

@@ -1,5 +1,6 @@
 import Proofs.PriorDrawChunk
 import Proofs.BadSeedMass
+import Proofs.PriorHitNotReleasedAll
 
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay DigestSpace
@@ -195,5 +196,50 @@ theorem winningJointStopWorld_bound_of_contained
     _ = total n q *
         ((1 + 5 + 2 * b.hash + q * (q - 1 + 10) +
           2 * q * (4 * b.hash)) * 2^128) := congrArg (total n q * ·) arith
+
+/-- Every prior private draw hit on a good key and good tape lies in the
+    publish-stopped public query prefix `qs_prior`. -/
+theorem priorHitContained
+    {l : Layout} (hdepth : l.depth = 8) {b : Budget} {A : Adversary n} {q : Nat} :
+    PriorHitContained l b A q := by
+  intro e r ds _ hgood idx _ hhit
+  rcases hhit with ⟨_, pk, t, x, tr, last, pubBefore, pubEntry, pubAfter, _firstIdx,
+    within, pref, firstRow, beforeDraw, afterDraw, run, hpubSplit, hpubOrd, hpubMem,
+    _, hdrawSplit, _, _, hbfd, hprefTrace, hfirstNc, hchunk, hedge, hpubFresh, stopPast, role, stopDisj⟩
+  dsimp only at *
+  refine ⟨within, ?_⟩
+  obtain ⟨suffix, hrowSplit⟩ := beforeFreshDraw_sample_row within hbfd run
+  rw [hprefTrace] at hrowSplit
+  have hfirstEq := (List.cons.inj (List.append_cancel_left (hdrawSplit.symm.trans hrowSplit))).1
+  have hfirstIn : firstRow.input = pref.input := by rw [hfirstEq]
+  have hfirstOut : firstRow.output = ds[idx]'within := by rw [hfirstEq]
+  have hfirstMem : firstRow ∈ tr := by rw [hdrawSplit]; simp
+  have hpkSeed : pk.seed = seedNode (splitSeed e).2.2 := by
+    letI : HashSemantics := world last
+    have hpk0 := sampled_game_public_key run
+    have hseedEq := joined_public_seed (splitSeed e) l
+    rw [join_split_seed] at hseedEq
+    rw [hpk0, hseedEq]
+  have hstop : letI : HashSemantics := world last
+      (jointStopped (released pk (bitcoinSchedule l b A e r))
+        (game l b A e r) ⟨[], ds⟩ []).isStop = true := by
+    rcases stopDisj with h | h <;> simp [h, JointOutcome.isStop]
+  have hnc : ¬ IsControlOrRootInput pk.seed pref.input := by
+    rw [← hfirstIn, hpkSeed]; exact hfirstNc
+  have hexclude : letI : HashSemantics := world last
+      ∀ ev ∈ bitcoinSchedule l b A e r, ev.1 ≤ pubBefore.length →
+        ∀ z, signed ev = some z →
+          truncate16 (ds[idx]'within) ∉ sigNodes z.signature ∧
+          pref.input ∉ inputs evalHash (inspect pk z) := by
+    intro ev hevMem hevClk z hsigned
+    have hex := prior_hit_not_released_earlier hdepth run hgood stopDisj
+      (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using hpubSplit) hpubOrd rfl
+      (fun row hrow hord heq => hpubFresh (List.mem_map.mpr ⟨row, List.mem_filter.mpr ⟨hrow, hord⟩, heq⟩))
+      hfirstMem (hpkSeed ▸ hfirstNc) (hpkSeed ▸ hfirstOut ▸ hedge)
+      ev hevMem hevClk z hsigned
+    simpa only [hfirstOut, hfirstIn] using hex
+  exact qs_prior_contains_chunk_of_no_publication run
+    (List.getElem?_eq_getElem within) hbfd hpubSplit hpubOrd hpubMem hpubFresh hchunk
+    hstop hnc hexclude
 
 end Shrincs.Security.ROM.FirstHidden
