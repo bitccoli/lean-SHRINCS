@@ -4,6 +4,8 @@ import Proofs.ZeroSfRoot
 import Statements.StatelessZeroSfRoot
 import Proofs.MultiKeyProfile
 import Statements.MultiKeyProfile
+import Model.Checksigmux
+import Proofs.Checksigmux
 
 namespace Shrincs.Tests.Phase13
 
@@ -28,7 +30,18 @@ run_elab
       ``Security.MultiKey.decode_encode,
       ``Security.MultiKey.encode_decode,
       ``Security.MultiKey.mkWorlds_eq_tapes_countP,
-      ``Security.MultiKey.bitcoin_multikey_rom_closed] do
+      ``Security.MultiKey.bitcoin_multikey_rom_closed,
+      ``Checksigmux.reserved_flag_checksig_succeeds,
+      ``Checksigmux.reserved_flag_checksigVerify_succeeds,
+      ``Checksigmux.reserved_flag_checksigAdd_succeeds,
+      ``Checksigmux.reserved_flag_checks_succeed,
+      ``Checksigmux.defined_flag_requires_verify_and_budget,
+      ``Checksigmux.execChecksigVerify_budget_strict_decrease,
+      ``Checksigmux.execChecksigAdd_budget_strict_decrease,
+      ``Checksigmux.sighash_default_rejected,
+      ``Checksigmux.shrincs_fits_0xc2_not_0xc0,
+      ``Checksigmux.shrincs_ctx_separation,
+      ``Checksigmux.shrincs_0xc2_cold_cost] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
