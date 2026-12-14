@@ -34,6 +34,7 @@ private def signingCase (tooLong : Bool) (loc : Option Location) (sf sl : Except
     | .error e => return .error e
     | .ok f => return .ok (← stateless f)
 
+omit [HashSemantics] in
 private theorem signingCase_cost (H : Bytes → Digest) (bad loc sf sl stateful stateless S L)
     (hs : ∀ p f, calls H (stateful p f) ≤ S) (hl : ∀ f, calls H (stateless f) ≤ L) :
     calls H (signingCase bad loc sf sl stateful stateless) ≤ S*loc.isSome.toNat + L*loc.isNone.toNat := by
@@ -76,7 +77,7 @@ theorem interaction {k b n t a u x ok}
     | finish y =>
       simp only [interact,shrincs_audit,Option.some.injEq,Prod.mk.injEq] at out
       obtain ⟨rfl,rfl,_⟩ := out
-      simp only [interact,map_calls,bind_calls,pure_calls,Nat.add_zero]
+      simp only [interact,bind_calls,pure_calls,Nat.add_zero]
       have := verify_calls y.message y.signature y.context k.publicKey.bytes
       omega
     | hash bs next =>
@@ -107,7 +108,7 @@ theorem interaction {k b n t a u x ok}
 def drawCap (l : Layout) (b : Budget) :=
   keyCap l + (sfCap l * b.stateful + slCap * b.stateless + b.hash + (1+b.stateful+b.stateless)*134659)
 
-private theorem body_calls {k : StatefulSecretKey} {b : Budget} {a : Program} {n t x ok}
+theorem body_calls {k : StatefulSecretKey} {b : Budget} {a : Program} {n t x ok}
     (out : (interact k b n {} a).read evalHash = some (t,x,ok))
     (budget : within b k.publicKey t x = true) :
     calls evalHash (interact k b n {} a >>= ROM.finish k.publicKey) ≤

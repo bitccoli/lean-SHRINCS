@@ -1,4 +1,5 @@
 import Proofs.ZeroSfRoot
+import Proofs.ZeroSfKeyOnly
 import Statements.ProfileArithmetic
 import Statements.BitcoinProfiles
 
@@ -214,5 +215,189 @@ theorem zeroSf_statelessOnly_of_stateless_branch [HashSemantics]
     _ = samples coins * (S + (5 + q) * 2^128 + slack) * domain.length^q := by
           unfold total
           exact hreorg2 (samples coins) (domain.length^q) S ((5 + q) * 2^128) slack 0
+
+attribute [local irreducible] Wallet.reserve List.finRange
+
+/-- Ideal-oracle allowance for the unconditional zero-signing-query (`b = ⟨0, 0, 65536⟩`)
+    `sf_root = 0^16` security bound. -/
+def zeroSfZeroQueryAllowance (l : Layout) (b : Budget) : Nat :=
+  let q := Work.drawCap l b
+  let m := b.hash + 134659
+  (q + (q - Work.topTreeDraws) + Work.topTreeDraws * m) * 2^128
+
+/-- Unconditional ideal-oracle bound for `zeroSfGame` when `b.stateful = 0` and
+    `b.stateless = 0`: every stateful win hits `0^16`, and every stateless win
+    must recover `pk.slRoot` (`ds[287742]`) via tail collision, secret-key
+    collision, or prefix-draw collision. -/
+theorem zeroSf_zeroQuery_ideal_bound [HashSemantics]
+    (l : Layout) (b : Budget) (hbSf : b.stateful = 0) (hbSl : b.stateless = 0)
+    (A : Adversary coins) (q : Nat) (hcap : q = Work.drawCap l b)
+    (hle : Work.topTreeDraws ≤ q) :
+    (jointWorlds coins q).countP (zeroSfWin l b A) * domain.length ≤
+      total coins q * zeroSfZeroQueryAllowance l b := by
+  have hsplit :
+      (jointWorlds coins q).countP (zeroSfWin l b A) ≤
+        (jointWorlds coins q).countP (zeroSfStatefulWin l b A) +
+          (jointWorlds coins q).countP (zeroSfStatelessWin l b A) := by
+    have hcongr : (jointWorlds coins q).countP (zeroSfWin l b A) =
+        (jointWorlds coins q).countP
+          (fun w => zeroSfStatefulWin l b A w || zeroSfStatelessWin l b A w) :=
+      List.countP_congr (fun w _ => by simp only [zeroSfWin_split])
+    rw [hcongr]
+    exact countP_or_le _ _ _
+  have hsl :
+      (jointWorlds coins q).countP (zeroSfStatelessWin l b A) ≤
+        (jointWorlds coins q).countP (fun w => zeroSfTailEvent w.2.2) +
+          ((jointWorlds coins q).countP (zeroSfSkEvent l b A) +
+            (jointWorlds coins q).countP (zeroSfPrefixEvent l b A)) := by
+    have hle1 : (jointWorlds coins q).countP (zeroSfStatelessWin l b A) ≤
+        (jointWorlds coins q).countP
+          (fun w => zeroSfTailEvent w.2.2 ||
+            (zeroSfSkEvent l b A w || zeroSfPrefixEvent l b A w)) := by
+      refine List.countP_mono_left ?_
+      intro w hw hwin
+      have hwLen : Work.topTreeDraws ≤ w.2.2.length := by
+        rw [mem_jointWorlds_draws_len hw]
+        exact hle
+      classical
+      unfold zeroSfStatelessWin at hwin
+      cases hgs : (zeroSfGame l b A w.1 w.2.1).sample ⟨[], w.2.2⟩ with
+      | none =>
+          rw [hgs] at hwin
+          exact False.elim (Bool.false_ne_true hwin)
+      | some res =>
+        rcases res with ⟨⟨pk, mres⟩, tr, last⟩
+        rw [hgs] at hwin
+        dsimp only [] at hwin
+        cases mres with
+        | none => exact False.elim (Bool.false_ne_true hwin)
+        | some val =>
+          rcases val with ⟨t, x, ok⟩
+          cases ok with
+          | false => exact False.elim (Bool.false_ne_true hwin)
+          | true =>
+            dsimp only [] at hwin
+            have h1 : @within (world last) b pk t x = true := by
+              cases hA : @within (world last) b pk t x
+              · simp [hA] at hwin
+              · rfl
+            have htag : x.signature.head? = some 255 := by
+              by_cases ht : x.signature.head? = some 255
+              · exact ht
+              · simp [ht] at hwin
+            obtain ⟨dMid, hdMid, hcases⟩ :=
+              zeroSf_zeroQuery_win_cases hbSf hbSl hwLen hgs h1 htag
+            rcases hcases with htail | hsk | hpref
+            · have htTrue : zeroSfTailEvent w.2.2 = true := by
+                unfold zeroSfTailEvent
+                rw [hdMid]
+                exact List.any_eq_true.mpr (by
+                  obtain ⟨d, hd, htr⟩ := htail
+                  exact ⟨d, hd, decide_eq_true htr⟩)
+              simp only [htTrue, Bool.true_or]
+            · have hskTrue : zeroSfSkEvent l b A w = true := by
+                unfold zeroSfSkEvent
+                rw [hdMid]
+                exact List.any_eq_true.mpr (by
+                  obtain ⟨a, ha, heq⟩ := hsk
+                  exact ⟨a, ha, decide_eq_true heq⟩)
+              simp only [hskTrue, Bool.true_or, Bool.or_true]
+            · have hprTrue : zeroSfPrefixEvent l b A w = true := by
+                unfold zeroSfPrefixEvent
+                rw [hdMid]
+                exact List.any_eq_true.mpr (by
+                  obtain ⟨d, hd, a, ha, heq⟩ := hpref
+                  exact ⟨d, hd, List.any_eq_true.mpr ⟨a, ha, decide_eq_true heq⟩⟩)
+              simp only [hprTrue, Bool.or_true]
+    exact Nat.le_trans hle1
+      (Nat.le_trans (countP_or_le _ _ _)
+        (Nat.add_le_add_left (countP_or_le _ _ _) _))
+  have hmul :
+      (jointWorlds coins q).countP (zeroSfWin l b A) * domain.length ≤
+        (jointWorlds coins q).countP (zeroSfStatefulWin l b A) * domain.length +
+          ((jointWorlds coins q).countP (fun w => zeroSfTailEvent w.2.2) * domain.length +
+            ((jointWorlds coins q).countP (zeroSfSkEvent l b A) * domain.length +
+              (jointWorlds coins q).countP (zeroSfPrefixEvent l b A) * domain.length)) := by
+    have hcount := Nat.le_trans hsplit (Nat.add_le_add_left hsl _)
+    have hm := Nat.mul_le_mul_right domain.length hcount
+    simpa only [Nat.add_mul] using hm
+  have hsf := zeroSf_stateful_branch_bound (coins := coins) l b A q
+  have htl := hitTail_bound coins q hle
+  have hsk := hitSk_bound l b A q hle
+  have hpr := hitPrefix_bound l b A q hle
+  have hsum :
+      (jointWorlds coins q).countP (zeroSfWin l b A) * domain.length ≤
+        total coins q * (q * 2^128) +
+          (total coins q * ((q - Work.topTreeDraws) * 2^128) +
+            (total coins q * ((b.hash + 134659) * 2^128) +
+              total coins q * (287742 * ((b.hash + 134659) * 2^128)))) :=
+    Nat.le_trans hmul
+      (Nat.add_le_add hsf (Nat.add_le_add htl (Nat.add_le_add hsk hpr)))
+  refine Nat.le_trans hsum ?_
+  apply Nat.le_of_eq
+  subst hcap
+  unfold zeroSfZeroQueryAllowance
+  let T := total coins (Work.drawCap l b)
+  let q0 := Work.drawCap l b
+  let m := b.hash + 134659
+  change T * (q0 * 2^128) + (T * ((q0 - Work.topTreeDraws) * 2^128) +
+      (T * (m * 2^128) + T * (287742 * (m * 2^128)))) =
+    T * ((q0 + (q0 - Work.topTreeDraws) + Work.topTreeDraws * m) * 2^128)
+  have h1m : m * 2^128 + 287742 * (m * 2^128) = Work.topTreeDraws * m * 2^128 := by
+    calc m * 2^128 + 287742 * (m * 2^128)
+        = 1 * (m * 2^128) + 287742 * (m * 2^128) := by rw [Nat.one_mul]
+      _ = (1 + 287742) * (m * 2^128) := (Nat.add_mul 1 287742 (m * 2^128)).symm
+      _ = Work.topTreeDraws * m * 2^128 := by
+          rw [show (1 + 287742 : Nat) = Work.topTreeDraws from rfl, Nat.mul_assoc]
+  rw [← Nat.mul_add T (m * 2^128) (287742 * (m * 2^128)), h1m,
+    ← Nat.mul_add, ← Nat.mul_add, ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_assoc]
+
+/-- Concrete-parameter check: for both depth-8 layouts under `zeroQueryBudget`,
+    the unconditional zero-query allowance fits below `2^165` (`* 2^91 < 2^256`,
+    giving > 91 bits of security). -/
+theorem zeroSf_zero_query_bits_valid (shape : TreeShape) :
+    zeroSfZeroQueryAllowance (Profiles.layout shape) zeroQueryBudget * 2^91 < 2^256 := by
+  cases shape <;> decide
+
+/-- Unconditional ideal-oracle and concrete SHA-256 ROM theorem for the
+    `FND-000853` zero-signing-query (`b = ⟨0, 0, 65536⟩`, `sf_root = 0^16`) case,
+    taking only `zeroSfSHAComparison` as a hypothesis. -/
+theorem zeroSf_zero_query_rom_closed [HashSemantics]
+    (shape : TreeShape) (coins : Nat) (code : List Machine.Op) (slack : Nat)
+    (sha :
+      zeroSfSHAComparison (Profiles.layout shape) zeroQueryBudget
+        code Profiles.limits coins slack) :
+    let l := Profiles.layout shape
+    let b := zeroQueryBudget
+    zeroSfWinsCount l b (Machine.adversary (n := coins) code Profiles.limits) * 2^256 ≤
+      samples coins * (zeroSfZeroQueryAllowance l b + slack) := by
+  let l := Profiles.layout shape
+  let b := zeroQueryBudget
+  let q := Work.drawCap l b
+  let A := Machine.adversary (n := coins) code Profiles.limits
+  have hle : Work.topTreeDraws ≤ q := by
+    cases shape <;> decide
+  have hsha : zeroSfWinsCount l b A * domain.length^q * domain.length ≤
+      (jointWorlds coins q).countP (zeroSfWin l b A) * domain.length +
+        total coins q * slack := by
+    exact sha
+  have hideal : (jointWorlds coins q).countP (zeroSfWin l b A) * domain.length ≤
+      total coins q * zeroSfZeroQueryAllowance l b :=
+    zeroSf_zeroQuery_ideal_bound l b rfl rfl A q rfl hle
+  have hsum := Nat.le_trans hsha (Nat.add_le_add_right hideal _)
+  have hpos : 0 < domain.length^q := Nat.pow_pos (by rw [domain_length]; decide)
+  have hreorg : ∀ s d a c : Nat, s * d * a + s * d * c = s * (a + c) * d := by
+    intro s d a c
+    simp only [Nat.add_mul, Nat.mul_add]
+    ac_rfl
+  apply Nat.le_of_mul_le_mul_right (c := domain.length^q) _ hpos
+  calc
+    zeroSfWinsCount l b A * 2^256 * domain.length^q
+        = zeroSfWinsCount l b A * domain.length^q * domain.length := by
+          rw [domain_length, Nat.mul_right_comm]
+    _ ≤ total coins q * zeroSfZeroQueryAllowance l b + total coins q * slack := hsum
+    _ = samples coins * (zeroSfZeroQueryAllowance l b + slack) * domain.length^q := by
+          unfold total
+          exact hreorg (samples coins) (domain.length^q) (zeroSfZeroQueryAllowance l b) slack
 
 end Shrincs.Security.ROM.ZeroSfRoot

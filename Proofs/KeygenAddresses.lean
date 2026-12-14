@@ -1168,4 +1168,60 @@ theorem bx_public_same {sk₁ sk₂ prf₁ prf₂ seed : Node} {l : Layout}
   exact (Option.some.inj a).symm
 
 
+abbrev topTreeDraws : Nat := 287743
+
+theorem top_tree_audit_length (H : Bytes → Digest) (seed sk : Node) (p : Position) :
+    ((Oracle.tree (slLeaf (query .keygen) seed sk p)
+      (slParent (query .keygen) seed p) 9 0).audit H).2.length = topTreeDraws := by
+  let sl := Oracle.tree (slLeaf (query .keygen) seed sk p) (slParent (query .keygen) seed p) 9 0
+  have size := top_size p 9 0
+  rw [← top_tree_addresses H .keygen seed sk p 9 0] at size
+  simp only [addresses, List.length_map] at size
+  change (sl.audit H).2.length + 1 = 287744 at size
+  exact show (sl.audit H).2.length = 287743 by omega
+
+theorem top_tree_unique_inputs (H : Bytes → Digest) (seed sk : Node) (p : Position) :
+    ((Oracle.tree (slLeaf (query .keygen) seed sk p)
+      (slParent (query .keygen) seed p) 9 0).audit H).2.map Entry.input |>.Nodup := by
+  have distinct := top_tree_unique H .keygen seed sk p
+  change (List.map (inputAddress ∘ Entry.input)
+    ((Oracle.tree (slLeaf (query .keygen) seed sk p)
+      (slParent (query .keygen) seed p) 9 0).audit H).2).Nodup at distinct
+  rw [← List.map_map] at distinct
+  exact (List.pairwise_map.mp distinct).imp (fun ne eq => ne (congrArg inputAddress eq))
+
+theorem top_tree_tape_and_root (seed sk : Node) (p : Position)
+    (ds : List Digest) (length : topTreeDraws ≤ ds.length) :
+    ∃ root tr last,
+      (Oracle.tree (slLeaf (query .keygen) seed sk p)
+        (slParent (query .keygen) seed p) 9 0).sample ⟨[], ds⟩ = some (root, tr, last) ∧
+      tr.length = topTreeDraws ∧
+      last.fresh = ds.drop topTreeDraws ∧
+      tr.map Entry.output = ds.take topTreeDraws ∧
+      (ds[287742]?.map truncate16) = some root := by
+  let sl := Oracle.tree (slLeaf (query .keygen) seed sk p) (slParent (query .keygen) seed p) 9 0
+  obtain ⟨root, tr, rest, last, run, len, _, labels⟩ :=
+    audit_fresh_tape sl topTreeDraws (fun H =>
+      ⟨top_tree_audit_length H seed sk p, top_tree_unique_inputs H seed sk p⟩) ds length
+  obtain ⟨_, _, last2, run2, hf⟩ :=
+    audit_fresh_tape_suffix sl topTreeDraws (fun H =>
+      ⟨top_tree_audit_length H seed sk p, top_tree_unique_inputs H seed sk p⟩) ds length
+  rw [run] at run2
+  cases run2
+  let H := (ROM.world last).digest
+  have au := ROM.sampled_audit run
+  have value : sl.read H = root := by
+    have v := congrArg Prod.fst au
+    rw [audit_read] at v
+    exact v
+  have trace : (sl.audit H).2 = tr := congrArg Prod.snd au
+  have getSL := top_last H seed sk p
+  change ((sl.audit H).2.getLast?.map fun e => truncate16 e.output) = some (sl.read H) at getSL
+  rw [List.getLast?_eq_getElem?, trace, len, value] at getSL
+  have byte : (ds.take topTreeDraws)[287742]? = ds[287742]? := by
+    rw [List.getElem?_take]; rfl
+  refine ⟨root, tr, last, run, len, hf, labels, ?_⟩
+  rw [← byte, ← labels, List.getElem?_map, Option.map_map]
+  exact getSL
+
 end Shrincs.Security.Work

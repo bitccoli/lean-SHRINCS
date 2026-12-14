@@ -1,6 +1,7 @@
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
 import Proofs.ZeroSfRoot
+import Proofs.ZeroSfKeyOnly
 import Statements.StatelessZeroSfRoot
 import Proofs.MultiKeyProfile
 import Statements.MultiKeyProfile
@@ -25,6 +26,11 @@ run_elab
       ``Security.ROM.ZeroSfRoot.zeroSf_stateful_and_badSeed_bound,
       ``Security.ROM.ZeroSfRoot.zeroSf_profile_bits_valid,
       ``Security.ROM.ZeroSfRoot.zeroSf_statelessOnly_of_stateless_branch,
+      ``Security.ROM.ZeroSfRoot.verifyStateless_preimage_input,
+      ``Security.ROM.ZeroSfRoot.zeroSf_zeroQuery_win_cases,
+      ``Security.ROM.ZeroSfRoot.zeroSf_zeroQuery_ideal_bound,
+      ``Security.ROM.ZeroSfRoot.zeroSf_zero_query_bits_valid,
+      ``Security.ROM.ZeroSfRoot.zeroSf_zero_query_rom_closed,
       ``Security.MultiKey.signStep_sameNonDirect,
       ``Security.MultiKey.classicalRun_project_eq,
       ``Security.MultiKey.classicalWinner_project_wins,
@@ -50,7 +56,10 @@ run_elab
       ``Security.RogueMbs.zeroNode_not_wotsValid,
       ``Security.RogueMbs.rogue_stateful_mbs_of_grind_equal,
       ``Security.RogueMbs.table_prefix_fiber,
-      ``Security.RogueMbs.adaptive_mbs_collision_bound] do
+      ``Security.RogueMbs.adaptive_mbs_collision_bound,
+      ``Security.RogueMbs.wotsValidNodeCount_exact,
+      ``Security.RogueMbs.wotsValidNodeCount_ratio,
+      ``Security.RogueMbs.domain_wotsValid_density] do
     for axiomName in ← Lean.collectAxioms name do
       unless allowed.contains axiomName do
         throwError "{name} depends on unexpected axiom {axiomName}"
