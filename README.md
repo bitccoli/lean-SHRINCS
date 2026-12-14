@@ -58,6 +58,8 @@ python3 scripts/check_bitcoin_wallet.py --bips /path/to/bips
 python3 scripts/check_costs.py --bips /path/to/bips
 ```
 
-See [COVERAGE_TRACKER.md](COVERAGE_TRACKER.md) for detailed module-by-module proof status and [lakefile.toml](lakefile.toml) for audited check targets.
+See [COVERAGE_TRACKER.md](COVERAGE_TRACKER.md) for detailed module-by-module proof status, [lakefile.toml](lakefile.toml) for audited check targets, and [LICENSE](LICENSE) (MIT).
+
+The pinned `SHRINCS/bips` PR #2407 commit `7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de` has `bip-XXXX/impl/shrincs.py` and `bip-XXXX/docs/state.md` byte-identical to `SHRINCS/shrincs-bip` at `4a01ad55578d83931ffa4b29f6a8931691725a12` (`shrincs.review` `baseline/R1`).
 
 The [E-SHRINCS reuse note](ETHEREUM_REUSE.md) maps the Ethereum rolling-key proposal to the Bitcoin proof work and lists the additional account-lifecycle obligations for a separate Ethereum formalization.
