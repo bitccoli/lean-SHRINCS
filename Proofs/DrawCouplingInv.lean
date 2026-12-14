@@ -126,6 +126,35 @@ theorem DrawSignInv.outside_of_no_hidden
       simp [hidden, ord, invisR, cachedR]
     exact Bool.false_ne_true (noHitR.symm.trans contra)
 
+/-- Cached-side refinement of `outside_of_no_hidden`: `releaseL` only needs to be
+    `false` on forbidden keys cached on `sL`, and `releaseR` on those cached on `sR`. -/
+theorem DrawSignInv.outside_of_no_hidden_cached
+    {a₀ : Bytes} {dL dR : Digest}
+    {forbidden : List Bytes} {pairs : List (Bytes × Bytes)}
+    {sL sR : Table} {pastL pastR : Trace}
+    (inv : DrawSignInv a₀ dL dR forbidden pairs sL sR pastL pastR)
+    (releaseL releaseR : Disclosure)
+    (unreleasedL : ∀ a ∈ forbidden, sL.answers.lookup a ≠ none → releaseL pastL a = false)
+    (unreleasedR : ∀ a ∈ forbidden, sR.answers.lookup a ≠ none → releaseR pastR a = false)
+    (role : Phase) (ord : ordinary role = true) (a : Bytes)
+    (noHitL : hidden releaseL pastL sL role a = false)
+    (noHitR : hidden releaseR pastR sR role a = false) :
+    a ∉ forbidden := by
+  intro member
+  rcases inv.forbCached a member with cachedL | cachedR
+  · have absentL := public_any_false_of_unseen' pastL a (inv.rel.forbiddenUnseenL a member)
+    have invisL : visible releaseL pastL a = false := by
+      simp [visible, unreleasedL a member (Option.isSome_iff_ne_none.mp cachedL), absentL]
+    have contra : hidden releaseL pastL sL role a = true := by
+      simp [hidden, ord, invisL, cachedL]
+    exact Bool.false_ne_true (noHitL.symm.trans contra)
+  · have absentR := public_any_false_of_unseen' pastR a (inv.rel.forbiddenUnseenR a member)
+    have invisR : visible releaseR pastR a = false := by
+      simp [visible, unreleasedR a member (Option.isSome_iff_ne_none.mp cachedR), absentR]
+    have contra : hidden releaseR pastR sR role a = true := by
+      simp [hidden, ord, invisR, cachedR]
+    exact Bool.false_ne_true (noHitR.symm.trans contra)
+
 /-- Single ordinary query step under `DrawSignInv`. -/
 theorem DrawSignInv.ordinary_step
     {a₀ : Bytes} {dL dR : Digest}

@@ -225,7 +225,7 @@ private theorem countP_fin384_of_prf_fiber (P : Fin (2^384) → Bool) (K : Nat)
   rw [hpairsLen, Nat.mul_comm] at hbound
   exact hbound
 
-private theorem countP_jointWorlds_of_entropy_bound
+theorem countP_jointWorlds_of_entropy_bound
     (coins q K : Nat) (P : Trial coins → Bool)
     (hbound : ∀ (r : Fin coins) (ds : List Digest), ds ∈ draws domain q →
       (List.finRange (2^384)).countP (fun e => P (e, r, ds)) ≤ K * 2^256) :
@@ -297,7 +297,7 @@ private theorem countP_jointWorlds_of_entropy_bound
     _ = total coins q * (K * 2^128) := by
         simp [total, samples]
 
-private theorem countP_jointWorlds_of_draws_bound
+theorem countP_jointWorlds_of_draws_bound
     (coins q K : Nat) (P : Trial coins → Bool)
     (hbound : ∀ (e : Fin (2^384)) (r : Fin coins),
       (draws domain q).countP (fun ds => P (e, r, ds)) * domain.length ≤
@@ -563,7 +563,7 @@ theorem winningJointStopWorld_bound_of_prior
                   have hpz : pZero w = true := by simp [pZero, hnz]
                   simp only [hpz, ↓reduceIte]; omega
               | true =>
-                  rcases winningJointStopWorld_classified hev with hsk | hprf | ⟨idx, hlt, hfut⟩ | ⟨idx, hlt, hpri⟩
+                  rcases winningJointStopWorld_classified (by omega : l.depth < 255) hev with hsk | hprf | ⟨idx, hlt, hfut⟩ | ⟨idx, hlt, hpri⟩
                   · have h1 : pSk w = true := by simp [pSk, hnz, hsk]
                     simp only [h1, ↓reduceIte]; omega
                   · have h2 : pPrf w = true := by simp [pPrf, hnz, hprf]
@@ -666,11 +666,11 @@ theorem winningJointStopWorld_bound_of_prior_prefix
         have hpri : PriorPrivateDrawHit l b A idx (e, r, ds) := by
           simpa only [priorPrivateDrawBool, decide_eq_true_eq] using hpriB
         obtain ⟨hwin, _, _, _, _, _, _, pubEntry, _, _, within, _, _, _, _,
-          _, _, _, hmemQ, _, _, _, _, _, _, hchunk⟩ := hpri
+          _, _, _, hmemQ, _, _, _, _, _, _, _, hchunk⟩ := hpri
         refine ⟨idx, hidx, ?_⟩
         rw [List.getElem?_eq_getElem within]
         simp only [W, qs, hwin, hpriB, ↓reduceIte, Bool.true_and, decide_eq_true_eq]
-        exact List.mem_flatMap.mpr ⟨pubEntry.input, List.mem_eraseDups.mpr hmemQ, hchunk⟩
+        exact List.mem_flatMap.mpr ⟨pubEntry.input, List.mem_eraseDups.mpr hmemQ, hchunk.1⟩
       have hslot := draws_stopChunk_slot_bound q b.hash W qs
         (fun idx hidx rest hlen d₁ d₂ => by
           by_cases h1 : priorPrivateDrawBool l b A idx (e, r, insertAt idx d₁ rest) = true

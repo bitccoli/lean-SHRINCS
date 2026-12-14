@@ -1,4 +1,5 @@
 import Proofs.JointStopReduction
+import Proofs.PriorHitMass
 import Statements.ProfileJoint
 
 namespace Shrincs.Security.ROM.FirstHidden
@@ -7,6 +8,12 @@ open Shared DigestSpace
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4096
 set_option exponentiation.threshold 512
+
+/-- Joint-stop allowance including the five exceptional public seeds and
+    bad-draw tape prefixes. -/
+def jointStopAllowanceFull (b : Budget) (q : Nat) : Nat :=
+  (1 + 5 + 2 * b.hash + q * (q - 1 + 10) +
+    2 * q * (4 * b.hash)) * 2^128
 
 /-- Single remaining ideal-oracle coupling obligation for prior private draws:
     for fixed key entropy (with nonzero public seed), adversary coins, and
@@ -90,5 +97,35 @@ theorem bitcoin_profile_of_prior_prefix
   have hq : Work.bxKeygenDraws ≤ q := profile_q_ge_bxKeygenDraws shape use
   have hjoint := winningJointStopWorld_bound_of_prior_prefix l depth b A q hq priorPrefix
   exact bitcoin_profile_of_joint_stop shape use coins code (jointStopAllowance b q) slack hjoint sha
+
+/-- The fourteen Bitcoin profile bounds need one remaining structural
+    containment theorem, in addition to the explicit SHA comparison. All
+    finite ideal-oracle event allowances are discharged. -/
+theorem bitcoin_profile_of_contained
+    (shape : TreeShape) (use : Profiles.Usage)
+    (coins : Nat) (code : List Machine.Op) (slack : Nat)
+    (contained :
+      PriorHitContained (Profiles.layout shape) (Profiles.budget use)
+        (Machine.adversary (n := coins) code Profiles.limits)
+        (Profiles.certificate shape use).1)
+    (sha : SHAComparison (Profiles.layout shape) (Profiles.budget use)
+      code Profiles.limits coins slack) :
+    let l := Profiles.layout shape
+    let b := Profiles.budget use
+    let q := (Profiles.certificate shape use).1
+    let J := jointStopAllowanceFull b q
+    winsCount l b (Machine.adversary (n := coins) code Profiles.limits) * 2^256 ≤
+      samples coins *
+        (J + (2^128 + J) + 2^128 +
+          q * q * (2^128 + forestFiber b.stateless) + slack) := by
+  let l := Profiles.layout shape
+  let b := Profiles.budget use
+  let q := (Profiles.certificate shape use).1
+  let A := Machine.adversary (n := coins) code Profiles.limits
+  have depth : l.depth = 8 := by cases shape <;> decide
+  have hq : Work.bxKeygenDraws ≤ q := profile_q_ge_bxKeygenDraws shape use
+  have hjoint := winningJointStopWorld_bound_of_contained l depth b A q hq contained
+  exact bitcoin_profile_of_joint_stop shape use coins code
+    (jointStopAllowanceFull b q) slack hjoint sha
 
 end Shrincs.Security.ROM.FirstHidden

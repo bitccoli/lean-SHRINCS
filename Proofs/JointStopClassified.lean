@@ -63,7 +63,16 @@ def PriorPrivateDrawHit (l : Layout) (b : Budget) (A : Adversary n)
     ordinary firstRow.phase = false ∧
     beforeFreshDraw (game l b A w.1 w.2.1) ⟨[], w.2.2⟩ idx = some pref ∧
     pref.trace = beforeDraw ∧
-    truncate16 (w.2.2[idx]'within) ∈ stopChunks pubEntry.input
+    ¬ IsControlOrRootInput (seedNode (splitSeed w.1).2.2) firstRow.input ∧
+    truncate16 (w.2.2[idx]'within) ∈ stopChunks pubEntry.input ∧
+    HonestEdge (seedNode (splitSeed w.1).2.2) firstRow.input (truncate16 (w.2.2[idx]'within)) pubEntry.input ∧
+    pubEntry.input ∉ (pubBefore.filter (fun e => ordinary e.phase)).map Entry.input ∧
+    (∃ stopPast role,
+      letI : HashSemantics := world last
+      jointStopped (released pk (bitcoinSchedule l b A w.1 w.2.1))
+        (game l b A w.1 w.2.1) ⟨[], w.2.2⟩ [] = .hiddenHit stopPast role pubEntry.input ∨
+      jointStopped (released pk (bitcoinSchedule l b A w.1 w.2.1))
+        (game l b A w.1 w.2.1) ⟨[], w.2.2⟩ [] = .prequeryReuse stopPast role pubEntry.input)
 
 /-- Generalize `winning_hit_seedSk_query_fiber` from `actualHit` to
     `winningJointStopWorld` using `sampledJointQueries_winning_joint_budget`. -/
@@ -334,7 +343,7 @@ private theorem future_prefix_block_budget
     `traceStopChunks`, or a prior private draw whose truncated output appears
     in `stopChunks` of the stopping public input. -/
 theorem winningJointStopWorld_classified
-    {l : Layout} {b : Budget} {A : Adversary n} {w : Trial n}
+    {l : Layout} (hdepth : l.depth < 255) {b : Budget} {A : Adversary n} {w : Trial n}
     (event : winningJointStopWorld l b A w = true) :
     winningJointSeedSk l b A w = true ∨
     winningJointSeedPrf l b A w = true ∨
@@ -368,10 +377,10 @@ theorem winningJointStopWorld_classified
       have hprodTr : prodIdx < tr.length := by rw [split]; simp; omega
       have htrProd : tr[prodIdx]'hprodTr = earlier := by
         simpa [split, List.getElem_append_left hprodLt] using hprodEq
-      have hbacked := sampled_game_private_row_stopChunkBacked run hprodTr
+      have hbacked := sampled_game_private_row_stopChunkBacked hdepth run hprodTr
         (by rw [htrProd]; exact earlierPriv)
       rw [htrProd, earlierInput] at hbacked
-      rcases hbacked with hsk | hprf | ⟨parent, hparentTake, hparentPriv, hparentChunk⟩
+      rcases hbacked with hsk | hprf | ⟨parent, hparentTake, hparentPriv, hparentNc, hparentChunk, hparentEdge⟩
       · left
         simp only [winningJointSeedSk, event, Bool.true_and, List.any_eq_true]
         exact ⟨a, List.mem_eraseDups.mpr aMem, hsk⟩
@@ -389,15 +398,19 @@ theorem winningJointStopWorld_classified
         have hparentTr : parent < tr.length := by omega
         have htakeGet : (tr.take prodIdx)[parent]'hparentTake = tr[parent]'hparentTr :=
           List.getElem_take
-        rw [htakeGet] at hparentPriv hparentChunk
-        obtain ⟨pubBefore, pubEntry, pubAfter, pubSplit, pubOrd, pubInput, _⟩ :=
+        rw [htakeGet] at hparentPriv hparentNc hparentChunk hparentEdge
+        obtain ⟨pubBefore, pubEntry, pubAfter, pubSplit, pubOrd, pubInput, pubFresh⟩ :=
           joint_stop_first_public_use release run stopDisj
         have hchunkPub : truncate16 (tr[parent]'hparentTr).output ∈ stopChunks pubEntry.input := by
           rw [pubInput]; exact hparentChunk
-        obtain ⟨firstIdx, firstRow, beforeDraw, afterDraw, hfirstLe, hsplit, hlen, _, houtEq, hpriv,
+        obtain ⟨firstIdx, firstRow, beforeDraw, afterDraw, hfirstLe, hsplit, hlen, hinpEq, houtEq, hpriv,
           ⟨idx, within, pref, hbfd, hprefTr, hdsEq⟩, htiming⟩ :=
           joint_stop_predecessor_timing release run stopDisj pubSplit pubOrd
             hparentLtStop (List.getElem?_eq_getElem hparentTr) hparentPriv
+        have hfirstNc : ¬ IsControlOrRootInput (seedNode (splitSeed e).2.2) firstRow.input := by
+          rw [hinpEq]; exact hparentNc
+        have hfirstEdge : HonestEdge (seedNode (splitSeed e).2.2) firstRow.input (truncate16 (ds[idx]'within)) pubEntry.input := by
+          rw [hinpEq, pubInput, ← hdsEq, houtEq]; exact hparentEdge
         have hchunkDs : truncate16 (ds[idx]'within) ∈ stopChunks pubEntry.input := by
           rw [← hdsEq, houtEq]; exact hchunkPub
         rcases htiming with hfuture | hprior
@@ -420,7 +433,8 @@ theorem winningJointStopWorld_classified
           refine ⟨idx, within, event, pk, t, x, tr, last, pubBefore, pubEntry, pubAfter,
             firstIdx, within, pref, firstRow, beforeDraw, afterDraw,
             run, pubSplit, pubOrd, pubInput.symm ▸ aMem, hprior, hsplit, hlen, hpriv,
-            hbfd, hprefTr, hchunkDs⟩
+            hbfd, hprefTr, hfirstNc, hchunkDs, hfirstEdge, pubInput.symm ▸ pubFresh,
+            stopPast, role, pubInput ▸ stopDisj⟩
   | prequeryReuse stopPast role a =>
       have stopDisj : jointStopped release (game l b A e r) ⟨[], ds⟩ [] = .hiddenHit stopPast role a ∨
           jointStopped release (game l b A e r) ⟨[], ds⟩ [] = .prequeryReuse stopPast role a := Or.inr hjs
@@ -439,10 +453,10 @@ theorem winningJointStopWorld_classified
       have hrowTr : stopPast.length < tr.length := by rw [split]; simp; omega
       have htrRow : tr[stopPast.length]'hrowTr = row := by
         simp [split, ← hblen]
-      have hbacked := sampled_game_private_row_stopChunkBacked run hrowTr
+      have hbacked := sampled_game_private_row_stopChunkBacked hdepth run hrowTr
         (by rw [htrRow, rowRole]; exact hprivRole)
       rw [htrRow, rowInput] at hbacked
-      rcases hbacked with hsk | hprf | ⟨parent, hparentTake, hparentPriv, hparentChunk⟩
+      rcases hbacked with hsk | hprf | ⟨parent, hparentTake, hparentPriv, hparentNc, hparentChunk, hparentEdge⟩
       · left
         simp only [winningJointSeedSk, event, Bool.true_and, List.any_eq_true]
         exact ⟨a, List.mem_eraseDups.mpr aMem, hsk⟩
@@ -456,15 +470,19 @@ theorem winningJointStopWorld_classified
         have hparentTr : parent < tr.length := by omega
         have htakeGet : (tr.take stopPast.length)[parent]'hparentTake = tr[parent]'hparentTr :=
           List.getElem_take
-        rw [htakeGet] at hparentPriv hparentChunk
-        obtain ⟨pubBefore, pubEntry, pubAfter, pubSplit, pubOrd, pubInput, _⟩ :=
+        rw [htakeGet] at hparentPriv hparentNc hparentChunk hparentEdge
+        obtain ⟨pubBefore, pubEntry, pubAfter, pubSplit, pubOrd, pubInput, pubFresh⟩ :=
           joint_stop_first_public_use release run stopDisj
         have hchunkPub : truncate16 (tr[parent]'hparentTr).output ∈ stopChunks pubEntry.input := by
           rw [pubInput]; exact hparentChunk
-        obtain ⟨firstIdx, firstRow, beforeDraw, afterDraw, hfirstLe, hsplit, hlen, _, houtEq, hpriv,
+        obtain ⟨firstIdx, firstRow, beforeDraw, afterDraw, hfirstLe, hsplit, hlen, hinpEq, houtEq, hpriv,
           ⟨idx, within, pref, hbfd, hprefTr, hdsEq⟩, htiming⟩ :=
           joint_stop_predecessor_timing release run stopDisj pubSplit pubOrd
             hparentLtStop (List.getElem?_eq_getElem hparentTr) hparentPriv
+        have hfirstNc : ¬ IsControlOrRootInput (seedNode (splitSeed e).2.2) firstRow.input := by
+          rw [hinpEq]; exact hparentNc
+        have hfirstEdge : HonestEdge (seedNode (splitSeed e).2.2) firstRow.input (truncate16 (ds[idx]'within)) pubEntry.input := by
+          rw [hinpEq, pubInput, ← hdsEq, houtEq]; exact hparentEdge
         have hchunkDs : truncate16 (ds[idx]'within) ∈ stopChunks pubEntry.input := by
           rw [← hdsEq, houtEq]; exact hchunkPub
         rcases htiming with hfuture | hprior
@@ -487,6 +505,7 @@ theorem winningJointStopWorld_classified
           refine ⟨idx, within, event, pk, t, x, tr, last, pubBefore, pubEntry, pubAfter,
             firstIdx, within, pref, firstRow, beforeDraw, afterDraw,
             run, pubSplit, pubOrd, pubInput.symm ▸ aMem, hprior, hsplit, hlen, hpriv,
-            hbfd, hprefTr, hchunkDs⟩
+            hbfd, hprefTr, hfirstNc, hchunkDs, hfirstEdge, pubInput.symm ▸ pubFresh,
+            stopPast, role, pubInput ▸ stopDisj⟩
 
 end Shrincs.Security.ROM.FirstHidden

@@ -116,18 +116,201 @@ theorem ListStrictNodeRel.swap_map {e : Fin (2^384)} {rest : List Digest} {dL dR
   | [], _ :: _, h => False.elim h
   | _ :: _, [], h => False.elim h
 
+/-- `HitsAtFreshLen BadAnchor targetLen p s` holds iff executing `p` from table `s`
+    reaches a fresh draw when `s.fresh.length = targetLen` whose call is either
+    ordinary or satisfies `BadAnchor`. -/
+def HitsAtFreshLen (BadAnchor : Bytes → Prop) (targetLen : Nat) : Query α → Table → Prop
+  | .done _, _ => False
+  | .ask role a next, s =>
+      match s.answers.lookup a with
+      | some d => HitsAtFreshLen BadAnchor targetLen (next d) s
+      | none =>
+          match s.fresh with
+          | [] => False
+          | d :: rest =>
+              (s.fresh.length = targetLen ∧ (ordinary role = true ∨ BadAnchor a)) ∨
+              HitsAtFreshLen BadAnchor targetLen (next d) ⟨(a, d) :: s.answers, rest⟩
+
+theorem HitsAtFreshLen.bind_left {BadAnchor : Bytes → Prop} {targetLen : Nat}
+    {p : Query α} {f : α → Query β} {s : Table}
+    (h : HitsAtFreshLen BadAnchor targetLen p s) :
+    HitsAtFreshLen BadAnchor targetLen (p >>= f) s := by
+  induction p generalizing s with
+  | done _ => exact False.elim h
+  | ask role a next ih =>
+      simp only [Bind.bind, Query.bind, HitsAtFreshLen] at h ⊢
+      cases hlook : s.answers.lookup a with
+      | some d =>
+          simp only [hlook] at h ⊢
+          exact ih d h
+      | none =>
+          simp only [hlook] at h ⊢
+          cases hfr : s.fresh with
+          | nil => simp [hfr] at h
+          | cons d rest =>
+              simp only [hfr] at h ⊢
+              rcases h with h1 | h2
+              · exact Or.inl h1
+              · exact Or.inr (ih d h2)
+
+theorem HitsAtFreshLen.bind_right {BadAnchor : Bytes → Prop} {targetLen : Nat}
+    {p : Query α} {f : α → Query β} {s nextTable : Table} {v : α} {tr : Trace}
+    (run : p.sample s = some (v, tr, nextTable))
+    (h : HitsAtFreshLen BadAnchor targetLen (f v) nextTable) :
+    HitsAtFreshLen BadAnchor targetLen (p >>= f) s := by
+  induction p generalizing s tr with
+  | done v' =>
+      simp only [Query.sample, Option.some.injEq, Prod.mk.injEq] at run
+      rcases run with ⟨rfl, _, rfl⟩
+      exact h
+  | ask role a next ih =>
+      simp only [Query.sample] at run
+      simp only [Bind.bind, Query.bind, HitsAtFreshLen]
+      cases hlook : s.answers.lookup a with
+      | some d =>
+          have hans : s.answer a = some (d, s) := by simp [Table.answer, hlook]
+          simp only [hans, Bind.bind, Option.bind] at run
+          cases htail : (next d).sample s with
+          | none => simp [htail] at run
+          | some res =>
+              rcases res with ⟨v', tr', last'⟩
+              simp only [htail, Pure.pure, Option.some.injEq, Prod.mk.injEq] at run
+              rcases run with ⟨rfl, _, rfl⟩
+              exact ih d htail
+      | none =>
+          cases hfr : s.fresh with
+          | nil =>
+              have hans : s.answer a = none := by simp [Table.answer, hlook, hfr]
+              simp [hans] at run
+          | cons d rest =>
+              have hans : s.answer a = some (d, ⟨(a, d) :: s.answers, rest⟩) := by
+                simp [Table.answer, hlook, hfr]
+              simp only [hans, Bind.bind, Option.bind] at run
+              cases htail : (next d).sample ⟨(a, d) :: s.answers, rest⟩ with
+              | none => simp [htail] at run
+              | some res =>
+                  rcases res with ⟨v', tr', last'⟩
+                  simp only [htail, Pure.pure, Option.some.injEq, Prod.mk.injEq] at run
+                  rcases run with ⟨rfl, _, rfl⟩
+                  exact Or.inr (ih d htail)
+
+private theorem hitsAtFreshLen_lt_fresh_false {BadAnchor : Bytes → Prop} {targetLen : Nat} :
+    ∀ (p : Query α) (s : Table), s.fresh.length < targetLen →
+      ¬ HitsAtFreshLen BadAnchor targetLen p s
+  | .done _, _, _ => fun h => h
+  | .ask role a next, s, hlt => by
+      intro h
+      simp only [HitsAtFreshLen] at h
+      cases hlook : s.answers.lookup a with
+      | some d =>
+          simp only [hlook] at h
+          exact hitsAtFreshLen_lt_fresh_false (next d) s hlt h
+      | none =>
+          simp only [hlook] at h
+          cases hfr : s.fresh with
+          | nil => simp [hfr] at h
+          | cons d rest =>
+              simp only [hfr] at h hlt
+              rcases h with ⟨heq, _⟩ | hrest
+              · omega
+              · exact hitsAtFreshLen_lt_fresh_false (next d) ⟨(a, d) :: s.answers, rest⟩
+                  (by simp at hlt ⊢; omega) hrest
+
+/-- On any sampled run where `beforeFreshDraw` locates fresh draw `idx` at
+    `firstRow`, if `firstRow` is private and not `BadAnchor`, then
+    `HitsAtFreshLen BadAnchor (s.fresh.length - idx)` is false! -/
+theorem not_hitsAtFreshLen_of_beforeFreshDraw {BadAnchor : Bytes → Prop}
+    {α : Type} (p : Query α) (s : Table) (idx : Nat) (pref : DrawPrefix)
+    (out : α) (tr : Trace) (last : Table) (firstRow : Entry) (after : Trace)
+    (hidx : idx < s.fresh.length)
+    (run : p.sample s = some (out, tr, last))
+    (hbfd : beforeFreshDraw p s idx = some pref)
+    (hsplit : tr = pref.trace ++ firstRow :: after)
+    (hpriv : ordinary firstRow.phase = false)
+    (hnb : ¬ BadAnchor firstRow.input) :
+    ¬ HitsAtFreshLen BadAnchor (s.fresh.length - idx) p s := by
+  induction p generalizing s idx pref tr with
+  | done _ => simp [beforeFreshDraw] at hbfd
+  | ask role a next ih =>
+      intro hhit
+      simp only [HitsAtFreshLen] at hhit
+      simp only [Query.sample] at run
+      cases hlook : s.answers.lookup a with
+      | some d =>
+          have hans : s.answer a = some (d, s) := by simp [Table.answer, hlook]
+          simp only [hlook] at hhit
+          simp only [hans, Bind.bind, Option.bind] at run
+          cases htail : (next d).sample s with
+          | none => simp [htail] at run
+          | some res =>
+              rcases res with ⟨out', restTr, last'⟩
+              simp only [htail, Pure.pure, Option.some.injEq, Prod.mk.injEq] at run
+              rcases run with ⟨rfl, rfl, rfl⟩
+              simp only [beforeFreshDraw, hlook] at hbfd
+              cases hbfd' : beforeFreshDraw (next d) s idx with
+              | none => simp [hbfd'] at hbfd
+              | some pref' =>
+                  simp only [hbfd', Option.map_some, Option.some.injEq] at hbfd
+                  subst hbfd
+                  simp only [List.cons_append, List.cons.injEq] at hsplit
+                  exact ih d s idx pref' restTr hidx htail hbfd' hsplit.2 hhit
+      | none =>
+          simp only [hlook] at hhit
+          cases hfr : s.fresh with
+          | nil => simp [hfr] at hhit
+          | cons d rest =>
+              have hans : s.answer a = some (d, ⟨(a, d) :: s.answers, rest⟩) := by
+                simp [Table.answer, hlook, hfr]
+              simp only [hfr] at hhit hidx
+              simp only [hans, Bind.bind, Option.bind] at run
+              cases htail : (next d).sample ⟨(a, d) :: s.answers, rest⟩ with
+              | none => simp [htail] at run
+              | some res =>
+                  rcases res with ⟨out', restTr, last'⟩
+                  simp only [htail, Pure.pure, Option.some.injEq, Prod.mk.injEq] at run
+                  rcases run with ⟨rfl, rfl, rfl⟩
+                  cases idx with
+                  | zero =>
+                      simp only [beforeFreshDraw, hlook, hfr, ↓reduceIte, Option.some.injEq] at hbfd
+                      subst hbfd
+                      simp only [List.nil_append, List.cons.injEq] at hsplit
+                      rcases hsplit with ⟨rfl, _⟩
+                      rcases hhit with ⟨_, hord | hbad⟩ | hrest
+                      · simp [hpriv] at hord
+                      · exact hnb hbad
+                      · exact hitsAtFreshLen_lt_fresh_false (next d) ⟨(a, d) :: s.answers, rest⟩
+                          (by simp) hrest
+                  | succ k =>
+                      simp only [beforeFreshDraw, hlook, hfr, Nat.succ_ne_zero, ↓reduceIte,
+                        Nat.add_sub_cancel] at hbfd
+                      cases hbfd' : beforeFreshDraw (next d) ⟨(a, d) :: s.answers, rest⟩ k with
+                      | none => simp [hbfd'] at hbfd
+                      | some pref' =>
+                          simp only [hbfd', Option.map_some, Option.some.injEq] at hbfd
+                          subst hbfd
+                          simp only [List.cons_append, List.cons.injEq] at hsplit
+                          rcases hhit with ⟨hlen, _⟩ | hrest
+                          · simp only [List.length_cons] at hlen; omega
+                          · have heqLen : (d :: rest).length - (k + 1) =
+                                (⟨(a, d) :: s.answers, rest⟩ : Table).fresh.length - k := by
+                              simp
+                            rw [heqLen] at hrest
+                            exact ih d ⟨(a, d) :: s.answers, rest⟩ k pref' restTr
+                              (by simp at hidx ⊢; omega) htail hbfd' hsplit.2 hrest
+
 /-! ### 2. `PreDrawInv` and `PostDrawInv` -/
 
 /-- Phase 1 invariant: before the patched draw `idx` has been consumed, both
     tables have identical caches and traces, while their fresh tapes agree on
     a prefix `pre` and suffix `suf` drawn from `rest` around `(dL, dR)`. -/
-structure PreDrawInv (rest : List Digest) (dL dR : Digest)
+structure PreDrawInv (targetLen : Nat) (rest : List Digest) (dL dR : Digest)
     (sL sR : Table) (pastL pastR : Trace) : Prop where
   sameAnswers : sL.answers = sR.answers
   samePast : pastL = pastR
   exact : CacheTraceExact sL pastL
   freshSplit : ∃ pre suf : List Digest,
     sL.fresh = pre ++ dL :: suf ∧ sR.fresh = pre ++ dR :: suf ∧
+    suf.length + 1 = targetLen ∧
     (∀ d ∈ pre, d ∈ rest) ∧ (∀ d ∈ suf, d ∈ rest)
   cacheSub : ∀ a d, sL.answers.lookup a = some d → d ∈ rest
   cacheFixedL : ∀ c, sL.answers.lookup c ≠ none → prequeryReuse pastL .signing c = false →
@@ -145,11 +328,11 @@ structure PostDrawInv (rest : List Digest) (a₀ : Bytes) (dL dR : Digest)
 
 /-- Unified two-phase single-draw invariant covering both pre-draw and post-draw
     execution seamlessly across `Oracle.sign` and `interact`. -/
-def PreOrPostInv (rest : List Digest) (dL dR : Digest)
+def PreOrPostInv (BadAnchor : Bytes → Prop) (targetLen : Nat) (rest : List Digest) (dL dR : Digest)
     (forbidden : List Bytes) (pairs : List (Bytes × Bytes))
     (sL sR : Table) (pastL pastR : Trace) : Prop :=
-  PreDrawInv rest dL dR sL sR pastL pastR ∨
-  ∃ a₀, PostDrawInv rest a₀ dL dR forbidden pairs sL sR pastL pastR
+  PreDrawInv targetLen rest dL dR sL sR pastL pastR ∨
+  ∃ a₀, ¬ BadAnchor a₀ ∧ PostDrawInv rest a₀ dL dR forbidden pairs sL sR pastL pastR
 
 /-! ### 3. Step preservation for `DrawValuesInRest` and `PostDrawInv` -/
 
@@ -294,6 +477,22 @@ theorem PostDrawInv.ordinary_step
   · have ⟨_, nextVals⟩ := valuesInRest_of_answer_common inv.vals a d hne ansL ansR
     exact Or.inr ⟨d, nextL, nextR, ansL, ansR, ⟨nextFull, nextVals⟩⟩
 
+private theorem lookup_after_answer_ne' {s next : Table} {a x : Bytes} {d : Digest}
+    (hans : s.answer a = some (d, next)) (hne : x ≠ a) :
+    next.answers.lookup x = s.answers.lookup x := by
+  unfold Table.answer at hans
+  cases hl : s.answers.lookup a with
+  | some d' =>
+      simp only [hl, Option.some.injEq, Prod.mk.injEq] at hans
+      rw [← hans.2]
+  | none =>
+      cases hf : s.fresh with
+      | nil => simp [hl, hf] at hans
+      | cons d' rest' =>
+          simp only [hl, hf, Option.some.injEq, Prod.mk.injEq] at hans
+          rw [← hans.2]
+          simp [List.lookup, beq_eq_false_iff_ne.mpr hne]
+
 theorem PostDrawInv.private_step
     {rest : List Digest} {a₀ : Bytes} {dL dR : Digest}
     {f : List Bytes} {p : List (Bytes × Bytes)}
@@ -318,12 +517,16 @@ theorem PostDrawInv.private_step
     · have ⟨hd, nextVals⟩ := valuesInRest_of_answer_common inv.vals aL d hne ansL ansR
       exact Or.inr ⟨d, d, nextL, nextR, f, p, Or.inl ⟨rfl, hd⟩, fun _ => rfl, ansL, ansR,
         ⟨⟨nextSign, inv.full.closed.private_common_step role aL d hLR.symm hRL.symm ansL ansR,
-          inv.full.anchorFixL, inv.full.anchorFixR⟩, nextVals⟩⟩
+          inv.full.anchorFixL, inv.full.anchorFixR,
+          fun x hx hlook => inv.full.forbSwapL x hx (by
+            rwa [lookup_after_answer_ne' ansL (fun h => away (h ▸ hx))] at hlook),
+          fun x hx hlook => inv.full.forbSwapR x hx (by
+            rwa [lookup_after_answer_ne' ansR (fun h => away (h ▸ hx))] at hlook)⟩, nextVals⟩⟩
   · obtain ⟨ansL, ansR, nextSign⟩ := inv.full.sign.private_anchor_step role priv
     exact Or.inr ⟨dL, dR, sL, sR, f, p, Or.inr ⟨rfl, rfl⟩,
       fun h => by rcases h with h | h <;> exact absurd rfl h, ansL, ansR,
       ⟨⟨nextSign, inv.full.closed.private_anchor_step role inv.full.anchorFixL inv.full.anchorFixR,
-        inv.full.anchorFixL, inv.full.anchorFixR⟩, inv.vals⟩⟩
+        inv.full.anchorFixL, inv.full.anchorFixR, inv.full.forbSwapL, inv.full.forbSwapR⟩, inv.vals⟩⟩
   · obtain ⟨d, ansL, ansR, nextSign⟩ := inv.full.sign.private_paired_cached_step role priv aL aR hmem
     have hrel : StrictDigestRel rest dL dR d d := by
       by_cases hne : aL = a₀
@@ -341,15 +544,61 @@ theorem PostDrawInv.private_step
         exact Or.inl ⟨rfl, ansL.1 ▸ inv.vals.cacheSubL aL d' hne hL'⟩
     exact Or.inr ⟨d, d, sL, sR, f, p, hrel, fun _ => rfl, ansL, ansR,
       ⟨⟨nextSign, inv.full.closed.private_paired_cached_step role aL aR d hmem,
-        inv.full.anchorFixL, inv.full.anchorFixR⟩, inv.vals⟩⟩
-  · rcases inv.full.sign.private_paired_fresh_step role priv aL aR missL missR with
-        hnone | ⟨d, nextL, nextR, ansL, ansR, nextSign⟩
-    · exact Or.inl hnone
-    · have ⟨hd, nextVals⟩ := valuesInRest_of_answer_paired inv.vals aL aR d missL missR ansL ansR
-      exact Or.inr ⟨d, d, nextL, nextR, aL :: aR :: f, (aL, aR) :: p, Or.inl ⟨rfl, hd⟩, fun _ => rfl,
-        ansL, ansR,
-        ⟨⟨nextSign, inv.full.closed.private_paired_fresh_step role aL aR d hLR hRL ansL ansR,
-          inv.full.anchorFixL, inv.full.anchorFixR⟩, nextVals⟩⟩
+        inv.full.anchorFixL, inv.full.anchorFixR, inv.full.forbSwapL, inv.full.forbSwapR⟩, inv.vals⟩⟩
+  · by_cases heq : aL = aR
+    · subst heq
+      have away : aL ∉ f := fun hm => by
+        rcases inv.full.sign.forbCached aL hm with cL | cR
+        · simp [missL] at cL
+        · simp [missR] at cR
+      have hne : aL ≠ a₀ := fun eq => away (eq ▸ inv.full.sign.anchorForb)
+      rcases inv.full.sign.private_common_step role priv aL away with
+          hnone | ⟨d, nextL, nextR, ansL, ansR, nextSign⟩
+      · exact Or.inl hnone
+      · have ⟨hd, nextVals⟩ := valuesInRest_of_answer_common inv.vals aL d hne ansL ansR
+        exact Or.inr ⟨d, d, nextL, nextR, f, p, Or.inl ⟨rfl, hd⟩, fun _ => rfl, ansL, ansR,
+          ⟨⟨nextSign, inv.full.closed.private_common_step role aL d hLR.symm hRL.symm ansL ansR,
+            inv.full.anchorFixL, inv.full.anchorFixR,
+            fun x hx hlook => inv.full.forbSwapL x hx (by
+              rwa [lookup_after_answer_ne' ansL (fun h => away (h ▸ hx))] at hlook),
+            fun x hx hlook => inv.full.forbSwapR x hx (by
+              rwa [lookup_after_answer_ne' ansR (fun h => away (h ▸ hx))] at hlook)⟩, nextVals⟩⟩
+    · rcases inv.full.sign.private_paired_fresh_step role priv aL aR missL missR with
+          hnone | ⟨d, nextL, nextR, ansL, ansR, nextSign⟩
+      · exact Or.inl hnone
+      · have ⟨hd, nextVals⟩ := valuesInRest_of_answer_paired inv.vals aL aR d missL missR ansL ansR
+        refine Or.inr ⟨d, d, nextL, nextR, aL :: aR :: f, (aL, aR) :: p, Or.inl ⟨rfl, hd⟩, fun _ => rfl,
+          ansL, ansR,
+          ⟨⟨nextSign, inv.full.closed.private_paired_fresh_step role aL aR d hLR hRL ansL ansR,
+            inv.full.anchorFixL, inv.full.anchorFixR, ?_, ?_⟩, nextVals⟩⟩
+        · intro x hx hlook
+          by_cases hxaL : x = aL
+          · subst hxaL; exact Or.inr (by rw [← hLR]; exact Ne.symm heq)
+          · have hlook' : sL.answers.lookup x ≠ none := by
+              rwa [lookup_after_answer_ne' ansL hxaL] at hlook
+            simp only [List.mem_cons] at hx
+            rcases hx with rfl | rfl | hxf
+            · exact absurd rfl hxaL
+            · by_cases haRf : x ∈ f
+              · exact inv.full.forbSwapL x haRf hlook'
+              · have hsame := inv.full.sign.rel.away.lookup x haRf
+                rw [missR] at hsame
+                exact absurd hsame hlook'
+            · exact inv.full.forbSwapL x hxf hlook'
+        · intro x hx hlook
+          by_cases hxaR : x = aR
+          · subst hxaR; exact Or.inr (by rw [← hRL]; exact heq)
+          · have hlook' : sR.answers.lookup x ≠ none := by
+              rwa [lookup_after_answer_ne' ansR hxaR] at hlook
+            simp only [List.mem_cons] at hx
+            rcases hx with rfl | rfl | hxf
+            · by_cases haLf : x ∈ f
+              · exact inv.full.forbSwapR x haLf hlook'
+              · have hsame := inv.full.sign.rel.away.lookup x haLf
+                rw [missL] at hsame
+                exact absurd hsame.symm hlook'
+            · exact absurd rfl hxaR
+            · exact inv.full.forbSwapR x hxf hlook'
 
 /-! ### 4. Step preservation & transition for `PreDrawInv` -/
 
@@ -378,22 +627,22 @@ private theorem prequeryReuse_cons_ord_fresh' (past : Trace) (role : Phase) (a :
   · exact fun x hx _ hxa => hfresh (List.mem_map.mpr ⟨x, hx, hxa⟩)
 
 theorem PreDrawInv.ordinary_step
-    {rest : List Digest} {dL dR : Digest}
+    {targetLen : Nat} {rest : List Digest} {dL dR : Digest}
     {sL sR : Table} {pastL pastR : Trace}
-    (inv : PreDrawInv rest dL dR sL sR pastL pastR)
+    (inv : PreDrawInv targetLen rest dL dR sL sR pastL pastR)
     (role : Phase) (hord : ordinary role = true) (a : Bytes)
-    (notAtZero : sL.answers.lookup a = none → ∀ suf, sL.fresh ≠ dL :: suf) :
+    (notAtZero : sL.answers.lookup a = none → sL.fresh.length ≠ targetLen) :
     ∃ (d : Digest) (nextL nextR : Table),
       sL.answer a = some (d, nextL) ∧
       sR.answer a = some (d, nextR) ∧
-      PreDrawInv rest dL dR nextL nextR (⟨role, a, d⟩ :: pastL) (⟨role, a, d⟩ :: pastR) := by
-  obtain ⟨pre, suf, hfL, hfR, hpre, hsuf⟩ := inv.freshSplit
+      PreDrawInv targetLen rest dL dR nextL nextR (⟨role, a, d⟩ :: pastL) (⟨role, a, d⟩ :: pastR) := by
+  obtain ⟨pre, suf, hfL, hfR, hsufLen, hpre, hsuf⟩ := inv.freshSplit
   cases hlook : sL.answers.lookup a with
   | some d =>
       have hlookR : sR.answers.lookup a = some d := by rw [← inv.sameAnswers]; exact hlook
       refine ⟨d, sL, sR, by simp [Table.answer, hlook], by simp [Table.answer, hlookR],
         ⟨inv.sameAnswers, by rw [inv.samePast], inv.exact.answer role (by simp [Table.answer, hlook]),
-          ⟨pre, suf, hfL, hfR, hpre, hsuf⟩, inv.cacheSub, ?_, ?_⟩⟩
+          ⟨pre, suf, hfL, hfR, hsufLen, hpre, hsuf⟩, inv.cacheSub, ?_, ?_⟩⟩
       · intro c hc hno
         exact inv.cacheFixedL c hc (prequeryReuse_cons_ord_mono' pastL role a c d hord hno)
       · intro c hc hno
@@ -401,7 +650,7 @@ theorem PreDrawInv.ordinary_step
   | none =>
       cases pre with
       | nil =>
-          exact False.elim (notAtZero hlook suf (by simpa using hfL))
+          exact False.elim (notAtZero hlook (by simp [hfL, hsufLen]))
       | cons v pre' =>
           have hlookR : sR.answers.lookup a = none := by rw [← inv.sameAnswers]; exact hlook
           have ansL : sL.answer a = some (v, ⟨(a, v) :: sL.answers, pre' ++ dL :: suf⟩) := by
@@ -418,7 +667,7 @@ theorem PreDrawInv.ordinary_step
             ⟨(a, v) :: sR.answers, pre' ++ dR :: suf⟩, ansL, ansR,
             ⟨by simp [inv.sameAnswers], by rw [inv.samePast],
               inv.exact.answer role ansL,
-              ⟨pre', suf, rfl, rfl, fun d hd => hpre d (List.mem_cons_of_mem _ hd), hsuf⟩,
+              ⟨pre', suf, rfl, rfl, hsufLen, fun d hd => hpre d (List.mem_cons_of_mem _ hd), hsuf⟩,
               ?_, ?_, ?_⟩⟩
           · intro c w hc
             by_cases hca : c = a
@@ -442,19 +691,20 @@ theorem PreDrawInv.ordinary_step
 
 /-- Private query step in `PreDrawInv`: either stays in `PreDrawInv` (returning
     an equal digest in `rest`) or consumes the patched draw `(dL, dR)` and
-    transitions to `PostDrawInv`! -/
+    transitions to `PostDrawInv` (when `¬ BadAnchor a`)! -/
 theorem PreDrawInv.private_step
-    {rest : List Digest} {dL dR : Digest}
+    {BadAnchor : Bytes → Prop} {targetLen : Nat} {rest : List Digest} {dL dR : Digest}
     {sL sR : Table} {pastL pastR : Trace}
-    (inv : PreDrawInv rest dL dR sL sR pastL pastR)
+    (inv : PreDrawInv targetLen rest dL dR sL sR pastL pastR)
     (role : Phase) (priv : ordinary role = false) (a : Bytes)
-    (hfixL : swapDraw dL dR a = a) (hfixR : swapDraw dR dL a = a) :
+    (hfixL : swapDraw dL dR a = a) (hfixR : swapDraw dR dL a = a)
+    (hnb : sL.answers.lookup a = none → sL.fresh.length = targetLen → ¬ BadAnchor a) :
     ∃ (vL vR : Digest) (nextL nextR : Table) (f' : List Bytes) (p' : List (Bytes × Bytes)),
       StrictDigestRel rest dL dR vL vR ∧
       sL.answer a = some (vL, nextL) ∧
       sR.answer a = some (vR, nextR) ∧
-      PreOrPostInv rest dL dR f' p' nextL nextR (⟨role, a, vL⟩ :: pastL) (⟨role, a, vR⟩ :: pastR) := by
-  obtain ⟨pre, suf, hfL, hfR, hpre, hsuf⟩ := inv.freshSplit
+      PreOrPostInv BadAnchor targetLen rest dL dR f' p' nextL nextR (⟨role, a, vL⟩ :: pastL) (⟨role, a, vR⟩ :: pastR) := by
+  obtain ⟨pre, suf, hfL, hfR, hsufLen, hpre, hsuf⟩ := inv.freshSplit
   cases hlook : sL.answers.lookup a with
   | some d =>
       have hlookR : sR.answers.lookup a = some d := by rw [← inv.sameAnswers]; exact hlook
@@ -462,7 +712,7 @@ theorem PreDrawInv.private_step
       refine ⟨d, d, sL, sR, [], [], Or.inl ⟨rfl, hd⟩,
         by simp [Table.answer, hlook], by simp [Table.answer, hlookR], Or.inl ?_⟩
       refine ⟨inv.sameAnswers, by rw [inv.samePast], inv.exact.answer role (by simp [Table.answer, hlook]),
-        ⟨pre, suf, hfL, hfR, hpre, hsuf⟩, inv.cacheSub, ?_, ?_⟩
+        ⟨pre, suf, hfL, hfR, hsufLen, hpre, hsuf⟩, inv.cacheSub, ?_, ?_⟩
       · intro c hc hno
         by_cases hca : c = a
         · subst hca; exact hfixL
@@ -483,7 +733,7 @@ theorem PreDrawInv.private_step
           refine ⟨v, v, ⟨(a, v) :: sL.answers, pre' ++ dL :: suf⟩,
             ⟨(a, v) :: sR.answers, pre' ++ dR :: suf⟩, [], [], Or.inl ⟨rfl, hv⟩, ansL, ansR, Or.inl ?_⟩
           refine ⟨by simp [inv.sameAnswers], by rw [inv.samePast], inv.exact.answer role ansL,
-            ⟨pre', suf, rfl, rfl, fun d hd => hpre d (List.mem_cons_of_mem _ hd), hsuf⟩, ?_, ?_, ?_⟩
+            ⟨pre', suf, rfl, rfl, hsufLen, fun d hd => hpre d (List.mem_cons_of_mem _ hd), hsuf⟩, ?_, ?_, ?_⟩
           · intro c w hc
             by_cases hca : c = a
             · subst hca; simp only [List.lookup, beq_self_eq_true, Option.some.injEq] at hc; exact hc ▸ hv
@@ -529,7 +779,7 @@ theorem PreDrawInv.private_step
               rw [← inv.sameAnswers] at hck
               exact inv.cacheSub c w hck
           refine ⟨dL, dR, ⟨(a, dL) :: sL.answers, suf⟩, ⟨(a, dR) :: sR.answers, suf⟩,
-            [a], [], Or.inr ⟨rfl, rfl⟩, ansL, ansR, Or.inr ⟨a, ?_, hvals⟩⟩
+            [a], [], Or.inr ⟨rfl, rfl⟩, ansL, ansR, Or.inr ⟨a, hnb hlook (by simp [hfL', hsufLen]), ?_, hvals⟩⟩
           rw [← inv.sameAnswers, ← inv.samePast]
           exact hfull
 

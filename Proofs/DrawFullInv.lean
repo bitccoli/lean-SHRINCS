@@ -16,6 +16,24 @@ structure DrawFullInv (a₀ : Bytes) (dL dR : Digest)
   closed : DrawClosed a₀ dL dR forbidden pairs sL sR pastL pastR
   anchorFixL : swapDraw dL dR a₀ = a₀
   anchorFixR : swapDraw dR dL a₀ = a₀
+  forbSwapL : ∀ x ∈ forbidden, sL.answers.lookup x ≠ none → x = a₀ ∨ swapDraw dL dR x ≠ x
+  forbSwapR : ∀ x ∈ forbidden, sR.answers.lookup x ≠ none → x = a₀ ∨ swapDraw dR dL x ≠ x
+
+private theorem lookup_after_answer_ne {s next : Table} {a x : Bytes} {d : Digest}
+    (hans : s.answer a = some (d, next)) (hne : x ≠ a) :
+    next.answers.lookup x = s.answers.lookup x := by
+  unfold Table.answer at hans
+  cases hl : s.answers.lookup a with
+  | some d' =>
+      simp only [hl, Option.some.injEq, Prod.mk.injEq] at hans
+      rw [← hans.2]
+  | none =>
+      cases hf : s.fresh with
+      | nil => simp [hl, hf] at hans
+      | cons d' rest' =>
+          simp only [hl, hf, Option.some.injEq, Prod.mk.injEq] at hans
+          rw [← hans.2]
+          simp [List.lookup, beq_eq_false_iff_ne.mpr hne]
 
 /-- Ordinary query step preserving `DrawFullInv`. -/
 theorem DrawFullInv.ordinary_step
@@ -33,7 +51,11 @@ theorem DrawFullInv.ordinary_step
   · exact Or.inl hnone
   · exact Or.inr ⟨d, nextL, nextR, ansL, ansR,
       ⟨nextSign, inv.closed.ordinary_step inv.sign role hord a d ansL ansR,
-        inv.anchorFixL, inv.anchorFixR⟩⟩
+        inv.anchorFixL, inv.anchorFixR,
+        fun x hx hlook => inv.forbSwapL x hx (by
+          rwa [lookup_after_answer_ne ansL (fun h => away (h ▸ hx))] at hlook),
+        fun x hx hlook => inv.forbSwapR x hx (by
+          rwa [lookup_after_answer_ne ansR (fun h => away (h ▸ hx))] at hlook)⟩⟩
 
 /-- Unified private query step preserving `DrawFullInv`: requires only that
     `(aL, aR)` are mutual `swapDraw` images and neither side has triggered
@@ -60,23 +82,71 @@ theorem DrawFullInv.private_step
     · exact Or.inl hnone
     · exact Or.inr ⟨d, d, nextL, nextR, f, p, Or.inl rfl, fun _ => rfl, ansL, ansR,
         ⟨nextSign, inv.closed.private_common_step role aL d hLR.symm hRL.symm ansL ansR,
-          inv.anchorFixL, inv.anchorFixR⟩⟩
+          inv.anchorFixL, inv.anchorFixR,
+          fun x hx hlook => inv.forbSwapL x hx (by
+            rwa [lookup_after_answer_ne ansL (fun h => away (h ▸ hx))] at hlook),
+          fun x hx hlook => inv.forbSwapR x hx (by
+            rwa [lookup_after_answer_ne ansR (fun h => away (h ▸ hx))] at hlook)⟩⟩
   · obtain ⟨ansL, ansR, nextSign⟩ := inv.sign.private_anchor_step role priv
     exact Or.inr ⟨dL, dR, sL, sR, f, p, Or.inr ⟨rfl, rfl⟩,
       fun h => by rcases h with h | h <;> exact absurd rfl h, ansL, ansR,
       ⟨nextSign, inv.closed.private_anchor_step role inv.anchorFixL inv.anchorFixR,
-        inv.anchorFixL, inv.anchorFixR⟩⟩
+        inv.anchorFixL, inv.anchorFixR, inv.forbSwapL, inv.forbSwapR⟩⟩
   · obtain ⟨d, ansL, ansR, nextSign⟩ := inv.sign.private_paired_cached_step role priv aL aR hmem
     exact Or.inr ⟨d, d, sL, sR, f, p, Or.inl rfl, fun _ => rfl, ansL, ansR,
       ⟨nextSign, inv.closed.private_paired_cached_step role aL aR d hmem,
-        inv.anchorFixL, inv.anchorFixR⟩⟩
-  · rcases inv.sign.private_paired_fresh_step role priv aL aR missL missR with
-        hnone | ⟨d, nextL, nextR, ansL, ansR, nextSign⟩
-    · exact Or.inl hnone
-    · exact Or.inr ⟨d, d, nextL, nextR, aL :: aR :: f, (aL, aR) :: p, Or.inl rfl, fun _ => rfl,
-        ansL, ansR,
-        ⟨nextSign, inv.closed.private_paired_fresh_step role aL aR d hLR hRL ansL ansR,
-          inv.anchorFixL, inv.anchorFixR⟩⟩
+        inv.anchorFixL, inv.anchorFixR, inv.forbSwapL, inv.forbSwapR⟩⟩
+  · by_cases heq : aL = aR
+    · subst heq
+      have away : aL ∉ f := fun hm => by
+        rcases inv.sign.forbCached aL hm with cL | cR
+        · simp [missL] at cL
+        · simp [missR] at cR
+      rcases inv.sign.private_common_step role priv aL away with
+          hnone | ⟨d, nextL, nextR, ansL, ansR, nextSign⟩
+      · exact Or.inl hnone
+      · exact Or.inr ⟨d, d, nextL, nextR, f, p, Or.inl rfl, fun _ => rfl, ansL, ansR,
+          ⟨nextSign, inv.closed.private_common_step role aL d hLR.symm hRL.symm ansL ansR,
+            inv.anchorFixL, inv.anchorFixR,
+            fun x hx hlook => inv.forbSwapL x hx (by
+              rwa [lookup_after_answer_ne ansL (fun h => away (h ▸ hx))] at hlook),
+            fun x hx hlook => inv.forbSwapR x hx (by
+              rwa [lookup_after_answer_ne ansR (fun h => away (h ▸ hx))] at hlook)⟩⟩
+    · rcases inv.sign.private_paired_fresh_step role priv aL aR missL missR with
+          hnone | ⟨d, nextL, nextR, ansL, ansR, nextSign⟩
+      · exact Or.inl hnone
+      · refine Or.inr ⟨d, d, nextL, nextR, aL :: aR :: f, (aL, aR) :: p, Or.inl rfl, fun _ => rfl,
+          ansL, ansR,
+          ⟨nextSign, inv.closed.private_paired_fresh_step role aL aR d hLR hRL ansL ansR,
+            inv.anchorFixL, inv.anchorFixR, ?_, ?_⟩⟩
+        · intro x hx hlook
+          by_cases hxaL : x = aL
+          · subst hxaL; exact Or.inr (by rw [← hLR]; exact Ne.symm heq)
+          · have hlook' : sL.answers.lookup x ≠ none := by
+              rwa [lookup_after_answer_ne ansL hxaL] at hlook
+            simp only [List.mem_cons] at hx
+            rcases hx with rfl | rfl | hxf
+            · exact absurd rfl hxaL
+            · by_cases haRf : x ∈ f
+              · exact inv.forbSwapL x haRf hlook'
+              · have hsame := inv.sign.rel.away.lookup x haRf
+                rw [missR] at hsame
+                exact absurd hsame hlook'
+            · exact inv.forbSwapL x hxf hlook'
+        · intro x hx hlook
+          by_cases hxaR : x = aR
+          · subst hxaR; exact Or.inr (by rw [← hRL]; exact heq)
+          · have hlook' : sR.answers.lookup x ≠ none := by
+              rwa [lookup_after_answer_ne ansR hxaR] at hlook
+            simp only [List.mem_cons] at hx
+            rcases hx with rfl | rfl | hxf
+            · by_cases haLf : x ∈ f
+              · exact inv.forbSwapR x haLf hlook'
+              · have hsame := inv.sign.rel.away.lookup x haLf
+                rw [missL] at hsame
+                exact absurd hsame.symm hlook'
+            · exact absurd rfl hxaR
+            · exact inv.forbSwapR x hxf hlook'
 
 /-- Initialize `DrawFullInv` right after a fresh private draw `a₀` on a shared
     pre-draw table `⟨answers, _⟩`, given that every previously cached private-first
@@ -96,7 +166,8 @@ theorem DrawFullInv.init_at_draw
     DrawFullInv a₀ dL dR [a₀] []
       ⟨(a₀, dL) :: answers, rest⟩ ⟨(a₀, dR) :: answers, rest⟩
       (⟨role, a₀, dL⟩ :: past) (⟨role, a₀, dR⟩ :: past) := by
-  refine ⟨DrawSignInv.init_at_draw priv miss exact (fun e he _ => exact.traceCached e he), ?_, hfixL, hfixR⟩
+  refine ⟨DrawSignInv.init_at_draw priv miss exact (fun e he _ => exact.traceCached e he), ?_, hfixL, hfixR,
+    fun x hx _ => Or.inl (by simpa using hx), fun x hx _ => Or.inl (by simpa using hx)⟩
   refine ⟨fun _ _ h => by simp at h, fun x hx => Or.inl (by simpa using hx), ?_, ?_⟩
   · intro c hlook hno hne
     by_cases hca : c = a₀

@@ -62,6 +62,16 @@ import Tests.Phase11Causal
 import Proofs.DrawSignerDispatch
 import Proofs.DrawSwap
 import Proofs.PreOrPostDispatch
+import Proofs.PriorDrawFiber
+import Proofs.CanonicalStatelessWord
+import Proofs.PriorHitStateless
+import Proofs.PriorHitStatelessGame
+import Proofs.ForsRootsInspect
+import Proofs.PriorBadDrawMass
+import Proofs.PriorDrawGoodFiber
+import Proofs.BadSeedMass
+import Proofs.PriorHitMass
+import Statements.ProfileArithmetic
 
 namespace Shrincs.Tests.Phase11
 open Security Shared ROM FirstHidden
@@ -492,6 +502,70 @@ run_elab
       ``sfSign_phase_coupled,
       ``slSign_phase_coupled,
       ``sign_prepost_coupled,
+      ``fullStopChunks_length_le,
+      ``goodPriorTape_goodPubSeed,
+      ``swapDraw_ne_imp_mem_fullStopChunks,
+      ``qs_prior_prefix_sampledJointQueries,
+      ``qs_prior_comparable,
+      ``alignedFullStopChunks_le_four_blocks,
+      ``sampledJointQueries_winning_full_stop_chunks_budget,
+      ``qs_prior_full_stop_chunks_budget,
+      ``canonical_fullStopChunk_fiber_bound,
+      ``draws_fullStopChunk_slot_bound,
+      ``honest_fors_roots_fixed,
+      ``read_fors_forest,
+      ``read_honest_fors_open,
+      ``honest_fors_query_roots_fixed,
+      ``recoverForest_roots_input_mem,
+      ``forsRootsSpec_of_padded_tag,
+      ``forsRootsSpec_of_rSeed,
+      ``forsRootsSpec_of_hmac,
+      ``recoverForest_forsRootsSpec,
+      ``recoverForest_of_honest_openings,
+      ``slSign_forsRoots_spec,
+      ``keyProgram_forsRoots_spec,
+      ``sfSign_forsRoots_spec,
+      ``game_forsRoots_exact,
+      ``sampled_forsRoots_payload_exact,
+      ``inspect_forsRoots_input_mem,
+      ``honest_stateless_forsRoots_fixed,
+      ``read_fors_forest_verification,
+      ``honest_stateless_inspect_forsRoots_input,
+      ``private_forsRoots_in_honest_inspect,
+      ``badDrawAt_insertAt,
+      ``badDrawTape_bound,
+      ``badDrawJoint_bound,
+      ``goodPriorTape_of_no_bad_draw,
+      ``goodPriorTape_of_badDrawEvent_false,
+      ``beforeFreshDraw_input_of_split,
+      ``qs_prior_comparable_of_good_hits,
+      ``prior_good_hit_fiber_bound,
+      ``prior_good_chunk_coordinate_bound,
+      ``prior_good_chunk_tape_bound,
+      ``prior_good_chunk_joint_bound,
+      ``fixed_low_word_count,
+      ``fixed_public_seed_count,
+      ``badSeedNodes_iff,
+      ``bad_public_seed_count,
+      ``bad_public_seed_joint,
+      ``issued_stateless_forsRoots_replayed,
+      ``xmss_inputs_first_layer,
+      ``xmss_inputs_of_visited_site,
+      ``slTree_contains_visited_xmss,
+      ``inspect_contains_stateless_tree,
+      ``inspect_contains_visited_xmss,
+      ``honest_inspect_contains_visited_xmss,
+      ``issued_stateless_forsRoots_not_unreleased,
+      ``jointPublicQueries_releaseFor_contains_chunk_of_hidden,
+      ``jointPublicQueries_releaseFor_contains_chunk_of_entry,
+      ``sampled_prior_entry_releaseFor_contains_chunk,
+      ``released_false_through_clock,
+      ``priorGoodChunkHit_of_hit,
+      ``prior_private_hit_covered,
+      ``prior_private_hit_bound_of_contained,
+      ``winningJointStopWorld_bound_of_contained,
+      ``bitcoin_profile_of_contained,
+      ``jointProfileBitsFull_valid,
       ``jointProfileBits_valid,
       ``bitcoin_profile_of_prior_prefix,
       ``bitcoin_stopped_profile_direct] do

@@ -8,17 +8,19 @@ set_option exponentiation.threshold 512
 
 /-! ### 1. Phase-indexed `PreOrPostInv` and monotone relations -/
 
-/-- Phase-indexed single-draw invariant: `false` = `PreDrawInv`, `true` = `PostDrawInv`. -/
-def PhaseInv (rest : List Digest) (dL dR : Digest) (isPost : Bool)
+/-- Phase-indexed single-draw invariant: `false` = `PreDrawInv`, `true` = `PostDrawInv` with `¬ BadAnchor a₀`. -/
+def PhaseInv (BadAnchor : Bytes → Prop) (targetLen : Nat)
+    (rest : List Digest) (dL dR : Digest) (isPost : Bool)
     (f : List Bytes) (p : List (Bytes × Bytes))
     (sL sR : Table) (pastL pastR : Trace) : Prop :=
-  if isPost then ∃ a₀, PostDrawInv rest a₀ dL dR f p sL sR pastL pastR
-  else PreDrawInv rest dL dR sL sR pastL pastR
+  if isPost then ∃ a₀, ¬ BadAnchor a₀ ∧ PostDrawInv rest a₀ dL dR f p sL sR pastL pastR
+  else PreDrawInv targetLen rest dL dR sL sR pastL pastR
 
-theorem PhaseInv.to_preOrPost {rest : List Digest} {dL dR : Digest} {isPost : Bool}
+theorem PhaseInv.to_preOrPost {BadAnchor : Bytes → Prop} {targetLen : Nat}
+    {rest : List Digest} {dL dR : Digest} {isPost : Bool}
     {f : List Bytes} {p : List (Bytes × Bytes)} {sL sR : Table} {pastL pastR : Trace}
-    (h : PhaseInv rest dL dR isPost f p sL sR pastL pastR) :
-    PreOrPostInv rest dL dR f p sL sR pastL pastR := by
+    (h : PhaseInv BadAnchor targetLen rest dL dR isPost f p sL sR pastL pastR) :
+    PreOrPostInv BadAnchor targetLen rest dL dR f p sL sR pastL pastR := by
   cases isPost
   · exact Or.inl h
   · exact Or.inr h
@@ -104,7 +106,8 @@ theorem ListNodeRelAt.drop {rest : List Digest} {dL dR : Digest} {b : Bool} :
 
 /-- Phase-tracking coupled execution relation: records whether the patched draw
     has been consumed (`isPost'`) and guarantees `isPost = true → isPost' = true`. -/
-def PhaseCoupled (rest : List Digest) (dL dR : Digest)
+def PhaseCoupled (BadAnchor : Bytes → Prop) (targetLen : Nat)
+    (rest : List Digest) (dL dR : Digest)
     (releaseL releaseR : Disclosure) (isPost : Bool) (R : Bool → α → α → Prop)
     (_f : List Bytes) (_p : List (Bytes × Bytes))
     (pL pR : Query α) (sL sR : Table) (pastL pastR : Trace) : Prop :=
@@ -115,67 +118,74 @@ def PhaseCoupled (rest : List Digest) (dL dR : Digest)
     pR.sample sR = some (vR, trR, nextR) ∧
     jointStopped releaseL pL sL pastL = .done vL (trL.reverse ++ pastL) ∧
     jointStopped releaseR pR sR pastR = .done vR (trR.reverse ++ pastR) ∧
-    PhaseInv rest dL dR isPost' f' p' nextL nextR (trL.reverse ++ pastL) (trR.reverse ++ pastR)) ∨
+    PhaseInv BadAnchor targetLen rest dL dR isPost' f' p' nextL nextR (trL.reverse ++ pastL) (trR.reverse ++ pastR)) ∨
   (jointStopped releaseL pL sL pastL).isStop = true ∨
   (jointStopped releaseR pR sR pastR).isStop = true ∨
   (∃ endL endR,
     jointStopped releaseL pL sL pastL = .exhausted endL ∧
-    jointStopped releaseR pR sR pastR = .exhausted endR)
+    jointStopped releaseR pR sR pastR = .exhausted endR) ∨
+  HitsAtFreshLen BadAnchor targetLen pL sL
 
 theorem PhaseCoupled.to_prePostCoupled
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {isPost : Bool} {R : α → α → Prop}
     {f : List Bytes} {p : List (Bytes × Bytes)}
     {pL pR : Query α} {sL sR : Table} {pastL pastR : Trace}
-    (h : PhaseCoupled rest dL dR releaseL releaseR isPost (fun _ x y => R x y) f p pL pR sL sR pastL pastR) :
-    PrePostCoupled rest dL dR releaseL releaseR R f p pL pR sL sR pastL pastR := by
-  rcases h with ⟨_, vL, vR, trL, trR, nextL, nextR, f', p', _, hR, rL, rR, jL, jR, inv'⟩ | s1 | s2 | ex
+    (h : PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost (fun _ x y => R x y) f p pL pR sL sR pastL pastR) :
+    PrePostCoupled BadAnchor targetLen rest dL dR releaseL releaseR R f p pL pR sL sR pastL pastR := by
+  rcases h with ⟨_, vL, vR, trL, trR, nextL, nextR, f', p', _, hR, rL, rR, jL, jR, inv'⟩ | s1 | s2 | ex | hbad
   · exact Or.inl ⟨vL, vR, trL, trR, nextL, nextR, f', p', hR, rL, rR, jL, jR, inv'.to_preOrPost⟩
   · exact Or.inr (Or.inl s1)
   · exact Or.inr (Or.inr (Or.inl s2))
-  · exact Or.inr (Or.inr (Or.inr ex))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ex)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr hbad)))
 
 theorem PhaseCoupled.done
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {isPost : Bool} {R : Bool → α → α → Prop}
     {f : List Bytes} {p : List (Bytes × Bytes)}
     {vL vR : α} {sL sR : Table} {pastL pastR : Trace}
-    (hR : R isPost vL vR) (inv : PhaseInv rest dL dR isPost f p sL sR pastL pastR) :
-    PhaseCoupled rest dL dR releaseL releaseR isPost R f p (.done vL) (.done vR) sL sR pastL pastR :=
+    (hR : R isPost vL vR) (inv : PhaseInv BadAnchor targetLen rest dL dR isPost f p sL sR pastL pastR) :
+    PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost R f p (.done vL) (.done vR) sL sR pastL pastR :=
   Or.inl ⟨isPost, vL, vR, [], [], sL, sR, f, p, id, hR, rfl, rfl, rfl, rfl, by simpa using inv⟩
 
 theorem PhaseCoupled.mono
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {isPost : Bool} {R S : Bool → α → α → Prop}
     {f : List Bytes} {p : List (Bytes × Bytes)}
     {pL pR : Query α} {sL sR : Table} {pastL pastR : Trace}
-    (h : PhaseCoupled rest dL dR releaseL releaseR isPost R f p pL pR sL sR pastL pastR)
+    (h : PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost R f p pL pR sL sR pastL pastR)
     (impl : ∀ b x y, (isPost = true → b = true) → R b x y → S b x y) :
-    PhaseCoupled rest dL dR releaseL releaseR isPost S f p pL pR sL sR pastL pastR := by
-  rcases h with ⟨b, vL, vR, trL, trR, nextL, nextR, f', p', hle, hR, rL, rR, jL, jR, inv'⟩ | s1 | s2 | ex
+    PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost S f p pL pR sL sR pastL pastR := by
+  rcases h with ⟨b, vL, vR, trL, trR, nextL, nextR, f', p', hle, hR, rL, rR, jL, jR, inv'⟩ | s1 | s2 | ex | hbad
   · exact Or.inl ⟨b, vL, vR, trL, trR, nextL, nextR, f', p', hle, impl b vL vR hle hR, rL, rR, jL, jR, inv'⟩
   · exact Or.inr (Or.inl s1)
   · exact Or.inr (Or.inr (Or.inl s2))
-  · exact Or.inr (Or.inr (Or.inr ex))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ex)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr hbad)))
 
 theorem PhaseCoupled.bind
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {isPost : Bool} {R : Bool → α → α → Prop} {S : Bool → β → β → Prop}
     {f : List Bytes} {p : List (Bytes × Bytes)}
     {pL pR : Query α} {kL kR : α → Query β}
     {sL sR : Table} {pastL pastR : Trace}
-    (hp : PhaseCoupled rest dL dR releaseL releaseR isPost R f p pL pR sL sR pastL pastR)
+    (hp : PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost R f p pL pR sL sR pastL pastR)
     (hk : ∀ isPost' vL vR f' p' uL uR npL npR,
       (isPost = true → isPost' = true) →
       R isPost' vL vR →
-      PhaseInv rest dL dR isPost' f' p' uL uR npL npR →
-      PhaseCoupled rest dL dR releaseL releaseR isPost' S f' p' (kL vL) (kR vR) uL uR npL npR) :
-    PhaseCoupled rest dL dR releaseL releaseR isPost S f p (pL >>= kL) (pR >>= kR) sL sR pastL pastR := by
+      PhaseInv BadAnchor targetLen rest dL dR isPost' f' p' uL uR npL npR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost' S f' p' (kL vL) (kR vR) uL uR npL npR) :
+    PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost S f p (pL >>= kL) (pR >>= kR) sL sR pastL pastR := by
   rcases hp with ⟨b1, vL, vR, trL, trR, midL, midR, f', p', hle1, hR, runL, runR, jL, jR, inv'⟩ |
-      stopL | stopR | ⟨endL, endR, exhL, exhR⟩
+      stopL | stopR | ⟨endL, endR, exhL, exhR⟩ | hbad
   · rcases hk b1 vL vR f' p' midL midR (trL.reverse ++ pastL) (trR.reverse ++ pastR) hle1 hR inv' with
         ⟨b2, wL, wR, tr2L, tr2R, nextL, nextR, f'', p'', hle2, hS, run2L, run2R, j2L, j2R, inv''⟩ |
-        stop2L | stop2R | ⟨endL, endR, exh2L, exh2R⟩
+        stop2L | stop2R | ⟨endL, endR, exh2L, exh2R⟩ | hbad2
     · refine Or.inl ⟨b2, wL, wR, trL ++ tr2L, trR ++ tr2R, nextL, nextR, f'', p'',
         fun h => hle2 (hle1 h), hS,
         by simp [sample_bind_trace, runL, run2L], by simp [sample_bind_trace, runR, run2R], ?_, ?_, ?_⟩
@@ -188,26 +198,29 @@ theorem PhaseCoupled.bind
       rw [joint_bind_done releaseL pL kL sL midL pastL trL vL runL jL]; exact stop2L
     · refine Or.inr (Or.inr (Or.inl ?_))
       rw [joint_bind_done releaseR pR kR sR midR pastR trR vR runR jR]; exact stop2R
-    · refine Or.inr (Or.inr (Or.inr ⟨endL, endR, ?_, ?_⟩))
+    · refine Or.inr (Or.inr (Or.inr (Or.inl ⟨endL, endR, ?_, ?_⟩)))
       · rw [joint_bind_done releaseL pL kL sL midL pastL trL vL runL jL]; exact exh2L
       · rw [joint_bind_done releaseR pR kR sR midR pastR trR vR runR jR]; exact exh2R
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (HitsAtFreshLen.bind_right runL hbad2))))
   · exact Or.inr (Or.inl (jointStopped_bind_stop releaseL pL kL sL pastL stopL))
   · exact Or.inr (Or.inr (Or.inl (jointStopped_bind_stop releaseR pR kR sR pastR stopR)))
-  · exact Or.inr (Or.inr (Or.inr ⟨endL, endR,
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨endL, endR,
       jointStopped_bind_exhausted releaseL pL kL sL pastL endL exhL,
-      jointStopped_bind_exhausted releaseR pR kR sR pastR endR exhR⟩))
+      jointStopped_bind_exhausted releaseR pR kR sR pastR endR exhR⟩)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (HitsAtFreshLen.bind_left hbad))))
 
 /-- Single private query step in `PhaseCoupled`. -/
 theorem PhaseInv.coupled_priv
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {isPost : Bool}
     {f : List Bytes} {p : List (Bytes × Bytes)}
     {sL sR : Table} {pastL pastR : Trace}
-    (inv : PhaseInv rest dL dR isPost f p sL sR pastL pastR)
+    (inv : PhaseInv BadAnchor targetLen rest dL dR isPost f p sL sR pastL pastR)
     (releaseL releaseR : Disclosure)
     (role : Phase) (priv : ordinary role = false) (aL aR : Bytes)
     (hLR : aR = swapDraw dL dR aL) (hRL : aL = swapDraw dR dL aR)
     (hpreEq : isPost = false → aL = aR) :
-    PhaseCoupled rest dL dR releaseL releaseR isPost (DigestRelAt rest dL dR) f p
+    PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost (DigestRelAt rest dL dR) f p
       (query role aL) (query role aR) sL sR pastL pastR := by
   by_cases rL : prequeryReuse pastL role aL = true
   · exact Or.inr (Or.inl (by simp [query, jointStopped, hidden, priv, rL, JointOutcome.isStop]))
@@ -217,61 +230,78 @@ theorem PhaseInv.coupled_priv
   have noRR : prequeryReuse pastR role aR = false := Bool.eq_false_iff.mpr rR
   cases isPost with
   | false =>
-      have preInv : PreDrawInv rest dL dR sL sR pastL pastR := inv
+      have preInv : PreDrawInv targetLen rest dL dR sL sR pastL pastR := inv
       have haeq : aL = aR := hpreEq rfl
       subst haeq
-      obtain ⟨vL, vR, nextL, nextR, f', p', hrel, ansL, ansR, nextInv⟩ :=
-        preInv.private_step role priv aL hLR.symm hRL.symm
-      rcases nextInv with nextPre | ⟨a₀, nextPost⟩
-      · have hvEq : DigestRelAt rest dL dR false vL vR := by
-          rcases hrel with h1 | ⟨rfl, rfl⟩
-          · exact Or.inl h1
-          · -- In `nextPre`, `sL.answers.lookup aL` would be `some dL` which is in `rest`,
-            -- actually `preInv.private_step` ONLY enters `Or.inl nextPre` when `hrel = Or.inl _`!
-            cases hL : sL.answers.lookup aL with
-            | some d =>
-                simp only [Table.answer, hL, Option.some.injEq, Prod.mk.injEq] at ansL
-                exact Or.inl ⟨by
-                  rw [← ansL.1]
-                  have hR : sR.answers.lookup aL = some d := by rw [← preInv.sameAnswers]; exact hL
-                  simp only [Table.answer, hR, Option.some.injEq, Prod.mk.injEq] at ansR
-                  exact ansR.1,
-                  ansL.1 ▸ preInv.cacheSub aL d hL⟩
-            | none =>
-                obtain ⟨pre, suf, hfL, hfR, hpre, _⟩ := preInv.freshSplit
-                cases pre with
-                | nil =>
-                    have hR : sR.answers.lookup aL = none := by rw [← preInv.sameAnswers]; exact hL
-                    simp only [Table.answer, hL, hfL, List.nil_append, Option.some.injEq, Prod.mk.injEq] at ansL
-                    have hc := nextPre.cacheSub aL vL (by rw [← ansL.2]; simp [List.lookup])
-                    have hsame := nextPre.sameAnswers
-                    simp only [Table.answer, hR, hfR, List.nil_append, Option.some.injEq, Prod.mk.injEq] at ansR
-                    rw [← ansL.2, ← ansR.2] at hsame
-                    simp only [List.cons.injEq, Prod.mk.injEq] at hsame
-                    exact Or.inl ⟨hsame.1.2, hc⟩
-                | cons v pre' =>
-                    have hR : sR.answers.lookup aL = none := by rw [← preInv.sameAnswers]; exact hL
-                    simp only [Table.answer, hL, hfL, List.cons_append, Option.some.injEq, Prod.mk.injEq] at ansL
-                    simp only [Table.answer, hR, hfR, List.cons_append, Option.some.injEq, Prod.mk.injEq] at ansR
-                    exact Or.inl ⟨ansL.1.symm.trans ansR.1, ansL.1 ▸ hpre v List.mem_cons_self⟩
-        exact Or.inl ⟨false, vL, vR, [⟨role, aL, vL⟩], [⟨role, aL, vR⟩], nextL, nextR, f', p',
-          (fun h => by cases h), hvEq,
-          by simp [query, Query.sample, ansL], by simp [query, Query.sample, ansR],
-          by simp [query, jointStopped, hidden, priv, noRL, ansL],
-          by simp [query, jointStopped, hidden, priv, noRR, ansR],
-          by simpa [PhaseInv] using nextPre⟩
-      · have hvPost : DigestRelAt rest dL dR true vL vR := by
-          rcases hrel with h1 | ⟨h2, h3⟩
-          · exact Or.inl h1
-          · exact Or.inr ⟨rfl, h2, h3⟩
-        exact Or.inl ⟨true, vL, vR, [⟨role, aL, vL⟩], [⟨role, aL, vR⟩], nextL, nextR, f', p',
-          fun _ => rfl, hvPost,
-          by simp [query, Query.sample, ansL], by simp [query, Query.sample, ansR],
-          by simp [query, jointStopped, hidden, priv, noRL, ansL],
-          by simp [query, jointStopped, hidden, priv, noRR, ansR],
-          ⟨a₀, by simpa using nextPost⟩⟩
+      have hpreStep : ∀ hnb : sL.answers.lookup aL = none → sL.fresh.length = targetLen → ¬ BadAnchor aL,
+          PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR false (DigestRelAt rest dL dR) f p
+            (query role aL) (query role aL) sL sR pastL pastR := by
+        intro hnb
+        obtain ⟨vL, vR, nextL, nextR, f', p', hrel, ansL, ansR, nextInv⟩ :=
+          preInv.private_step (BadAnchor := BadAnchor) role priv aL hLR.symm hRL.symm hnb
+        rcases nextInv with nextPre | ⟨a₀, hnb0, nextPost⟩
+        · have hvEq : DigestRelAt rest dL dR false vL vR := by
+            rcases hrel with h1 | ⟨rfl, rfl⟩
+            · exact Or.inl h1
+            · cases hL : sL.answers.lookup aL with
+              | some d =>
+                  simp only [Table.answer, hL, Option.some.injEq, Prod.mk.injEq] at ansL
+                  exact Or.inl ⟨by
+                    rw [← ansL.1]
+                    have hR : sR.answers.lookup aL = some d := by rw [← preInv.sameAnswers]; exact hL
+                    simp only [Table.answer, hR, Option.some.injEq, Prod.mk.injEq] at ansR
+                    exact ansR.1,
+                    ansL.1 ▸ preInv.cacheSub aL d hL⟩
+              | none =>
+                  obtain ⟨pre, suf, hfL, hfR, _, hpre, _⟩ := preInv.freshSplit
+                  cases pre with
+                  | nil =>
+                      have hR : sR.answers.lookup aL = none := by rw [← preInv.sameAnswers]; exact hL
+                      simp only [Table.answer, hL, hfL, List.nil_append, Option.some.injEq, Prod.mk.injEq] at ansL
+                      have hc := nextPre.cacheSub aL vL (by rw [← ansL.2]; simp [List.lookup])
+                      have hsame := nextPre.sameAnswers
+                      simp only [Table.answer, hR, hfR, List.nil_append, Option.some.injEq, Prod.mk.injEq] at ansR
+                      rw [← ansL.2, ← ansR.2] at hsame
+                      simp only [List.cons.injEq, Prod.mk.injEq] at hsame
+                      exact Or.inl ⟨hsame.1.2, hc⟩
+                  | cons v pre' =>
+                      have hR : sR.answers.lookup aL = none := by rw [← preInv.sameAnswers]; exact hL
+                      simp only [Table.answer, hL, hfL, List.cons_append, Option.some.injEq, Prod.mk.injEq] at ansL
+                      simp only [Table.answer, hR, hfR, List.cons_append, Option.some.injEq, Prod.mk.injEq] at ansR
+                      exact Or.inl ⟨ansL.1.symm.trans ansR.1, ansL.1 ▸ hpre v List.mem_cons_self⟩
+          exact Or.inl ⟨false, vL, vR, [⟨role, aL, vL⟩], [⟨role, aL, vR⟩], nextL, nextR, f', p',
+            (fun h => by cases h), hvEq,
+            by simp [query, Query.sample, ansL], by simp [query, Query.sample, ansR],
+            by simp [query, jointStopped, hidden, priv, noRL, ansL],
+            by simp [query, jointStopped, hidden, priv, noRR, ansR],
+            by simpa [PhaseInv] using nextPre⟩
+        · have hvPost : DigestRelAt rest dL dR true vL vR := by
+            rcases hrel with h1 | ⟨h2, h3⟩
+            · exact Or.inl h1
+            · exact Or.inr ⟨rfl, h2, h3⟩
+          exact Or.inl ⟨true, vL, vR, [⟨role, aL, vL⟩], [⟨role, aL, vR⟩], nextL, nextR, f', p',
+            fun _ => rfl, hvPost,
+            by simp [query, Query.sample, ansL], by simp [query, Query.sample, ansR],
+            by simp [query, jointStopped, hidden, priv, noRL, ansL],
+            by simp [query, jointStopped, hidden, priv, noRR, ansR],
+            ⟨a₀, hnb0, by simpa using nextPost⟩⟩
+      by_cases hbad : BadAnchor aL
+      · cases hlook : sL.answers.lookup aL with
+        | some _ => exact hpreStep (fun h => by rw [hlook] at h; cases h)
+        | none =>
+            obtain ⟨pre, suf, hfL, _, hsufLen, _, _⟩ := preInv.freshSplit
+            cases pre with
+            | nil =>
+                have hfL' : sL.fresh = dL :: suf := by simpa using hfL
+                refine Or.inr (Or.inr (Or.inr (Or.inr ?_)))
+                simp only [query, HitsAtFreshLen, hlook, hfL', List.length_cons]
+                exact Or.inl ⟨hsufLen, Or.inr hbad⟩
+            | cons v pre' =>
+                exact hpreStep (fun _ hlen => by
+                  rw [hfL] at hlen; simp only [List.length_append, List.length_cons] at hlen; omega)
+      · exact hpreStep (fun _ _ => hbad)
   | true =>
-      obtain ⟨a₀, postInv⟩ := inv
+      obtain ⟨a₀, hnb0, postInv⟩ := inv
       have noL : prequeryReuse pastL .signing aL = false := by
         simp only [prequeryReuse, priv, Bool.not_false, Bool.true_and] at noRL
         simpa [prequeryReuse, ordinary] using noRL
@@ -280,9 +310,9 @@ theorem PhaseInv.coupled_priv
         simpa [prequeryReuse, ordinary] using noRR
       rcases postInv.private_step role priv aL aR hLR hRL noL noR with
           ⟨noneL, noneR⟩ | ⟨vL, vR, nextL, nextR, f', p', hrel, _, ansL, ansR, nextPost⟩
-      · exact Or.inr (Or.inr (Or.inr ⟨pastL, pastR,
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨pastL, pastR,
           by simp [query, jointStopped, hidden, priv, noRL, noneL],
-          by simp [query, jointStopped, hidden, priv, noRR, noneR]⟩))
+          by simp [query, jointStopped, hidden, priv, noRR, noneR]⟩)))
       · have hvPost : DigestRelAt rest dL dR true vL vR := by
           rcases hrel with h1 | ⟨h2, h3⟩
           · exact Or.inl h1
@@ -292,38 +322,38 @@ theorem PhaseInv.coupled_priv
           by simp [query, Query.sample, ansL], by simp [query, Query.sample, ansR],
           by simp [query, jointStopped, hidden, priv, noRL, ansL],
           by simp [query, jointStopped, hidden, priv, noRR, ansR],
-          ⟨a₀, by simpa using nextPost⟩⟩
+          ⟨a₀, hnb0, by simpa using nextPost⟩⟩
 
 /-- Non-anchor private query step returning `Eq` (and `∈ rest`) in `PhaseCoupled`. -/
 theorem PhaseInv.coupled_priv_eq
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {isPost : Bool}
     {f : List Bytes} {p : List (Bytes × Bytes)}
     {sL sR : Table} {pastL pastR : Trace}
-    (inv : PhaseInv rest dL dR isPost f p sL sR pastL pastR)
+    (inv : PhaseInv BadAnchor targetLen rest dL dR isPost f p sL sR pastL pastR)
     (releaseL releaseR : Disclosure)
     (role : Phase) (priv : ordinary role = false) (aL aR : Bytes)
     (hLR : aR = swapDraw dL dR aL) (hRL : aL = swapDraw dR dL aR)
     (hpreEq : isPost = false → aL = aR)
-    (notAtZero : PreDrawInv rest dL dR sL sR pastL pastR →
-      sL.answers.lookup aL = none → ∀ suf, sL.fresh ≠ dL :: suf)
-    (notAnchor : ∀ a₀, PostDrawInv rest a₀ dL dR f p sL sR pastL pastR →
-      aL ≠ a₀ ∨ aR ≠ a₀) :
-    PhaseCoupled rest dL dR releaseL releaseR isPost (fun _ x y => x = y ∧ x ∈ rest) f p
+    (hbadL : BadAnchor aL) :
+    PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost (fun _ x y => x = y ∧ x ∈ rest) f p
       (query role aL) (query role aR) sL sR pastL pastR := by
   cases isPost with
   | false =>
-      have preInv : PreDrawInv rest dL dR sL sR pastL pastR := inv
-      have h := PreOrPostInv.coupled_priv_eq (Or.inl preInv)
-        releaseL releaseR role priv aL aR hLR hRL (fun _ => hpreEq rfl) notAtZero notAnchor
-      rcases h with ⟨vL, vR, trL, trR, nextL, nextR, f', p', hR, rL, rR, jL, jR, nextInv⟩ | s1 | s2 | ex
-      · rcases nextInv with nextPre | ⟨a₀, nextPost⟩
+      have preInv : PreDrawInv targetLen rest dL dR sL sR pastL pastR := inv
+      have h := PreOrPostInv.coupled_priv_eq (BadAnchor := BadAnchor) (f := f) (p := p) (Or.inl preInv)
+        releaseL releaseR role priv aL aR hLR hRL (fun _ => hpreEq rfl) hbadL
+      rcases h with ⟨vL, vR, trL, trR, nextL, nextR, f', p', hR, rL, rR, jL, jR, nextInv⟩ | s1 | s2 | ex | hbad
+      · rcases nextInv with nextPre | ⟨a₀, hnb0, nextPost⟩
         · exact Or.inl ⟨false, vL, vR, trL, trR, nextL, nextR, f', p', (fun h => by cases h), hR, rL, rR, jL, jR, nextPre⟩
-        · exact Or.inl ⟨true, vL, vR, trL, trR, nextL, nextR, f', p', fun _ => rfl, hR, rL, rR, jL, jR, ⟨a₀, nextPost⟩⟩
+        · exact Or.inl ⟨true, vL, vR, trL, trR, nextL, nextR, f', p', fun _ => rfl, hR, rL, rR, jL, jR, ⟨a₀, hnb0, nextPost⟩⟩
       · exact Or.inr (Or.inl s1)
       · exact Or.inr (Or.inr (Or.inl s2))
-      · exact Or.inr (Or.inr (Or.inr ex))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ex)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr hbad)))
   | true =>
-      obtain ⟨a₀, postInv⟩ := inv
+      obtain ⟨a₀, hnb0, postInv⟩ := inv
+      have hne0 : aL ≠ a₀ := fun h => hnb0 (h ▸ hbadL)
       by_cases rL : prequeryReuse pastL role aL = true
       · exact Or.inr (Or.inl (by simp [query, jointStopped, hidden, priv, rL, JointOutcome.isStop]))
       by_cases rR : prequeryReuse pastR role aR = true
@@ -338,55 +368,44 @@ theorem PhaseInv.coupled_priv_eq
         simpa [prequeryReuse, ordinary] using noRR
       rcases postInv.private_step role priv aL aR hLR hRL noL noR with
           ⟨noneL, noneR⟩ | ⟨vL, vR, nextL, nextR, f', p', hrel, heqFn, ansL, ansR, nextPost⟩
-      · exact Or.inr (Or.inr (Or.inr ⟨pastL, pastR,
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨pastL, pastR,
           by simp [query, jointStopped, hidden, priv, noRL, noneL],
-          by simp [query, jointStopped, hidden, priv, noRR, noneR]⟩))
-      · have hvEq : vL = vR := heqFn (notAnchor a₀ postInv)
+          by simp [query, jointStopped, hidden, priv, noRR, noneR]⟩)))
+      · have hvEq : vL = vR := heqFn (Or.inl hne0)
         have hvIn : vL ∈ rest := by
           rcases hrel with ⟨_, hmem⟩ | ⟨rfl, rfl⟩
           · exact hmem
-          · rcases notAnchor a₀ postInv with hneL | hneR
-            · cases hL : sL.answers.lookup aL with
-              | some w =>
-                  simp only [Table.answer, hL, Option.some.injEq, Prod.mk.injEq] at ansL
-                  exact ansL.1 ▸ postInv.vals.cacheSubL aL w hneL hL
-              | none =>
-                  cases hf : sL.fresh with
-                  | nil => simp [Table.answer, hL, hf] at ansL
-                  | cons w ws =>
-                      simp only [Table.answer, hL, hf, Option.some.injEq, Prod.mk.injEq] at ansL
-                      exact ansL.1 ▸ postInv.vals.freshSub w (by simp [hf])
-            · cases hR : sR.answers.lookup aR with
-              | some w =>
-                  simp only [Table.answer, hR, Option.some.injEq, Prod.mk.injEq] at ansR
-                  exact hvEq ▸ (ansR.1 ▸ postInv.vals.cacheSubR aR w hneR hR)
-              | none =>
-                  cases hf : sR.fresh with
-                  | nil => simp [Table.answer, hR, hf] at ansR
-                  | cons w ws =>
-                      simp only [Table.answer, hR, hf, Option.some.injEq, Prod.mk.injEq] at ansR
-                      have hfEq := postInv.full.sign.rel.away.fresh
-                      exact hvEq ▸ (ansR.1 ▸ postInv.vals.freshSub w (by rw [hfEq]; simp [hf]))
+          · cases hL : sL.answers.lookup aL with
+            | some w =>
+                simp only [Table.answer, hL, Option.some.injEq, Prod.mk.injEq] at ansL
+                exact ansL.1 ▸ postInv.vals.cacheSubL aL w hne0 hL
+            | none =>
+                cases hf : sL.fresh with
+                | nil => simp [Table.answer, hL, hf] at ansL
+                | cons w ws =>
+                    simp only [Table.answer, hL, hf, Option.some.injEq, Prod.mk.injEq] at ansL
+                    exact ansL.1 ▸ postInv.vals.freshSub w (by simp [hf])
         exact Or.inl ⟨true, vL, vR, [⟨role, aL, vL⟩], [⟨role, aR, vR⟩], nextL, nextR, f', p',
           fun _ => rfl, ⟨hvEq, hvIn⟩,
           by simp [query, Query.sample, ansL], by simp [query, Query.sample, ansR],
           by simp [query, jointStopped, hidden, priv, noRL, ansL],
           by simp [query, jointStopped, hidden, priv, noRR, ansR],
-          ⟨a₀, by simpa using nextPost⟩⟩
+          ⟨a₀, hnb0, by simpa using nextPost⟩⟩
 
 /-- Truncated-node variant of `PhaseInv.coupled_priv`. -/
 theorem PhaseInv.coupled_priv_node
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {isPost : Bool}
     {f : List Bytes} {p : List (Bytes × Bytes)}
     {sL sR : Table} {pastL pastR : Trace}
-    (inv : PhaseInv rest dL dR isPost f p sL sR pastL pastR)
+    (inv : PhaseInv BadAnchor targetLen rest dL dR isPost f p sL sR pastL pastR)
     (releaseL releaseR : Disclosure)
     (role : Phase) (priv : ordinary role = false) (aL aR : Bytes)
     (hLR : aR = swapDraw dL dR aL) (hRL : aL = swapDraw dR dL aR)
     (hpreEq : isPost = false → aL = aR) :
-    PhaseCoupled rest dL dR releaseL releaseR isPost (NodeRelAt rest dL dR) f p
+    PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost (NodeRelAt rest dL dR) f p
       (truncate16 <$> query role aL) (truncate16 <$> query role aR) sL sR pastL pastR := by
-  change PhaseCoupled rest dL dR releaseL releaseR isPost (NodeRelAt rest dL dR) f p
+  change PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR isPost (NodeRelAt rest dL dR) f p
     (query role aL >>= fun d => .done (truncate16 d))
     (query role aR >>= fun d => .done (truncate16 d)) sL sR pastL pastR
   apply (inv.coupled_priv releaseL releaseR role priv aL aR hLR hRL hpreEq).bind
@@ -399,17 +418,18 @@ theorem PhaseInv.coupled_priv_node
 /-! ### 2. Combinators for `PhaseCoupled` -/
 
 theorem PhaseCoupled.walk
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {stepL stepR : Nat → Node → Query Node}
     (hstep : ∀ j b vL vR f p sL sR pastL pastR,
       NodeRelAt rest dL dR b vL vR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (stepL j vL) (stepR j vR) sL sR pastL pastR) :
     ∀ (steps start : Nat) (b : Bool) (vL vR : Node) f p sL sR pastL pastR,
       NodeRelAt rest dL dR b vL vR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (WotsC.walk stepL start vL steps) (WotsC.walk stepR start vR steps) sL sR pastL pastR
   | 0, _, _, _, _, _, _, _, _, _, _, hrel, inv => PhaseCoupled.done hrel inv
   | n + 1, start, b, vL, vR, f, p, sL, sR, pastL, pastR, hrel, inv => by
@@ -419,20 +439,21 @@ theorem PhaseCoupled.walk
       exact PhaseCoupled.walk hstep n (start + 1) b1 wL wR f1 p1 uL uR npL npR hw inv1
 
 theorem PhaseCoupled.chains
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {secL secR : Nat → Query Node} {stepL stepR : Nat → Nat → Node → Query Node}
     (hsec : ∀ c b f p sL sR pastL pastR,
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (secL c) (secR c) sL sR pastL pastR)
     (hstep : ∀ c j b vL vR f p sL sR pastL pastR,
       NodeRelAt rest dL dR b vL vR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (stepL c j vL) (stepR c j vR) sL sR pastL pastR) :
     ∀ (ds : List Nat) (c : Nat) (b : Bool) f p sL sR pastL pastR,
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b
         (fun b' vsL vsR => ListNodeRelAt rest dL dR b' vsL vsR ∧ vsL.length = ds.length) f p
         (Oracle.chains secL stepL c ds) (Oracle.chains secR stepR c ds) sL sR pastL pastR
   | [], _, _, _, _, _, _, _, _, inv => PhaseCoupled.done ⟨trivial, rfl⟩ inv
@@ -447,17 +468,18 @@ theorem PhaseCoupled.chains
       exact PhaseCoupled.done ⟨⟨hv.mono hle3, hvs⟩, by simp [hlen]⟩ inv3
 
 theorem PhaseCoupled.endpoints
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {stepL stepR : Nat → Nat → Node → Query Node}
     (hstep : ∀ c j b vL vR f p sL sR pastL pastR,
       NodeRelAt rest dL dR b vL vR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (stepL c j vL) (stepR c j vR) sL sR pastL pastR) :
     ∀ (ds : List Nat) (vsL vsR : List Node) (c : Nat) (b : Bool) f p sL sR pastL pastR,
       ListNodeRelAt rest dL dR b vsL vsR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (ListNodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (ListNodeRelAt rest dL dR) f p
         (WotsC.endpoints stepL c ds vsL) (WotsC.endpoints stepR c ds vsR) sL sR pastL pastR
   | [], _, _, _, _, _, _, _, _, _, _, _, inv => PhaseCoupled.done trivial inv
   | _ :: _, [], [], _, _, _, _, _, _, _, _, _, inv => PhaseCoupled.done trivial inv
@@ -472,20 +494,21 @@ theorem PhaseCoupled.endpoints
       exact PhaseCoupled.done ⟨ht.mono hle2, hts⟩ inv2
 
 theorem PhaseCoupled.tree
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {leafL leafR : Nat → Query Node} {parL parR : Nat → Nat → Node → Node → Query Node}
     (hleaf : ∀ i b f p sL sR pastL pastR,
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (leafL i) (leafR i) sL sR pastL pastR)
     (hpar : ∀ h i b lL lR rL rR f p sL sR pastL pastR,
       NodeRelAt rest dL dR b lL lR → NodeRelAt rest dL dR b rL rR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (parL h i lL rL) (parR h i lR rR) sL sR pastL pastR) :
     ∀ (h i : Nat) (b : Bool) f p sL sR pastL pastR,
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (Oracle.tree leafL parL h i) (Oracle.tree leafR parR h i) sL sR pastL pastR
   | 0, i, b, f, p, sL, sR, pastL, pastR, inv => hleaf i b f p sL sR pastL pastR inv
   | h + 1, i, b, f, p, sL, sR, pastL, pastR, inv => by
@@ -497,20 +520,21 @@ theorem PhaseCoupled.tree
       exact hpar (h + 1) i b2 lL lR rL rR f2 p2 s2L s2R p2L p2R (hl.mono hle2) hr inv2
 
 theorem PhaseCoupled.path
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {leafL leafR : Nat → Query Node} {parL parR : Nat → Nat → Node → Node → Query Node}
     (hleaf : ∀ i b f p sL sR pastL pastR,
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (leafL i) (leafR i) sL sR pastL pastR)
     (hpar : ∀ h i b lL lR rL rR f p sL sR pastL pastR,
       NodeRelAt rest dL dR b lL lR → NodeRelAt rest dL dR b rL rR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (parL h i lL rL) (parR h i lR rR) sL sR pastL pastR) :
     ∀ (n lvl i : Nat) (b : Bool) f p sL sR pastL pastR,
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b
         (fun b' vsL vsR => ListNodeRelAt rest dL dR b' vsL vsR ∧ vsL.length = n) f p
         (Oracle.path leafL parL lvl i n) (Oracle.path leafR parR lvl i n) sL sR pastL pastR
   | 0, _, _, _, _, _, _, _, _, _, inv => PhaseCoupled.done ⟨trivial, rfl⟩ inv
@@ -524,17 +548,18 @@ theorem PhaseCoupled.path
       exact PhaseCoupled.done ⟨⟨hv.mono hle2, hvs⟩, by simp [hlen]⟩ inv2
 
 theorem PhaseCoupled.climb
+    {BadAnchor : Bytes → Prop} {targetLen : Nat}
     {rest : List Digest} {dL dR : Digest} {releaseL releaseR : Disclosure}
     {parL parR : Nat → Nat → Node → Node → Query Node}
     (hpar : ∀ h i b lL lR rL rR f p sL sR pastL pastR,
       NodeRelAt rest dL dR b lL lR → NodeRelAt rest dL dR b rL rR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (parL h i lL rL) (parR h i lR rR) sL sR pastL pastR) :
     ∀ (xsL xsR : List Node) (h i : Nat) (b : Bool) (vL vR : Node) f p sL sR pastL pastR,
       NodeRelAt rest dL dR b vL vR → ListNodeRelAt rest dL dR b xsL xsR →
-      PhaseInv rest dL dR b f p sL sR pastL pastR →
-      PhaseCoupled rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
+      PhaseInv BadAnchor targetLen rest dL dR b f p sL sR pastL pastR →
+      PhaseCoupled BadAnchor targetLen rest dL dR releaseL releaseR b (NodeRelAt rest dL dR) f p
         (Oracle.climb parL h i vL xsL) (Oracle.climb parR h i vR xsR) sL sR pastL pastR
   | [], [], _, _, _, _, _, _, _, _, _, _, _, hv, _, inv => PhaseCoupled.done hv inv
   | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, h, _ => False.elim h

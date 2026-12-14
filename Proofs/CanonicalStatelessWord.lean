@@ -17,6 +17,19 @@ theorem selected_fors_buckets (d : Digest) (f : Nat → α) :
     simp only [List.getElem_map,List.getElem_range]
     rw [selectDigest_fors_index_bucket d j hsel]
 
+/-- The ten inputs to an honest FORS-roots compression are fixed by its site.
+    This states equality of the input nodes, before the final hash call. -/
+theorem honest_fors_roots_fixed [HashSemantics]
+    (seed sk : Node) (site : Site) (d : Digest) :
+    Stateless.forsRoots seed site (selectDigest d).indices
+      ((selectDigest d).indices.flatMap (Stateless.forsOpen seed sk site)) =
+      (List.range 10).map fun j =>
+        Merkle.value
+          (fun i => forsLeafHash seed site i (forsSecret seed sk site i))
+          (forsBranch seed site) Params.forsHeight j := by
+  rw [Stateless.fors_correct]
+  exact selected_fors_buckets d _
+
 /-- Honest FORS reconstruction at one site is independent of the selected
     leaves and hence of the message digest that chose them. -/
 theorem honest_fors_word_fixed [HashSemantics]
