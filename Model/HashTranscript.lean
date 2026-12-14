@@ -68,6 +68,7 @@ structure Block where
 def Block.bytes (seed : Node) (b : Block) :=
   paddedSeed seed ++ b.address.val ++ b.payload.flatMap Subtype.val
 
+omit [HashSemantics] in
 theorem Block.bytes_injective (seed : Node) {a b : Block} (eq : a.bytes seed = b.bytes seed) : a = b := by
   unfold Block.bytes at eq
   simp only [List.append_assoc] at eq

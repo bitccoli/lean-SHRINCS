@@ -9,18 +9,22 @@ omit [HashSemantics] in
 private theorem packed_shape (op xs) : (packed op xs : Tree Node).shape =
     packed op (xs.map Tree.shape) := by simp [packed, Tree.shape]
 
+omit [HashSemantics] in
 private theorem chain_shape (k m vs) :
     (chainTree k m vs : Tree Node).shape = chainTree k m.shape (vs.map fun _ => ()) := by
-  simp [chainTree, packed_shape,List.map_map,Function.comp_def,Tree.shape]
+  simp [chainTree, packed_shape, List.map_map, Function.comp_def, Tree.shape]
 
+omit [HashSemantics] in
 private theorem path_shape (addr h i m vs) :
     (addPath addr h i m vs : Tree Node).shape = addPath addr h i m.shape (vs.map fun _ => ()) := by
   induction vs generalizing h i m <;> simp [addPath, *,packed_shape,Tree.shape]
 
+omit [HashSemantics] in
 private theorem sf_shape (p m vs) :
     (sfPath p m vs : Tree Node).shape = sfPath p m.shape (vs.map fun _ => ()) := by
   induction vs generalizing p m <;> simp [sfPath, *,packed_shape,Tree.shape]
 
+omit [HashSemantics] in
 private theorem fors_shape (s is vs) : (forestTrees s is vs : List (Tree Node)).map Tree.shape =
     forestTrees s is (vs.map fun _ => ()) := by
   induction is generalizing vs with
@@ -28,10 +32,12 @@ private theorem fors_shape (s is vs) : (forestTrees s is vs : List (Tree Node)).
   | cons i is ih =>
     cases vs <;> simp [forestTrees,path_shape,packed_shape,Tree.shape,ih,List.map_take,List.map_drop]
 
+omit [HashSemantics] in
 private theorem ht_shape (m vs ss) :
     (hypertree m vs ss : Tree Node).shape = hypertree m.shape (vs.map fun _ => ()) ss := by
   induction ss generalizing m vs <;> simp [hypertree, *,path_shape,chain_shape,List.map_take,List.map_drop]
 
+omit [HashSemantics] in
 private theorem sl_shape (sel fs ht) : (slTree sel fs ht : Tree Node).shape =
     slTree sel (List.replicate fs.length ()) (List.replicate ht.length ()) := by
   simp only [slTree,ht_shape,packed_shape,fors_shape,List.map_const']
@@ -49,6 +55,7 @@ omit [HashSemantics] in
 theorem chain_leaves (k m vs) : (chainTree k m vs : Tree Node).leaves = m.leaves ++ vs := by
   simp [chainTree,packed,Tree.leaves,List.flatMap_map]
 
+omit [HashSemantics] in
 private theorem fors_leaves (s is) (vs : List Node) (len : vs.length = is.length*14) :
     (forestTrees s is vs).flatMap Tree.leaves = vs := by
   induction is generalizing vs with
@@ -61,6 +68,7 @@ private theorem fors_leaves (s is) (vs : List Node) (len : vs.length = is.length
         simp [Params.forsHeight]; simp at len; omega
       simp [forestTrees,path_leaves,packed, Tree.leaves,ih _ h]
 
+omit [HashSemantics] in
 private theorem ht_leaves (m : Tree Node) (vs : List Node) (ss : List Site) (len : vs.length = ss.length*44) :
     (hypertree m vs ss).leaves = m.leaves ++ vs := by
   induction ss generalizing m vs with

@@ -259,6 +259,7 @@ theorem no_replay_of_unique {tr : Trace} {i : Nat}
   have indices := unique.eq_of_getElem_eq sj si same
   omega
 
+omit [HashSemantics] in
 /-- This theorem connects graph rows to the actual ideal-oracle Bitcoin game.
     It does not classify every input as a seed or causal digest descendant. -/
 theorem actual_game_row {l b} {A : Adversary n} {e r ds out tr last}

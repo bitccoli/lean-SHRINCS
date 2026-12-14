@@ -126,7 +126,7 @@ private theorem union_slots {α : Type} (xs : List α) (w : α → Bool) (h : Na
       induction ls with
       | nil => simp
       | cons a ls tail =>
-        cases ha : h j a <;> cases hb : js.any (fun i => h i a) <;> simp [ha,hb,List.countP_cons] <;> omega
+        cases ha : h j a <;> cases hb : js.any (fun i => h i a) <;> simp [ha,hb] <;> omega
     simp only [List.any_cons,List.map_cons,List.sum_cons]
     exact Nat.le_trans (or_le xs) (Nat.add_le_add_left ih _)
 

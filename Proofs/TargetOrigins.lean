@@ -5,6 +5,7 @@ open Shared Replay
 
 variable [HashSemantics]
 
+omit [HashSemantics] in
 private theorem children {xs : List Node} {op : Op} {P : Node → Prop} (ok : ∀ y ∈ xs, P y)
     (valid : ∀ k w vs, op.call xs = .chains k w vs → ValidChains k w vs) :
     ∀ y ∈ (op.call xs).inputs, P y := by
@@ -61,7 +62,7 @@ private theorem disclosure_leaf {pk x o} (op : opening pk x = some o) {y} (hy : 
       cases eq
       have fr : boundMessage x.context pk.slRoot x.message = .ok f := by
         cases h : boundMessage x.context pk.slRoot x.message <;> simp_all [Except.toOption]
-      simp only [sf_leaves,chain_leaves,Tree.leaves,List.append_assoc,List.singleton_append,List.mem_cons] at hy
+      simp only [sf_leaves,chain_leaves,Tree.leaves,List.singleton_append] at hy
       change y ∈ _ :: (s.chains ++ s.path) at hy
       rcases List.mem_cons.mp hy with rfl | mem
       · right

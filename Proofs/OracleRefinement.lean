@@ -14,6 +14,7 @@ omit [HashSemantics] in
 @[simp] private theorem tree_id (leaf parent h i) :
     tree (m := Id) leaf parent h i = Merkle.value leaf parent h i := by
   induction h generalizing i <;> simp [tree,Merkle.value,bind, *]
+omit [HashSemantics] in
 @[simp] private theorem path_id (leaf parent h i n) :
     path (m := Id) leaf parent h i n = Merkle.path leaf parent h i n := by
   induction n generalizing h i <;> simp [path,Merkle.path,bind,pure, *]

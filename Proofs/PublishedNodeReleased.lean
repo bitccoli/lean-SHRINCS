@@ -972,7 +972,7 @@ private theorem sfLeaf_contains_endpoints [HashSemantics]
     induction ds' generalizing c with
     | nil =>
         intro _
-        simp [Oracle.chains, WotsC.endpoints, List.range', inputs, Query.audit, pure, Shared.read_pure]
+        simp [WotsC.endpoints, inputs, Query.audit, pure]
     | cons d ds' ih =>
         intro hle'
         have hd : d ≤ 15 := hle' d List.mem_cons_self
@@ -1044,7 +1044,7 @@ private theorem fxOpening_rootFromPath_subset_fxValue [HashSemantics]
         split at hop
         · rename_i heq; subst heq
           cases Option.some.inj hop
-          simp only [Oracle.fxValue, hux, ↓reduceIte]
+          simp only [Oracle.fxValue, hux]
           refine ⟨fun _ h => h, fun _ h => by simp [rootFromPath, inputs, Query.audit, pure] at h,
             by simp [rootFromPath, Shared.read_pure], by simp, by simp⟩
         · cases hop
@@ -1155,12 +1155,12 @@ private theorem fxOpening_rootFromPath_subset_fxValue [HashSemantics]
                   rw [hrepeatStep]
                   have hshift : idx.toUInt64 >>> 1 = (idx / 2).toUInt64 := by
                     refine UInt64.eq_of_toBitVec_eq (BitVec.eq_of_toNat_eq ?_)
-                    simp [UInt64.toNat_shiftRight, Nat.mod_eq_of_lt hidx, Nat.mod_eq_of_lt (by omega : idx / 2 < 2 ^ 64),
+                    simp [Nat.mod_eq_of_lt hidx, Nat.mod_eq_of_lt (by omega : idx / 2 < 2 ^ 64),
                       Nat.shiftRight_eq_div_pow]
                   rw [hshift, ihd (h + 1) (idx / 2) (by omega)]
                   congr 1
                   · refine UInt8.eq_of_toBitVec_eq (BitVec.eq_of_toNat_eq ?_)
-                    simp [UInt8.toNat_add, Nat.toUInt8]; omega
+                    simp [Nat.toUInt8]; omega
                   · rw [Nat.div_div_eq_div_mul, Nat.mul_comm, ← Nat.pow_succ]
             have hposEq : Nat.repeat (fun pos : Position => ⟨pos.height + 1, pos.index >>> 1⟩) tail.length target.position =
                 (Fxmss.child p bit.toNat).position := by
@@ -1173,7 +1173,7 @@ private theorem fxOpening_rootFromPath_subset_fxValue [HashSemantics]
                 have hd1 : (255 - target.depth) < 256 := by omega
                 have hd2 : (target.depth - (p.depth + 1)) < 256 := by omega
                 have hd3 : (255 - (p.depth + 1)) < 256 := by omega
-                simp [UInt8.toNat_add, Nat.toUInt8, Nat.mod_eq_of_lt hd1, Nat.mod_eq_of_lt hd2, Nat.mod_eq_of_lt hd3]
+                simp [Nat.toUInt8, Nat.mod_eq_of_lt hd1, Nat.mod_eq_of_lt hd2]
                 omega
               · simp only [Fxmss.child] at hidxChild
                 rw [← hidxChild]
@@ -1184,7 +1184,7 @@ private theorem fxOpening_rootFromPath_subset_fxValue [HashSemantics]
               · refine UInt8.eq_of_toBitVec_eq (BitVec.eq_of_toNat_eq ?_)
                 have hd1 : (255 - (p.depth + 1)) < 256 := by omega
                 have hd2 : (255 - p.depth) < 256 := by omega
-                simp [UInt8.toNat_add, Nat.mod_eq_of_lt hd1, Nat.mod_eq_of_lt hd2]
+                simp [Nat.mod_eq_of_lt hd2]
                 omega
               · refine UInt64.eq_of_toBitVec_eq (BitVec.eq_of_toNat_eq ?_)
                 have hbitLt : bit.toNat < 2 := by cases bit <;> simp
@@ -1192,7 +1192,7 @@ private theorem fxOpening_rootFromPath_subset_fxValue [HashSemantics]
                   have : 2 ^ (p.depth + 1) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by omega) (by omega)
                   omega
                 have h2 : p.index < 2 ^ 64 := by omega
-                simp [UInt64.toNat_shiftRight, Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2, Nat.shiftRight_eq_div_pow]
+                simp [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2, Nat.shiftRight_eq_div_pow]
                 omega
             have hlsb : ((Fxmss.child p bit.toNat).position.index &&& 1 == 0) = !bit := by
               simp only [Fxmss.child, Location.position]
@@ -1395,8 +1395,7 @@ private theorem fxValue_read_eq_value [HashSemantics]
       simp only [Oracle.fxValue, Fxmss.value]
       split
       · exact sfLeaf_read_eq_publicLeaf r k q
-      · simp only [Shared.read_bind, fxValue_read_eq_value r k n, parentHash, Shared.read_map,
-          Shared.read_query]
+      · simp only [Shared.read_bind, fxValue_read_eq_value r k n, parentHash]
         rfl
 
 private theorem fxOpening_read_eq_opening [HashSemantics]
@@ -1409,8 +1408,7 @@ private theorem fxOpening_read_eq_opening [HashSemantics]
       simp only [Oracle.fxOpening, Fxmss.opening]
       split
       · rfl
-      · simp only [Shared.read_bind, fxOpening_read_eq_opening r k loc n,
-          fxValue_read_eq_value r k n]
+      · simp only [Shared.read_bind, fxOpening_read_eq_opening r k loc n]
         cases Fxmss.opening k.layout.shape (WotsC.publicLeaf k) k.publicKey.seed loc
             (Fxmss.child q (loc.index.testBit (loc.depth - (q.depth + 1))).toNat) n with
         | none => rfl
@@ -1536,7 +1534,7 @@ theorem sfSign_contains_inspect [HashSemantics]
         simpa [WotsC.digitsAt, grindHash, Functor.map, Id.run] using valid
       have hmInsp : evalHash (r.val ++ pk.seed.val ++
           (evalHash (r.val ++ pk.seed.val ++ pk.sfRoot.val ++ p.bytes ++ framed)).val ++ p.bytes) = m := rfl
-      simp only [inputs_bind, Shared.read_bind, Shared.read_query]
+      simp only [inputs_bind, Shared.read_query]
       have hinnerMem : r.val ++ pk.seed.val ++ pk.sfRoot.val ++ p.bytes ++ framed ∈
           inputs evalHash (Oracle.sfSign (query .signing) k loc framed) := by
         unfold Oracle.sfSign
@@ -1617,7 +1615,7 @@ theorem sfSign_contains_inspect [HashSemantics]
         replace ha' : a ∈ inputs evalHash (tree pk.seed (sfPath p (chainTree (.sf p) (.input (truncate16 (evalHash (grindInput pk.seed p m c)))) (WotsC.chains k p 0 ds)) path)) := by
           rcases List.mem_append.mp ha' with h | h
           · exact h
-          · simp [inputs, Query.audit, Query.done, pure] at h
+          · simp [inputs, Query.audit, pure] at h
         rw [sfPath_tree_eq_rootFromPath, sfChainTree_query, hdigits, Option.getD_some] at ha'
         simp only [inputs_bind, Shared.read_bind] at ha'
         rw [← hchainsRead] at ha'
@@ -1881,7 +1879,7 @@ theorem auditRowPred_mem {evalHash : Bytes → Digest} {P : Phase → Bytes → 
   induction p with
   | done _ =>
       intro row hrow
-      simp [Query.audit, pure] at hrow
+      simp [Query.audit] at hrow
   | ask role a next ih =>
       intro row hrow hpriv
       simp only [Query.audit, List.mem_cons] at hrow
@@ -2116,7 +2114,7 @@ theorem ne_hmac_of_rSeed {prf r seed : Node} {padByte xorByte : UInt8}
     have hplen : prf.val.length = 16 := prf.property
     rw [List.drop_append, List.map_append, List.drop_append_of_le_length (by simp [hplen]),
       List.drop_of_length_le (by simp [hplen]), List.nil_append, List.map_replicate,
-      List.take_append_of_le_length (by simp [hplen]), List.take_replicate,
+      List.take_append_of_le_length (by simp), List.take_replicate,
       Nat.min_eq_left (by omega)]
   rw [hL, hR] at h16
   rcases hpad with rfl | rfl <;> rcases hxor with rfl | rfl
@@ -2337,7 +2335,7 @@ private theorem fxValue_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
       split
       · next hcond =>
           have hgen' : inputs evalHash (Oracle.sfLeaf (query role) k p) ⊆ keyTrace.map Entry.input := by
-            intro a ha; apply hgen; simp only [Oracle.fxValue, hcond, ↓reduceIte]; exact ha
+            intro a ha; apply hgen; simp only [Oracle.fxValue, hcond]; exact ha
           exact sfLeaf_row_spec k keyTrace evalHash hgood role p hgen'
       · next hcond =>
           have hgen' : inputs evalHash (Oracle.fxValue (query role) k (Fxmss.child p 0) n) ++
@@ -2347,7 +2345,7 @@ private theorem fxValue_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
                   ((Oracle.fxValue (query role) k (Fxmss.child p 1) n).read evalHash)) ⊆
                 keyTrace.map Entry.input := by
               intro a ha; apply hgen
-              simp only [Oracle.fxValue, hcond, Bool.false_eq_true, ↓reduceIte, inputs_bind, List.append_assoc]
+              simp only [Oracle.fxValue, hcond, ↓reduceIte, inputs_bind]
               simpa [List.append_assoc] using ha
           apply auditRowPred_bind (fxValue_row_spec k keyTrace evalHash hgood role n (Fxmss.child p 0)
             (fun a ha => hgen' (List.mem_append_left _ (List.mem_append_left _ ha))))
@@ -2426,7 +2424,7 @@ private theorem sfSign_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
     (evalHash : Bytes → Digest) (hgood : goodSeedConst k.publicKey.seed)
     (hgen : inputs evalHash (Oracle.fxValue (query .keygen) k Fxmss.root k.layout.depth) ⊆
       keyTrace.map Entry.input)
-    (hle : k.layout.depth ≤ 255) (loc : Location) (f : Bytes) (hf : 18 ≤ f.length) :
+    (_hle : k.layout.depth ≤ 255) (loc : Location) (f : Bytes) (hf : 18 ≤ f.length) :
     AuditRowPred evalHash (fun _ => PrivateRowSpec k keyTrace evalHash)
       (Oracle.sfSign (query .signing) k loc f) := by
   unfold Oracle.sfSign
@@ -2723,7 +2721,7 @@ private theorem forsLeafQ_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
         simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields]) eq)⟩
     · have hlen16 : ∀ (x : Node), x.val.length = 16 := fun x => x.property
       exact False.elim (addr_payload_len_ne rfl rfl (by
-        simp [hlen16, l'.property, r'.property]) eq)
+        simp [hlen16] ) eq)
 
 private theorem forsParent_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
     (evalHash : Bytes → Digest) (hgood : goodSeedConst k.publicKey.seed)
@@ -2841,7 +2839,7 @@ private theorem recoverForest_row_spec (k : StatefulSecretKey) (keyTrace : Trace
         sig[m * (Params.forsHeight + 1)]'hv0 =
           (Oracle.tweak (query .signing) k.publicKey.seed sel.bottom.position
             (.forsPrf sel.bottom.keypair.toUInt32 (sel.indices[m]'hm).toUInt32) k.skSeed.val).read evalHash ∧
-        ∀ h (hh : h < Params.forsHeight),
+        ∀ h (_hh : h < Params.forsHeight),
           ∃ (hbh : m * (Params.forsHeight + 1) + 1 + h < sig.length),
             sig[m * (Params.forsHeight + 1) + 1 + h]'hbh =
               (Oracle.tree (forsLeafQ .signing k.publicKey.seed k.skSeed sel.bottom)
@@ -2923,7 +2921,7 @@ private theorem recoverForest_row_spec (k : StatefulSecretKey) (keyTrace : Trace
           vs[m * (Params.forsHeight + 1)]'hv0 =
             (Oracle.tweak (query .signing) k.publicKey.seed sel.bottom.position
               (.forsPrf sel.bottom.keypair.toUInt32 (is[m]'hm).toUInt32) k.skSeed.val).read evalHash ∧
-          ∀ h (hh : h < Params.forsHeight),
+          ∀ h (_hh : h < Params.forsHeight),
             ∃ (hbh : m * (Params.forsHeight + 1) + 1 + h < vs.length),
               vs[m * (Params.forsHeight + 1) + 1 + h]'hbh =
                 (Oracle.tree (forsLeafQ .signing k.publicKey.seed k.skSeed sel.bottom)
@@ -2964,7 +2962,7 @@ private theorem recoverForest_row_spec (k : StatefulSecretKey) (keyTrace : Trace
               · apply hclimb (vs'.take Params.forsHeight) 0 idx _
                   (by have := List.length_take_le Params.forsHeight vs'; simp only [Params.forsHeight] at *; omega)
                   (his idx List.mem_cons_self)
-                · simp only [Nat.pow_zero, Nat.div_one, Oracle.tree, forsLeafQ, Shared.read_bind, ← hv0']
+                · simp only [Oracle.tree, forsLeafQ, Shared.read_bind, ← hv0']
                 · intro d hd
                   have hd' : d < Params.forsHeight := by
                     have := List.length_take_le Params.forsHeight vs'; simp only [Params.forsHeight] at *; omega
@@ -3515,7 +3513,7 @@ private theorem slSign_tail_row_spec (k : StatefulSecretKey) (keyTrace : Trace)
         flat[m * (Params.forsHeight + 1)]'hv0 =
           (Oracle.tweak (query .signing) k.publicKey.seed sel.bottom.position
             (.forsPrf sel.bottom.keypair.toUInt32 (is[m]'hm).toUInt32) k.skSeed.val).read evalHash ∧
-        ∀ h (hh : h < Params.forsHeight),
+        ∀ h (_hh : h < Params.forsHeight),
           ∃ (hbh : m * (Params.forsHeight + 1) + 1 + h < flat.length),
             flat[m * (Params.forsHeight + 1) + 1 + h]'hbh =
               (Oracle.tree (forsLeafQ .signing k.publicKey.seed k.skSeed sel.bottom)
@@ -4624,9 +4622,9 @@ private theorem slSign_rootOrSel_spec (k : StatefulSecretKey) (evalHash : Bytes 
     · refine ⟨fun _ => ⟨fun r' inner' eq => ?_,
         fun _ _ _ _ _ eq => False.elim (ne_paddedSeed_of_rSeed hgood.1 (by simpa [List.append_assoc] using eq)),
         fun _ _ _ eq => False.elim (ne_paddedSeed_of_rSeed hgood.1 (by simpa [List.append_assoc] using eq))⟩, trivial⟩
-      obtain ⟨hr', _⟩ := rSeed_split_tail (by simpa [r, List.append_assoc] using eq)
+      obtain ⟨hr', _⟩ := rSeed_split_tail (by simpa [List.append_assoc] using eq)
       subst hr'
-      exact ⟨rand, f, hf, rfl, Or.inl (by simpa [r, List.append_assoc] using eq)⟩
+      exact ⟨rand, f, hf, rfl, Or.inl (by simp [List.append_assoc])⟩
     · refine ⟨fun _ => ⟨fun r' inner' eq => ?_,
         fun _ _ _ _ _ eq => False.elim (ne_paddedSeed_of_rSeed hgood.1 (by simpa [List.append_assoc] using eq)),
         fun _ _ _ eq => False.elim (ne_paddedSeed_of_rSeed hgood.1 (by simpa [List.append_assoc] using eq))⟩, trivial⟩

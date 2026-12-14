@@ -15,8 +15,7 @@ theorem selected_sign_inputs [HashSemantics]
     (framed : boundMessage ctx k.publicKey.slRoot msg = .ok f) :
     inputs evalHash (Oracle.sign (query .signing) msg ctx k counter rand) =
       inputs evalHash (Oracle.sfSign (query .signing) k loc f) := by
-  simp only [Oracle.sign, short, ↓reduceIte, selected, framed,
-    inputs_bind, inputs, Query.audit, List.nil_append]
+  simp only [Oracle.sign, short, ↓reduceIte, selected, framed, inputs]
 
 private theorem signed_stateful_framed [HashSemantics]
     (k : StatefulSecretKey) (msg ctx wire : Bytes) (q : UInt64)

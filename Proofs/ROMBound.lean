@@ -39,7 +39,7 @@ private theorem union3 {α : Type} (xs : List α) (w a b c : α → Bool)
     have hx := h x
     cases ew : w x <;> cases ea : a x <;> cases eb : b x <;> cases ec : c x <;>
       simp_all only [List.countP_cons,ite_true,ite_false,Bool.false_eq_true,true_implies,
-        false_implies,true_or,or_true,or_false,false_or] <;> omega
+        false_implies,or_true,or_false] <;> omega
 
 private theorem masks_count (p : Query Output) (q : Nat) (ms : List (List Bool))
     (valid : ms ⊆ Grinding.draws [false,true] 10) :
@@ -113,7 +113,7 @@ theorem mixed_restricted (l b) (A : Adversary n) (e r q) (keep : List Digest →
           · contradiction
           · right; right
             by_cases z : b.stateless = 0 <;> by_cases o : b.stateless = 1 <;> by_cases few : b.stateless < 10 <;>
-              simp_all +decide only [forestPair,forestEvent,pairEvent,onTape,z,o,few,ite_false,ite_true,run,Option.any_some,List.any_eq_true,decide_eq_true_eq]
+              simp_all +decide only [forestPair,forestEvent,pairEvent,onTape,ite_false,ite_true,Option.any_some,List.any_eq_true,decide_eq_true_eq]
           · left
             apply Bool.and_eq_true_iff.mpr
             refine ⟨?_,retain⟩

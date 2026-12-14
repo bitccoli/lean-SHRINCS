@@ -596,10 +596,10 @@ theorem game_grind_hmac255_spec {l : Layout} {b : Budget} {A : Adversary n}
               Oracle.fxValue (query .keygen) k1 loc m = Oracle.fxValue (query .keygen) k2 loc m := by
             intro k1 k2 h1 h2 h3 m; induction m with
             | zero =>
-                intro loc; simp only [Oracle.fxValue, Oracle.sfLeaf, Oracle.sfSecret, Oracle.sfStep, chainHash, h1, h2, h3]
+                intro loc; simp only [Oracle.fxValue, Oracle.sfLeaf, Oracle.sfSecret, h1, h2, h3]
             | succ m' ih =>
                 intro loc; simp only [Oracle.fxValue, h2]; split
-                · simp only [Oracle.sfLeaf, Oracle.sfSecret, Oracle.sfStep, chainHash, h1, h2, h3]
+                · simp only [Oracle.sfLeaf, Oracle.sfSecret, h1, h2, h3]
                 · simp only [parentHash, h3, ih]
           rw [hfxIndep _ (keyFromTape l e) hsk.symm hlay.symm hseed.symm l.depth Fxmss.root]
           exact hfxVal .keygen l.depth Fxmss.root
@@ -1106,7 +1106,7 @@ theorem sl_xmss_endpoints_read_eq [HashSemantics]
               cases i with
               | zero => simp [WotsC.endpoints, Shared.read_bind, Shared.read_map]
               | succ i' =>
-                  simp only [WotsC.endpoints, Shared.read_bind, Shared.read_map, List.getElem_cons_succ]
+                  simp only [WotsC.endpoints, Shared.read_bind, List.getElem_cons_succ]
                   have hadd : c' + (i' + 1) = (c' + 1) + i' := by omega
                   rw [hadd]; exact ih (c' + 1) _ (Nat.succ.inj hl) i' (Nat.lt_of_succ_lt_succ hi)
     rw [hgetEp 0 (twDigits msg) (twValues seed sk site 0 (twDigits msg)) (twValues_length ..).symm ch (by rw [twDigits_length]; exact hch)]
@@ -1411,11 +1411,11 @@ private theorem sfSign_xmssIdx_spec (k : StatefulSecretKey) (evalHash : Bytes �
     apply auditRowPred_bind
     · apply auditRowPred_mapM_local; intro c; apply auditRowPred_bind
       · unfold Oracle.sfSecret
-        exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, statelessAddressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩
+        exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩
       · exact auditRowPred_walk_lt (fun j v _ => by
           unfold Oracle.sfStep chainHash
-          exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, statelessAddressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩) 0 _ 15 (by omega)
-    · exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, statelessAddressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩
+          exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩) 0 _ 15 (by omega)
+    · exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩
   have hfx : ∀ (n : Nat) (u : Location),
       AuditRowPred evalHash (fun _ => XmssIdxSpec k.publicKey.seed) (Oracle.fxValue (query .signing) k u n) := by
     intro n; induction n with
@@ -1426,7 +1426,7 @@ private theorem sfSign_xmssIdx_spec (k : StatefulSecretKey) (evalHash : Bytes �
         · apply auditRowPred_bind (ih (Fxmss.child u 0))
           apply auditRowPred_bind (ih (Fxmss.child u 1))
           unfold parentHash
-          exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, statelessAddressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩
+          exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩
   have hfxOp : ∀ (n : Nat) (u : Location),
       AuditRowPred evalHash (fun _ => XmssIdxSpec k.publicKey.seed) (Oracle.fxOpening (query .signing) k loc u n) := by
     intro n; induction n with
@@ -1480,8 +1480,8 @@ private theorem sfSign_xmssIdx_spec (k : StatefulSecretKey) (evalHash : Bytes �
         | none => trivial
         | some _ =>
             apply auditRowPred_bind (auditRowPred_chains_le
-              (fun _ => by unfold Oracle.sfSecret; exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, statelessAddressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩)
-              (fun c j v _ => by unfold Oracle.sfStep chainHash; exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, statelessAddressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩)
+              (fun _ => by unfold Oracle.sfSecret; exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩)
+              (fun c j v _ => by unfold Oracle.sfStep chainHash; exact ⟨fun _ => xmssIdxSpec_of_padded_tag _ rfl rfl (by simp [addressBytes, packAddress_tag, StatefulRole.fields, StatelessRole.fields]), trivial⟩)
               0 pair.2 hdsLe)
             trivial
 
@@ -1913,7 +1913,7 @@ theorem sl_xmss_node_not_unreleased
       · intro hev
         rcases hj with h0 | h0
         · exact h0
-        · rw [hxor1, if_pos hev] at h0; omega
+        · simp only [hxor1, hev, ↓reduceIte] at h0; omega
     by_cases hev : (site.keypair / 2 ^ h) % 2 = 0
     · simp only [hev, ↓reduceIte] at hstep hauthH
       have hjEqN : j = site.keypair / 2 ^ h := hjCase.mpr hev
@@ -1929,7 +1929,7 @@ theorem sl_xmss_node_not_unreleased
       have hjEqSib : j = site.keypair / 2 ^ h - 1 := by
         rcases hj with h0 | h0
         · exact absurd h0 hneJ
-        · rw [hxor1, if_neg hev] at h0; exact h0
+        · simp only [hxor1, hev, ↓reduceIte] at h0; exact h0
       have hcurIdx : site.keypair / 2 ^ h = 2 * j0 + 1 := by
         rw [hpow] at hj0Div
         generalize site.keypair / 2 ^ h = q at hj0Div hev ⊢

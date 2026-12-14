@@ -4,6 +4,7 @@ namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay Stateless
 
 set_option maxHeartbeats 1000000
+set_option exponentiation.threshold 512
 attribute [local irreducible] WotsC.walk Oracle.tree Oracle.path Oracle.climb
 
 private theorem other_tweak_spec [HashSemantics] (k : StatefulSecretKey)
@@ -256,8 +257,7 @@ private theorem fxValue_congr_roots_local (phase : Phase)
       Oracle.fxValue (query phase) k₁ loc n =
         Oracle.fxValue (query phase) k₂ loc n
   | 0, loc => by
-      simp only [Oracle.fxValue, Oracle.sfLeaf, Oracle.sfSecret, Oracle.sfStep,
-        chainHash, hsk, hlayout, hseed]
+      simp only [Oracle.fxValue, Oracle.sfLeaf, Oracle.sfSecret, hsk, hlayout, hseed]
   | n + 1, loc => by
       simp only [Oracle.fxValue, hlayout]
       split

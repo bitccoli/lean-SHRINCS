@@ -49,7 +49,7 @@ theorem descriptor_digest_after_prefix (pre tail : Bytes) (digest : Digest)
   rw [← length]
   simpa [truncate16] using
     (List.take_append_of_le_length
-      (by simpa [digest.property] : 16 ≤ digest.val.length))
+      (by simp [digest.property] : 16 ≤ digest.val.length))
 
 private theorem inputChunks_le_payload_capacity (a : Bytes) :
     (inputChunks a).length ≤ (a.length - 86) / 16 := by
@@ -79,7 +79,8 @@ private theorem inputChunks_le_payload_capacity (a : Bytes) :
       have neq : ((a.drop (86 + 16*(cap+k))).take 16).length ≠ 16 := by
         simpa only [List.length_take,List.length_drop] using
           (Nat.ne_of_lt short)
-      simp only [dif_neg neq]
+      dsimp only
+      rw [dite_eq_right_of_eq_false (eq_false neq)]
     unfold inputChunks
     rw [split,List.range_add,List.filterMap_append,tail]
     simpa [cap] using (List.length_filterMap_le

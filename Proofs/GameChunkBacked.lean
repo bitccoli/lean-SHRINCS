@@ -1428,7 +1428,7 @@ private theorem forsOpen_chunkBacked (skWord prfWord : Fin SeedRange)
       (fun nodes tr => nodes.length = Params.forsHeight + 1 ∧
         (∀ (hv : 0 < nodes.length), FromPastWith seed tr (nodes[0]'hv) (fun inp => ∃ sk : Node,
           inp = paddedSeed seed ++ statelessAddressBytes s.position (.forsPrf s.keypair.toUInt32 i.toUInt32) ++ sk.val)) ∧
-        (∀ k (hk : k < Params.forsHeight) (hb : 1 + k < nodes.length),
+        (∀ k (_hk : k < Params.forsHeight) (hb : 1 + k < nodes.length),
           FromPastWith seed tr (nodes[1 + k]'hb)
             (forsPred seed s k (if (i / 2 ^ k) % 2 = 0 then (i / 2 ^ k) + 1 else (i / 2 ^ k) - 1))) ∧
         ∃ extra, tr = past ++ extra) := by

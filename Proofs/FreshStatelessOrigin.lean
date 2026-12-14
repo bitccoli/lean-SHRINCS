@@ -1,5 +1,7 @@
 import Proofs.FreshStatefulOnly
 
+set_option exponentiation.threshold 512
+
 namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay
 

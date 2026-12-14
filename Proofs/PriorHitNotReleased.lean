@@ -333,7 +333,7 @@ private theorem sfLeaf_extraPriv_spec (k : StatefulSecretKey) (evalHash : Bytes 
             intro st v n; induction n generalizing st v with
             | zero => rfl
             | succ m ihm =>
-                simp only [WotsC.walk, Oracle.sfStep, chainHash, Shared.read_bind, Shared.read_map, Shared.read_query]
+                simp only [WotsC.walk, Oracle.sfStep, chainHash, Shared.read_bind]
                 exact ihm _ _
           have hh : (Oracle.sfSecret (query role) k loc.position c >>= fun v =>
               WotsC.walk (Oracle.sfStep (query role) k.publicKey.seed loc.position c) 0 v 15).read evalHash =
@@ -362,7 +362,7 @@ private theorem fxValue_phase_indep_local (evalHash : Bytes → Digest) (r1 r2 :
               intro st v n; induction n generalizing st v with
               | zero => rfl
               | succ m ihm =>
-                simp only [WotsC.walk, Oracle.sfStep, chainHash, Shared.read_bind, Shared.read_map, Shared.read_query]
+                simp only [WotsC.walk, Oracle.sfStep, chainHash, Shared.read_bind]
                 exact ihm _ _
             have hh : (Oracle.sfSecret (query r1) k loc.position c >>= fun v =>
                 WotsC.walk (Oracle.sfStep (query r1) k.publicKey.seed loc.position c) 0 v 15).read evalHash =
@@ -619,7 +619,7 @@ private theorem slLeaf_extraPriv_spec (k : StatefulSecretKey) (evalHash : Bytes 
     · unfold Oracle.slSecret Oracle.tweak
       exact ⟨fun _ => extraPriv_of_padded_tag k evalHash rfl rfl
         (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
-        (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
+        (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields])
         (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
         (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
         (by simp [k.skSeed.property]), trivial⟩
@@ -627,7 +627,7 @@ private theorem slLeaf_extraPriv_spec (k : StatefulSecretKey) (evalHash : Bytes 
   · unfold Oracle.tweak
     exact ⟨fun _ => extraPriv_of_padded_tag k evalHash rfl rfl
       (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
-      (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
+      (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields])
       (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
       (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
       (by
@@ -650,7 +650,7 @@ private theorem slParent_extraPriv_spec (k : StatefulSecretKey) (evalHash : Byte
   unfold Oracle.slParent Oracle.tweak
   exact ⟨fun _ => extraPriv_of_padded_tag k evalHash rfl rfl
     (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
-    (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
+    (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields])
     (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
     (by simp [statelessAddressBytes, packAddress_tag, StatelessRole.fields, StatefulRole.fields])
     (by simp [l.property, r.property]), trivial⟩
@@ -868,10 +868,10 @@ theorem game_extraPriv_spec {l : Layout} (hdepth : l.depth = 8) {b : Budget} {A 
               Oracle.fxValue (query .keygen) k1 loc m = Oracle.fxValue (query .keygen) k2 loc m := by
             intro k1 k2 h1 h2 h3 m; induction m with
             | zero =>
-                intro loc; simp only [Oracle.fxValue, Oracle.sfLeaf, Oracle.sfSecret, Oracle.sfStep, chainHash, h1, h2, h3]
+                intro loc; simp only [Oracle.fxValue, Oracle.sfLeaf, Oracle.sfSecret, h1, h2, h3]
             | succ m' ih =>
                 intro loc; simp only [Oracle.fxValue, h2]; split
-                · simp only [Oracle.sfLeaf, Oracle.sfSecret, Oracle.sfStep, chainHash, h1, h2, h3]
+                · simp only [Oracle.sfLeaf, Oracle.sfSecret, h1, h2, h3]
                 · simp only [parentHash, h3, ih]
           rw [hfxIndep _ (keyFromTape l e) hsk.symm hlay.symm hseed.symm l.depth Fxmss.root]
           exact fxValue_extraPriv_spec (keyFromTape l e) evalHash (by rw [hlay]; omega) .keygen l.depth Fxmss.root
@@ -1801,7 +1801,7 @@ private theorem rootFromPath_inputs_iff [HashSemantics] (seed : Node) :
           omega
         · apply UInt64.toNat_inj.mp
           simp only [UInt64.toNat_shiftRight, UInt64.toNat_ofNat', show (1 : UInt64).toNat = 1 from rfl,
-            Nat.shiftRight_eq_div_pow, show 2 ^ (1 % 64) = 2 from rfl, Nat.pow_one]
+            Nat.shiftRight_eq_div_pow, show 2 ^ (1 % 64) = 2 from rfl]
           rw [Nat.mod_eq_of_lt hlt64, Nat.mod_eq_of_lt (by omega)]
       have hbit : (loc.position.index &&& 1 == 0) = decide (loc.index % 2 = 0) := by
         have hlt64 : loc.index < 2 ^ 64 := Nat.lt_of_lt_of_le hi (Nat.pow_le_pow_right (by omega) (by omega))
@@ -2027,7 +2027,7 @@ theorem sf_sigNodes_and_inspect_not_published
                     cases i with
                     | zero => simp [WotsC.endpoints, Shared.read_bind, Shared.read_map]
                     | succ i' =>
-                        simp only [WotsC.endpoints, Shared.read_bind, Shared.read_map, List.getElem_cons_succ]
+                        simp only [WotsC.endpoints, Shared.read_bind, List.getElem_cons_succ]
                         have hadd : c' + (i' + 1) = (c' + 1) + i' := by omega
                         rw [hadd]; exact ih (c' + 1) vs (Nat.succ.inj hl) i' (Nat.lt_of_succ_lt_succ hi)
           rw [hgetEp 0 ds' (WotsC.chains k p 0 ds') (hcl 0 ds').symm ch (by omega)]
@@ -2072,7 +2072,7 @@ theorem sf_sigNodes_and_inspect_not_published
         intro a
         unfold inspect
         rw [hdec, show boundMessage z.context k.publicKey.slRoot z.message = .ok framed from hframe]
-        simp only [inputs_bind, Shared.read_bind, Shared.read_query]
+        simp only [inputs_bind, Shared.read_query]
         rw [hmInsp, hdigits]
         have hlenEq' : ((WotsC.chains k p 0 ds').length == ds'.length) = true := by simp [hcl]
         simp only [hlenEq', ↓reduceIte]
@@ -2099,7 +2099,7 @@ theorem sf_sigNodes_and_inspect_not_published
             List.not_mem_nil, or_false, or_assoc]
         rw [List.mem_append, List.mem_append, List.mem_append, htailIff]
         simp only [inputs, Query.audit, query, List.map_cons, List.map_nil,
-          List.mem_singleton, List.not_mem_nil, or_false, or_assoc]
+          List.mem_singleton]
       -- Helper 1: HMAC_255 outer input cannot be `firstRow.input`
       have hnotHmac255 : firstRow.input ≠
           ((k.skPrf.val ++ List.replicate 48 255).map (· ^^^ 0x5c)) ++
@@ -2519,7 +2519,7 @@ theorem sf_sigNodes_and_inspect_not_published
             simp only [Nat.zero_add, Shared.read_bind]
             have hc2 := walk_compose_read .keygen .verification k.publicKey.seed p ch (ds'[ch]'hch) (k' + 1) 0
               ((Oracle.sfSecret (query .keygen) k p ch).read evalHash)
-            simp only [Nat.zero_add, Nat.add_assoc] at hc2
+            simp only [Nat.zero_add] at hc2
             exact hc2
           exact hnotChain ch (by omega) (ds'[ch]'hch + k' + 1) (by omega) hdNext
             (Or.inr ⟨by omega, _, by simpa only [Nat.add_sub_cancel] using hEq⟩) hvNext

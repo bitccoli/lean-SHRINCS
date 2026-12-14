@@ -20,12 +20,12 @@ theorem mapM_calls (xs : List α) (f : α → Query β) (cost : Nat)
   induction xs with
   | nil => simp [List.mapM_nil]
   | cons x xs ih =>
-    simp only [List.mapM_cons,bind_calls,map_calls,pure_calls,Nat.add_zero,List.length_cons,Nat.succ_mul]
+    simp only [List.mapM_cons,bind_calls,pure_calls,Nat.add_zero,List.length_cons,Nat.succ_mul]
     have := h x; omega
 
 theorem walk_calls (step : Nat → Node → Query Node) (one : ∀ j x, calls H (step j x) = 1) (j x n) :
     calls H (WotsC.walk step j x n) = n := by
-  induction n generalizing j x <;> simp [WotsC.walk,one, *,Nat.add_comm]
+  induction n generalizing j x <;> simp [WotsC.walk, *,Nat.add_comm]
 
 theorem tree_calls (leaf : Nat → Query Node) (parent : Nat → Nat → Node → Node → Query Node) (L : Nat)
     (leaves : ∀ i, calls H (leaf i) ≤ L) (nodes : ∀ h i x y, calls H (parent h i x y) = 1) (h i) :
@@ -46,7 +46,7 @@ theorem path_calls (leaf : Nat → Query Node) (parent : Nat → Nat → Node �
   | succ n ih =>
     have a := tree_calls H leaf parent L leaves nodes h (if i%2=0 then i+1 else i-1)
     have b := ih (h+1) (i/2)
-    simp only [path,bind_calls,map_calls,pure_calls,Nat.add_zero]
+    simp only [path,bind_calls,pure_calls,Nat.add_zero]
     rw [show h+(n+1) = (h+1)+n by omega]
     rw [Nat.pow_succ,Nat.mul_right_comm _ 2] at b
     omega
@@ -116,7 +116,7 @@ theorem keygen (r sk prf seed l) : calls H (Oracle.generateKey (query r) sk prf 
   change calls H sl+1 ≤ 287744 at a
   have b := fx_value H r base Fxmss.root l.depth
   change calls H (fxValue (query r) base Fxmss.root l.depth) ≤ fxCap l.shape 0 l.depth at b
-  simp only [Oracle.generateKey,bind_calls,map_calls,keyCap]
+  simp only [Oracle.generateKey,bind_calls,keyCap]
   exact Nat.add_le_add (by omega : calls H sl ≤ 287743) b
 
 
@@ -193,7 +193,7 @@ theorem ends_calls (step : Nat → Nat → Node → Query Node) (one : ∀ c j v
     cases vs with
     | nil => simp [WotsC.endpoints]
     | cons v vs =>
-      simp only [WotsC.endpoints,bind_calls,map_calls,pure_calls,Nat.add_zero,walk_calls H _ (one _),WotsC.remaining,List.length_cons,Nat.mul_succ]
+      simp only [WotsC.endpoints,bind_calls,pure_calls,Nat.add_zero,walk_calls H _ (one _),WotsC.remaining,List.length_cons,Nat.mul_succ]
       have := ih (c+1) vs
       omega
 
@@ -232,7 +232,7 @@ theorem sign_layers (r seed sk msg ss) : calls H (signLayers (query r) seed sk m
       simp [cs,pa,chain_size,path_size,Params.xmssHeight]
     have xm := xmss_calls H r seed s msg (cs.read H ++ pa.read H)
     rw [len] at xm
-    simp only [Oracle.signLayers,bind_calls,map_calls,List.length_cons,Nat.succ_mul]
+    simp only [Oracle.signLayers,bind_calls,List.length_cons,Nat.succ_mul]
     generalize hm : Query.read H (xmss _ _ _ _ _) = root
     have tailBound := ih root
     change calls H cs = _ at cp
@@ -285,7 +285,7 @@ private theorem sl_tail (r : Phase) (k : StatefulSecretKey) (sel : Selection) (r
     exact Nat.add_le_add_right h 1
   have layers (msg) : calls H (Oracle.signLayers (query r) k.publicKey.seed k.skSeed msg sel.sites) ≤ 1444195 := by
     simpa only [Selection.sites,List.length_map,List.length_range,Params.layers] using sign_layers H r k.publicKey.seed k.skSeed msg sel.sites
-  simp only [bind_calls,map_calls,pure_calls,Nat.add_zero]
+  simp only [bind_calls,pure_calls,Nat.add_zero]
   exact Nat.add_le_add fs (Nat.add_le_add (fr _) (layers _))
 
 theorem sl_sign (r k f rand) : calls H (slSign (query r) k f rand) ≤ slCap := by

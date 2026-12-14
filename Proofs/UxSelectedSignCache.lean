@@ -17,14 +17,14 @@ private theorem ux_left_spine_inputs (H : Bytes → Digest)
     inputs H (fxValue (query role) k ⟨d,0⟩ fuel) ⊆
       inputs H (fxValue (query role) k Fxmss.root (d+fuel)) := by
   induction d generalizing fuel with
-  | zero => simpa [Fxmss.root] using (List.Subset.refl _)
+  | zero => simp [Fxmss.root]
   | succ d ih =>
       have step := ux_left_value_inputs H k role d fuel
       have tail := ih (fuel+1)
       simpa only [Nat.succ_eq_add_one,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
         using List.Subset.trans step tail
 
-private theorem ux_right_value_eq_leaf (H : Bytes → Digest)
+private theorem ux_right_value_eq_leaf (_H : Bytes → Digest)
     (k : StatefulSecretKey) (shape : k.layout.shape = .ux)
     (role : Phase) (d fuel : Nat) :
     fxValue (query role) k ⟨d+1,1⟩ fuel =

@@ -96,6 +96,7 @@ private theorem earlier (step : Step) (c a b v w) (less : b < a) (bound : a ≤ 
   · exact Or.inr ⟨j,x,aj,join⟩
   · exact Or.inl (merge_chain _ _ _ _ _ _ (Ne.symm join) eq)
 
+omit [HashSemantics] in
 theorem descending (step : Step) (start ds es vs ws) (lv : vs.length = ds.length)
     (lw : ws.length = es.length) (bounded : ∀ a ∈ ds, a ≤ 15)
     (lower : ∃ ab ∈ ds.zip es, ab.2 < ab.1)

@@ -5,6 +5,7 @@ namespace Shrincs.Security.ROM.FirstHidden
 open Shared Replay Stateless
 
 set_option maxHeartbeats 1000000
+set_option exponentiation.threshold 512
 
 /-- A stateless public replay necessarily hashes its ten recovered FORS
     nodes at the selected site's `.forsRoots` address. -/
@@ -67,7 +68,7 @@ theorem honest_stateless_forsRoots_fixed [HashSemantics]
       (Stateless.forsOpen k.publicKey.seed k.skSeed
         (Stateless.select k.publicKey r framed).bottom) = _
     rw [show Stateless.select k.publicKey r framed = Stateless.selectDigest d by rfl]
-  simp only [hsigR, hsel, hfors]
+  simp only [hsigR, hfors]
   exact honest_fors_roots_fixed k.publicKey.seed k.skSeed (Stateless.selectDigest d).bottom d
 
 private theorem read_fors_climb_verification [HashSemantics]

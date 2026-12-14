@@ -2,6 +2,8 @@ import Proofs.FreshSignerDispatch
 import Proofs.SigningQuota
 import Proofs.OneSignSchedule
 
+set_option exponentiation.threshold 512
+
 namespace Shrincs.Security.ROM.FirstHidden
 
 /-- A checked issued wire with the stateless tag contributes one donor. -/
@@ -23,11 +25,11 @@ theorem checked_stateless_mem_donors [HashSemantics]
         cases dec : parseStatelessBody tail with
         | none => simp [dec] at op
         | some s =>
-            simp only [dec,Option.map_some,Option.bind_some] at op
+            simp only [dec] at op
             cases fr : boundMessage z.context pk.sfRoot z.message with
             | error err => simp [fr,Except.toOption] at op
             | ok f =>
-                simp only [fr,Except.toOption,Option.bind_some,Option.some.injEq] at op
+                simp only [fr,Except.toOption] at op
                 cases op
                 rfl
   refine ⟨⟨z,o⟩,?_,rfl⟩

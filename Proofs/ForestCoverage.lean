@@ -20,6 +20,7 @@ private theorem weighted (xs : List α) (p : α → Bool) (n : Nat) :
   | nil => simp
   | cons x xs ih => cases h : p x <;> simp [h,ih,Nat.succ_mul,Nat.add_comm]
 
+omit [HashSemantics] in
 theorem count_rows (domain : List Nat) (rows : List (Nat → Bool)) :
     (draws domain rows.length).countP (accepts rows) =
       (rows.map (fun p => domain.countP p)).prod := by
@@ -47,6 +48,7 @@ theorem selection_count : selections.length = 2^175 := by
   simp [selections,List.length_flatMap,List.map_const',draws_length]
   simp [sites,leaves]
 
+omit [HashSemantics] in
 theorem fixed_history (rows : Nat → List (Nat → Bool)) (len : ∀ s, (rows s).length = 10) :
     selections.countP (fun (s,xs) => accepts (rows s) xs) =
       (sites.map fun s => ((rows s).map fun p => leaves.countP p).prod).sum := by
@@ -124,6 +126,7 @@ theorem first_mem (d : Digest) : firstAddress d ∈ coordinates d := by
   have len : (selectDigest d).indices.length = 10 := by simp [selectDigest]
   cases h : (selectDigest d).indices <;> simp_all
 
+omit [HashSemantics] in
 theorem covered_first {d e : Digest} (covered : firstAddress d ∈ coordinates e) :
     firstAddress d = firstAddress e := by
   obtain ⟨i,hi,eq⟩ := List.mem_map.mp covered

@@ -33,12 +33,23 @@ theorem producer_in_run (p : Query α) (values : α → List Node)
   classical
   let tr := (p.audit H).2
   let G := fun a => if a ∈ tr.map Entry.input then H a else miss y
-  have same := audit_agrees p H G (fun e he => if_pos (List.mem_map_of_mem he))
+  have same := audit_agrees p H G (fun e he => by
+    dsimp only [G]; split
+    · rfl
+    · rename_i h; exact absurd (List.mem_map_of_mem he) h)
   obtain ⟨a,ha⟩ := source G y (same ▸ mem)
   by_cases hm : a ∈ tr.map Entry.input
   · obtain ⟨e,he,rfl⟩ := List.mem_map.mp hm
-    exact ⟨e,he,by rwa [audit_consistent H p _ he,← show G e.input = H e.input from if_pos (List.mem_map_of_mem he)]⟩
-  · exact False.elim (miss_ne y ((if_neg hm : G a = miss y) ▸ ha))
+    have hGe : G e.input = H e.input := by
+      dsimp only [G]; split
+      · rfl
+      · rename_i h; exact absurd (List.mem_map_of_mem he) h
+    exact ⟨e,he,by rwa [audit_consistent H p _ he, ← hGe]⟩
+  · have hGa : G a = miss y := by
+      dsimp only [G]; split
+      · rename_i h; exact absurd h hm
+      · rfl
+    exact False.elim (miss_ne y (hGa ▸ ha))
 
 variable [HashSemantics]
 

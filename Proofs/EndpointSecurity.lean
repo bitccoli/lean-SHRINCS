@@ -50,6 +50,7 @@ private theorem msg_sum (x) : (digits x 4 32).sum ≤ 480 := by
 
 attribute [local irreducible] digits fromBytes radixValue
 
+omit [HashSemantics] in
 /-- The checksum encoded as three big-endian nibbles prevents a strictly
     componentwise-increasing change of message at a WOTS-TW site. -/
 theorem tw_antichain {u v : Node} (le : ∀ z ∈ (twDigits u).zip (twDigits v), z.1 ≤ z.2) : u = v := by

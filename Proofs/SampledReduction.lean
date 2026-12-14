@@ -134,7 +134,7 @@ theorem sampled_forgery {l b} {A : Adversary n} {e r pk t x tr last tape}
         obtain ⟨ca,cz⟩ := get hr ha hz
         rcases pair with eq | eq
         · exact Or.inl ⟨_,ca,_,cz,ne,eq⟩
-        · exact Or.inr (by simp only [forestPair,zero,one,ite_false,ite_true]
+        · exact Or.inr (by simp only [forestPair,one,ite_true]
                            exact traceEq ▸ conflict_of (p := p) ⟨_,ca,_,cz,ne,eq⟩)
       · by_cases few : b.stateless < 10
         · obtain ⟨rec,hr,a,ha,z,hz,ne,pair⟩ := ForestCoverage.TwoDonor.many_donors op w _ (ForestCoverage.TwoDonor.cap_product (Nat.le_trans nd cap) few)

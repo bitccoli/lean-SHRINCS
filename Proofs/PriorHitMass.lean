@@ -22,7 +22,7 @@ theorem priorGoodChunkHit_of_hit
   classical
   obtain ⟨hi, hmem⟩ := contained
   simp only [priorGoodChunkHit, priorGoodHit, good, Bool.not_false,
-    Bool.and_true, List.getElem?_eq_getElem hi, Option.some.injEq]
+    Bool.and_true, List.getElem?_eq_getElem hi]
   simp [hit, hmem]
 
 /-- Exact remaining structural obligation: a prior private draw used in a

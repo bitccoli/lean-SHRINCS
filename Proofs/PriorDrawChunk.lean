@@ -92,7 +92,7 @@ theorem jointPublicQueries_releaseFor_contains_chunk_of_hidden
               | true => simp [hp] at hv
               | false =>
                   have hba : base past a = false := by simpa [hp] using hv
-                  simp [releaseFor, hp, hba]
+                  simp [releaseFor, hba]
             exact False.elim (hrel hb')
           · exact Bool.eq_false_iff.mpr hb
         simp only [jointStopped, hbaseFalse] at stop
@@ -211,7 +211,7 @@ theorem jointPublicQueries_releaseFor_contains_chunk_of_entry
               intro mem
               apply hfresh
               simp only [List.filter_cons, hhead]
-              cases hr : ordinary role <;> simp [hr, mem]
+              cases hr : ordinary role <;> simp [mem]
             have hanchorTail : ∀ past',
                 past'.length ≤ (⟨role, a, reply⟩ :: past).length + rest.length →
                 base past' a₀ = false := by

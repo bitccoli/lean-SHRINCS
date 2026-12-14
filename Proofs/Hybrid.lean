@@ -27,6 +27,7 @@ private theorem layout_parse_tag (l : Layout) :
   have small : d < 256 := by cases shape <;> simp_all <;> omega
   cases shape <;> simp_all [Layout.parse, TreeShape.tag, Nat.mod_eq_of_lt small] <;> exact bound
 
+omit [HashSemantics] in
 theorem parse_secretKey (k : StatefulSecretKey) : StatefulSecretKey.parse k.bytes = .ok k := by
   let a := k.skSeed.val ++ k.skPrf.val
   let b := k.publicKey.seed.val ++ k.publicKey.slRoot.val
